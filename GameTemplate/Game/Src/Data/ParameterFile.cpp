@@ -237,5 +237,30 @@ namespace nsApp
 
 			return !vecOutFirst.empty();
 		}
+
+
+		bool ParameterFile::GetFloatArray(const char* pKey, float* pOut, int iCount) const
+		{
+			/* 現在位置が無い、またはキーが無ければ受け取り先を触らない。*/
+			const nlohmann::json* pCurrent = pImpl_->GetCurrent();
+			if (pCurrent == nullptr || pOut == nullptr)
+				return false;
+
+			const auto it = pCurrent->find(pKey);
+			if (it == pCurrent->end() || !it->is_array() || static_cast<int>(it->size()) < iCount)
+				return false;
+
+			/* 1つでも数でない要素があれば、書きかけにならないよう丸ごと既定値のままにする。*/
+			for (int i = 0; i < iCount; i++)
+			{
+				if (!(*it)[i].is_number())
+					return false;
+			}
+
+			for (int i = 0; i < iCount; i++)
+				pOut[i] = (*it)[i].get<float>();
+
+			return true;
+		}
 	}
 }

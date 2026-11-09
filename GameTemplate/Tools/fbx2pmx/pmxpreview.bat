@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem PMX(と VMD)をこのファイルへドラッグ＆ドロップすると、姿勢の画像を作って開きます。
+rem PMX(と VMD か VPD)をこのファイルへドラッグ＆ドロップすると、姿勢の画像を作って開きます。
 setlocal
 set "SCRIPT_DIR=%~dp0"
 
@@ -8,7 +8,7 @@ where py >nul 2>nul
 if errorlevel 1 (set "PYTHON=python") else (set "PYTHON=py")
 
 if "%~1"=="" (
-    echo 使い方: .pmx を、必要なら .vmd も一緒に、このバッチへドラッグ＆ドロップしてください。
+    echo 使い方: .pmx を、必要なら .vmd か .vpd も一緒に、このバッチへドラッグ＆ドロップしてください。
     echo         正面と横から見た画像を作って開きます。
     echo.
     pause
@@ -17,9 +17,11 @@ if "%~1"=="" (
 
 set "MODEL="
 set "MOTION="
+set "POSE="
 for %%F in (%*) do (
     if /i "%%~xF"==".pmx" set "MODEL=%%~fF"
     if /i "%%~xF"==".vmd" set "MOTION=%%~fF"
+    if /i "%%~xF"==".vpd" set "POSE=%%~fF"
 )
 if not defined MODEL (
     echo .pmx ファイルが見つかりません。.pmx をドラッグ＆ドロップしてください。
@@ -33,6 +35,8 @@ if defined MOTION set /p "FRAME=何フレーム目の姿勢を描きますか(�
 
 if defined MOTION (
     "%PYTHON%" "%SCRIPT_DIR%pmxpreview.py" "%MODEL%" "%MOTION%" --frame %FRAME% -o "%OUTPUT%"
+) else if defined POSE (
+    "%PYTHON%" "%SCRIPT_DIR%pmxpreview.py" "%MODEL%" "%POSE%" -o "%OUTPUT%"
 ) else (
     "%PYTHON%" "%SCRIPT_DIR%pmxpreview.py" "%MODEL%" -o "%OUTPUT%"
 )
