@@ -123,6 +123,15 @@ namespace nsApp
 			 */
 			bool GetFloatPairArray(const char* pKey, std::vector<float>& vecOutFirst, std::vector<float>& vecOutSecond) const;
 
+			/**
+			 * @brief 数が決まった小数の配列を取り出す([x, y, z] のような座標)。
+			 * @param pKey   キー。
+			 * @param pOut   値の受け取り先。取り出せなかったときは触らない(既定値を入れておけばそれが残る)。
+			 * @param iCount 取り出す数。配列の要素がこれより少なければ取り出さない。
+			 * @return 取り出せたらtrue。
+			 */
+			bool GetFloatArray(const char* pKey, float* pOut, int iCount) const;
+
 
 		private:
 			/* 実装(nlohmann::json)をヘッダから隠すための内部データ。*/

@@ -252,6 +252,7 @@
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerSystems.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerUpdate.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerView.cpp" />
+    <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerViewModel.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\Player.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\PlayerInput.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\State\AttackState\AttackADSStrategy.cpp" />
@@ -301,6 +302,7 @@
     <ClCompile Include="Src\Combat\HitBoxSet.cpp" />
     <ClCompile Include="Src\Data\ParameterFile.cpp" />
     <ClCompile Include="Src\Data\PlayerStatusTable.cpp" />
+    <ClCompile Include="Src\Data\ViewModelTable.cpp" />
     <ClCompile Include="Src\Data\WeaponStatusTable.cpp" />
     <ClCompile Include="Src\Effect\EffectList.cpp" />
     <ClCompile Include="Src\Effect\EffectListener.cpp" />
@@ -361,6 +363,7 @@
     <ClInclude Include="Src\Actor\Character\Player\MVP\PlayerSystems.h" />
     <ClInclude Include="Src\Actor\Character\Player\MVP\PlayerUpdate.h" />
     <ClInclude Include="Src\Actor\Character\Player\MVP\PlayerView.h" />
+    <ClInclude Include="Src\Actor\Character\Player\MVP\PlayerViewModel.h" />
     <ClInclude Include="Src\Actor\Character\Player\Player.h" />
     <ClInclude Include="Src\Actor\Character\Player\PlayerInput.h" />
     <ClInclude Include="Src\Actor\Character\Player\PlayerIntent.h" />
@@ -417,6 +420,7 @@
     <ClInclude Include="Src\Combat\HitBoxSet.h" />
     <ClInclude Include="Src\Data\ParameterFile.h" />
     <ClInclude Include="Src\Data\PlayerStatusTable.h" />
+    <ClInclude Include="Src\Data\ViewModelTable.h" />
     <ClInclude Include="Src\Data\WeaponStatusTable.h" />
     <ClInclude Include="Src\Effect\EffectList.h" />
     <ClInclude Include="Src\Effect\EffectListener.h" />

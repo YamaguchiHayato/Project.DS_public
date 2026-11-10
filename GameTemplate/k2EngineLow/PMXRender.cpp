@@ -3,6 +3,7 @@
 #include "k2EngineLowPreCompile.h"
 #include "PMXRender.h"
 #include "VMDAnimPlayer.h"
+#include "PMXPose.h"
 
 #include <unordered_set>
 #include <fstream>
@@ -13,6 +14,31 @@ using namespace DirectX;
 template<class T> static void SafeDelete(T*& p) { if (p) { delete p; p = nullptr; } }
 
 std::unique_ptr<Texture> PMXRender::s_fallbackAlbedo;
+
+// 定数バッファへ写すシーンライトの大きさが、Light.h の SceneLight と一致しているか
+static_assert(sizeof(SceneLight) == PMXRender::SCENE_LIGHT_BYTES,
+    "PMXRender::SCENE_LIGHT_BYTES を Light.h の SceneLight の大きさに合わせること(PMX_PS.hlsl の並びも)");
+
+// 屋内ボリュームによるベース光の倍率（model.fx の PSMain と同じ式を、1点ぶんだけ CPU で計算する）
+static float CalcIndoorBaseScale(const Vector3& p)
+{
+    const IndoorVolume* volumes = g_renderingEngine->GetIndoorVolumes();
+    const int count = g_renderingEngine->GetIndoorVolumeCount();
+    float baseScale = 1.0f;
+    for (int i = 0; i < count; ++i) {
+        const IndoorVolume& v = volumes[i];
+        if (v.scale >= 1.0f) continue;
+        const float dx = (std::min)(p.x - v.boxMin.x, v.boxMax.x - p.x);
+        const float dy = (std::min)(p.y - v.boxMin.y, v.boxMax.y - p.y);
+        const float dz = (std::min)(p.z - v.boxMin.z, v.boxMax.z - p.z);
+        const float edge = (std::min)(dx, (std::min)(dy, dz));
+        float t = edge / (std::max)(v.feather, 0.001f);
+        t = (std::max)(0.0f, (std::min)(1.0f, t));
+        const float volumeScale = 1.0f + (v.scale - 1.0f) * t;
+        baseScale = (std::min)(baseScale, volumeScale);
+    }
+    return baseScale;
+}
 
 // 全PMXRenderで共有する静的リソース（最初の1体生成時に作って以降使い回す）
 RootSignature* PMXRender::s_rootSig = nullptr;
@@ -677,8 +703,16 @@ void PMXRender::UpdateBoneMatrices()
     m_globalsScratch.resize(boneCount);
     std::vector<DirectX::XMMATRIX>& globals = m_globalsScratch;
 
-    // 2. VMDの結果を PMXBone に反映 (Sync)
-    if (m_animPlayer) {
+    // 2. 外から渡された姿勢（SetPose）か、VMDの結果を PMXBone に反映 (Sync)
+    if (m_pose && m_pose->GetBoneCount() == (int)boneCount) {
+        const auto& rotations = m_pose->GetLocalRotations();
+        const auto& translations = m_pose->GetLocalTranslations();
+        for (size_t i = 0; i < boneCount; ++i) {
+            bones[i].currentPosition = translations[i];
+            bones[i].currentRotation = rotations[i];
+        }
+    }
+    else if (m_animPlayer) {
         const auto& nodes = m_animPlayer->GetNodeManager().GetNodes();
         for (size_t i = 0; i < boneCount; ++i) {
             bones[i].currentPosition = nodes[i].deltaT;
@@ -751,9 +785,10 @@ void PMXRender::UpdateBoneMatrices()
     }
 
     // 6. ルート移動の反映 (Model World Transform)
+    XMMATRIX Sroot = XMMatrixScaling(m_rootScale, m_rootScale, m_rootScale);
     XMMATRIX Rroot = XMMatrixRotationQuaternion(XMLoadFloat4(&m_rootRot));
     XMMATRIX Troot = XMMatrixTranslation(m_rootPos.x, m_rootPos.y, m_rootPos.z);
-    XMMATRIX Mroot = Rroot * Troot;
+    XMMATRIX Mroot = Sroot * Rroot * Troot;
 
     for (auto& g : globals) {
         g = g * Mroot;
@@ -802,7 +837,7 @@ void PMXRender::UpdateAnimation()
         // ★静的モデルの丸ごとスキップ（地面などVMDも物理も無いモデル）。
         //   一度ポーズを転送済みなら、ボーン・IK・モーフの再計算は不要。
         const bool physicsActive = m_physicsEnabled && m_physics && m_physics->HasRigidBodies();
-        if (m_staticPoseUploaded && !physicsActive) {
+        if (m_staticPoseUploaded && !physicsActive && !m_pose) {
             return;
         }
     }
@@ -902,6 +937,16 @@ void PMXRender::Draw(RenderContext& rc)
     {
         Vector3 camPos = g_camera3D->GetPosition();
         vs.cameraPos = DirectX::XMFLOAT4(camPos.x, camPos.y, camPos.z, m_rimStrength);
+    }
+
+    // シーンの光で照らす（一人称の腕など、通常のモデルと並べて描くもの）
+    if (m_sceneLighting) {
+        const Vector3 root(m_rootPos.x, m_rootPos.y, m_rootPos.z);
+        vs.lightParams = DirectX::XMFLOAT4(1.0f, CalcIndoorBaseScale(root), m_lightBoost, 0.0f);
+        memcpy(vs.sceneLight, &g_renderingEngine->GetLight(), sizeof(vs.sceneLight));
+    }
+    else {
+        vs.lightParams = DirectX::XMFLOAT4(0.0f, 1.0f, 1.0f, 0.0f);
     }
 
     m_vsCB->CopyToVRAM(&vs);
@@ -1534,6 +1579,13 @@ void PMXRender::SetRootTransform(const DirectX::XMFLOAT3& pos,
     m_rootRot = rot;
     // 静的モデルでも位置が変わったらポーズの再計算・再転送が必要
     m_staticPoseUploaded = false;
+}
+
+void PMXRender::SetRootTransform(const DirectX::XMFLOAT3& pos,
+    const DirectX::XMFLOAT4& rot, float scale)
+{
+    SetRootTransform(pos, rot);
+    m_rootScale = scale;
 }
 
 

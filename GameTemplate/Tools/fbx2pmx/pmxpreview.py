@@ -7,6 +7,7 @@ IK・回転付与・表情モーフのほか、髪・スカートなどの揺れ
 
     python pmxpreview.py model.pmx
     python pmxpreview.py model.pmx dance.vmd --frame 120 -o pose.png
+    python pmxpreview.py model.pmx pose.vpd       # VPD(ポーズ)を当てる
     python pmxpreview.py model.pmx --bodies        # 剛体を重ねて表示
 """
 
@@ -26,6 +27,7 @@ import pmxfile    # noqa: E402
 import posing     # noqa: E402
 import texconv    # noqa: E402
 import vmdfile    # noqa: E402
+import vpdfile    # noqa: E402
 
 
 SUPERSAMPLE = 2                  # 縦横 2 倍で描いてから縮小し、輪郭のギザギザを消す
@@ -303,7 +305,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="pmxpreview", description="PMX(と VMD)の姿勢を画像に描いて確認します。")
     parser.add_argument("model", metavar="PMX")
-    parser.add_argument("motion", nargs="?", metavar="VMD", help="当てるモーション(省略可)")
+    parser.add_argument("motion", nargs="?", metavar="VMD/VPD",
+                        help="当てるモーション(.vmd)かポーズ(.vpd)。省略可")
     parser.add_argument("--frame", type=float, default=0.0, help="VMD のフレーム番号 (既定 0)")
     parser.add_argument("-o", "--output", metavar="PNG", help="出力画像 (既定: <モデル名>_preview.png)")
     parser.add_argument("--size", type=int, default=520, help="1 面あたりの大きさ(ピクセル)")
@@ -325,7 +328,11 @@ def main(argv=None):
         return 2
 
     model = pmxfile.read_pmx(args.model)
-    if args.motion:
+    if args.motion and args.motion.lower().endswith(".vpd"):
+        pose, morphs, missing = posing.pose_from_vpd(model, vpdfile.read_vpd(args.motion))
+        _report_missing(missing)
+        poses = [pose] * SETTLE_FRAMES
+    elif args.motion:
         sampler = posing.MotionSampler(model, vmdfile.read_vmd(args.motion))
         _report_missing(sampler.missing)
         pose, morphs = sampler.pose(args.frame)

@@ -61,6 +61,13 @@ namespace nsApp
 			 * 見つからなければ -1 になり、三人称では右手の1丁だけになる。
 			 */
 			leftHandBoneId_ = FindHandBoneId(stStatus.sLeftHandBoneName_);
+
+			/*
+			 * 一人称で見える腕(MMDモデル)を読み込む。銃はこの腕の手に持たせる。
+			 * 読み込めなければ、今まで通り銃だけを画面手前に浮かせる。
+			 */
+			viewModel_.Bind(pPlayer_);
+			viewModel_.Init();
 		}
 
 
@@ -155,9 +162,17 @@ namespace nsApp
 			pPlayer_->SetEquippedType(pPlayer_->GetWeaponInventory().GetCurrentWeapon()->GetType());
 			LoadWeaponModelIfNeeded(pPlayer_->GetWeaponInventory().GetCurrentWeapon(), static_cast<int>(pPlayer_->GetEquippedType()));
 
-			/* 見せ方で銃の置き場所が変わる。自分の視点なら画面手前、他人から見た姿なら手のボーン(二丁持ちは両手)。*/
-			if (pPlayer_->GetViewMode() == EnViewMode::ThirdPerson)
+			/*
+			 * 見せ方で銃の置き場所が変わる。
+			 * 自分の視点なら一人称の腕の手(腕が無ければ画面手前)、他人から見た姿なら体の手のボーン(二丁持ちは両手)。
+			 * 一人称の腕は自分の視点のときだけ描く。
+			 */
+			const bool bIsFirstPerson = pPlayer_->GetViewMode() != EnViewMode::ThirdPerson;
+			viewModel_.SetVisible(bIsFirstPerson);
+			if (!bIsFirstPerson)
 				UpdateHandWeaponModel(pPlayer_->GetWeaponInventory().GetCurrentWeapon(), static_cast<int>(pPlayer_->GetEquippedType()));
+			else if (viewModel_.IsLoaded())
+				UpdateArmsWeaponModel(pPlayer_->GetWeaponInventory().GetCurrentWeapon(), static_cast<int>(pPlayer_->GetEquippedType()));
 			else
 				UpdateViewWeaponModel(pPlayer_->GetWeaponInventory().GetCurrentWeapon(), static_cast<int>(pPlayer_->GetEquippedType()));
 		}
@@ -292,6 +307,46 @@ namespace nsApp
 			BuildViewWeaponCenter(pWeapon, -1.0f);
 			BuildViewWeaponRotation(pWeapon, -1.0f);
 			PlaceWeaponModel(dualWeaponModel_, iType, CalcViewWeaponScale(pWeapon, iType), false);
+		}
+
+
+		void PlayerView::UpdateArmsWeaponModel(nsWeapon::Weapon* pWeapon, int iType)
+		{
+			/* 腕の姿勢と銃の置き場所を求める(銃が揺れても手は離れない)。*/
+			viewModel_.Update(pWeapon);
+
+			/* 腕は実寸なので、銃も実寸(handLength)で持たせる。*/
+			const float fScale = CalcHandWeaponScale(pWeapon, iType);
+			PlaceWeaponModelAt(weaponModels_[iType], iType, fScale, viewModel_.GetGunPosition(0), viewModel_.GetGunRotation(0));
+
+			/* 不具合を調べられるよう、実際に置いた位置を控えておく(二丁持ちでは右手ぶんだけ)。*/
+			pPlayer_->SetWeaponViewPosition(viewModel_.GetGunPosition(0));
+
+			/* 二丁持ちは左手にも持たせる。*/
+			bDrawDualWeapon_ = viewModel_.GetGunCount() >= 2;
+			if (!bDrawDualWeapon_)
+				return;
+
+			LoadDualWeaponModelIfNeeded(pWeapon);
+			PlaceWeaponModelAt(dualWeaponModel_, iType, fScale, viewModel_.GetGunPosition(1), viewModel_.GetGunRotation(1));
+		}
+
+
+		void PlayerView::PlaceWeaponModelAt(ModelRender& stModel, int iType, float fScale, const Vector3& vCenter, const Quaternion& qRotation)
+		{
+			/*
+			 * 銃のモデルは Z 軸が上(3ds Max の書き出し)で、描くときに X 軸まわりに -90 度回して Y 軸を上にする。
+			 * 外接箱の中心は回す前の座標で測っているので、同じく (x, y, z) → (x, z, -y) と読み替えてから、
+			 * 倍率と向きを掛けて、中心が vCenter に来るよう原点をずらす。
+			 */
+			const Vector3& vRawCenter = weaponModelCenter_[iType];
+			Vector3 vOffset(vRawCenter.x * fScale, vRawCenter.z * fScale, -vRawCenter.y * fScale);
+			qRotation.Apply(vOffset);
+
+			stModel.SetPosition(vCenter - vOffset);
+			stModel.SetRotation(qRotation);
+			stModel.SetScale(Vector3(fScale, fScale, fScale));
+			stModel.Update();
 		}
 
 

@@ -46,6 +46,20 @@ namespace
 		_countof(sSlotNameList_) == static_cast<size_t>(nsApp::nsWeapon::EnWeaponSlot::Num),
 		"sSlotNameList_ の要素数と EnWeaponSlot::Num が一致していません。");
 
+	/* 一人称の腕での持ち方の名前(JSONの "viewHold" に書く文字列)。EnViewHoldの並び順と一致させること。*/
+	const char* sViewHoldNameList_[] =
+	{
+		"Rifle",	//! 長物。
+		"Pistol",	//! 拳銃。
+		"Smg",		//! 短機関銃。
+		"Dual",		//! 二丁持ち。
+	};
+
+	/* 名前の数がEnViewHold::Numと一致しているかをコンパイル時に検査する。*/
+	static_assert(
+		_countof(sViewHoldNameList_) == static_cast<size_t>(nsApp::nsWeapon::EnViewHold::Num),
+		"sViewHoldNameList_ の要素数と EnViewHold::Num が一致していません。");
+
 	/**
 	 * @struct WeaponStatusEntry
 	 * @brief  武器1挺ぶんの保管場所。
@@ -118,6 +132,30 @@ namespace
 	static_assert(
 		_countof(WEAPON_DEFAULT_TABLE) == static_cast<size_t>(nsApp::nsWeapon::EnWeaponType::Num),
 		"WEAPON_DEFAULT_TABLE の行数と EnWeaponType::Num が一致していません。");
+
+	/*
+	 * 一人称の腕で持つ場所の既定値。EnWeaponTypeの並び順と一致させること。
+	 * 位置は銃の中心からの [右, 上, 前](handLength の大きさでの cm)。値は weapon.json と同じにしておく。
+	 * Tools/fbx2pmx/gunpose.py で、銃の側面図と一人称の画像を見ながら決めたもの。
+	 */
+	const nsApp::nsWeapon::WeaponViewHold VIEW_HOLD_DEFAULT_TABLE[] =
+	{
+		/*  持ち方                                    右手                   左手                  照準                   マガジン               覗き込みの距離 */
+		{ nsApp::nsWeapon::EnViewHold::Pistol, { 0.0f, -2.5f,  -7.0f }, { 0.0f, -4.0f, -6.0f }, { 0.0f,  7.2f,  -8.5f }, { 0.0f,  -7.0f,  -9.5f }, 30.0f },	/* Handgun */
+		{ nsApp::nsWeapon::EnViewHold::Pistol, { 0.0f, -2.5f,  -8.0f }, { 0.0f, -4.0f, -7.0f }, { 0.0f,  6.8f,  -5.0f }, { 0.0f,   3.0f,  -2.5f }, 32.0f },	/* Magnum */
+		{ nsApp::nsWeapon::EnViewHold::Smg,    { 0.0f, -2.0f, -14.0f }, { 0.0f, -6.0f,  1.0f }, { 0.0f, 11.8f,   0.0f }, { 0.0f, -12.0f,   1.0f }, 34.0f },	/* SMG */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -6.0f, -19.0f }, { 0.0f,  1.0f, 14.0f }, { 0.0f, 14.5f, -20.0f }, { 0.0f,  -6.0f,  -2.0f }, 12.0f },	/* PumpShotgun */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -4.5f, -16.0f }, { 0.0f,  3.5f, 12.0f }, { 0.0f, 14.6f, -12.0f }, { 0.0f,  -7.0f,  -3.0f }, 13.0f },	/* AssaultRifle */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -3.0f, -18.5f }, { 0.0f,  5.5f, 13.0f }, { 0.0f, 12.5f,   4.0f }, { 0.0f,  -6.0f,   3.0f }, 28.0f },	/* AK47 */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -4.5f, -15.5f }, { 0.0f,  2.5f, 14.0f }, { 0.0f, 15.0f, -17.0f }, { 0.0f,  -6.0f,   0.0f }, 11.0f },	/* CombatRifle */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -5.0f, -10.5f }, { 0.0f,  1.5f,  6.0f }, { 0.0f, 18.5f, -24.0f }, { 0.0f,  -8.0f, -22.0f },  9.0f },	/* HuntingRifle */
+		{ nsApp::nsWeapon::EnViewHold::Dual,   { 0.0f, -2.5f,  -7.0f }, { 0.0f, -4.0f, -6.0f }, { 0.0f,  7.2f,  -8.5f }, { 0.0f,  -7.0f,  -9.5f }, 30.0f },	/* DualHandgun */
+	};
+
+	/* 表の行数がEnWeaponType::Numと一致しているかをコンパイル時に検査する。*/
+	static_assert(
+		_countof(VIEW_HOLD_DEFAULT_TABLE) == static_cast<size_t>(nsApp::nsWeapon::EnWeaponType::Num),
+		"VIEW_HOLD_DEFAULT_TABLE の行数と EnWeaponType::Num が一致していません。");
 
 	/* 全武器共通の既定値(武器ごとの差はJSONで付ける)。*/
 	const int iDefaultBurstCount_ = 3;				//! 点射の発数。
@@ -225,6 +263,7 @@ namespace
 		for (size_t i = 0; i < iCount; i++)
 		{
 			BuildDefault(WEAPON_DEFAULT_TABLE[i], aEntryList_[i]);
+			aEntryList_[i].stStatus_.stViewHold_ = VIEW_HOLD_DEFAULT_TABLE[i];
 
 			/* 文字列と配列の実体が決まったので、ポインタを結び直す。*/
 			LinkEntryPointers(aEntryList_[i]);
@@ -316,6 +355,17 @@ namespace
 		stStatus.fRecoilResetTime_ = stFile.GetFloat("recoilResetTime", stStatus.fRecoilResetTime_);
 		stStatus.fAdsZoomRate_ = stFile.GetFloat("adsZoomRate", stStatus.fAdsZoomRate_);
 		stStatus.fAdsSpeedRate_ = stFile.GetFloat("adsSpeedRate", stStatus.fAdsSpeedRate_);
+
+		/* 一人称の腕で持つ場所。持ち方は名前で書く。一覧に無い名前なら既定値のままにする。*/
+		nsApp::nsWeapon::WeaponViewHold& stView = stStatus.stViewHold_;
+		const int iHold = static_cast<int>(stView.enHold_);
+		const std::string sHold = stFile.GetString("viewHold", sViewHoldNameList_[iHold]);
+		stView.enHold_ = static_cast<nsApp::nsWeapon::EnViewHold>(FindNameIndex(sViewHoldNameList_, _countof(sViewHoldNameList_), sHold, iHold));
+		stFile.GetFloatArray("viewGripRight", stView.afGripRight_, 3);
+		stFile.GetFloatArray("viewGripLeft", stView.afGripLeft_, 3);
+		stFile.GetFloatArray("viewSight", stView.afSight_, 3);
+		stFile.GetFloatArray("viewMagazine", stView.afMagazine_, 3);
+		stView.fAdsDistance_ = stFile.GetFloat("viewAdsDistance", stView.fAdsDistance_);
 
 		/* リコイルパターンは [上への倍率, 左右への倍率] の並び。書かれていれば丸ごと差し替える。*/
 		std::vector<float> vecPitchList;

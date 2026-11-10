@@ -288,6 +288,29 @@ class MotionSampler:
         return pose, weights
 
 
+def pose_from_vpd(model, vpd):
+    """VPD(1 つの姿勢)を当てた姿勢を作る。(Pose, モーフの重み, 見つからなかった名前) を返す。"""
+    index_of = {bone.name: i for i, bone in enumerate(model.bones)}
+    pose = Pose(model)
+    missing = []
+    for bone in vpd.bones:
+        index = index_of.get(bone.name)
+        if index is None:
+            missing.append(bone.name)
+            continue
+        pose.translation[index] = tuple(bone.position)
+        pose.rotation[index] = q_norm(tuple(bone.rotation))
+    morph_names = {morph.name for morph in model.morphs}
+    weights = {}
+    for name, weight in vpd.morphs:
+        if name in morph_names:
+            weights[name] = weight
+        else:
+            missing.append("(モーフ)" + name)
+    pose.solve()
+    return pose, weights, missing
+
+
 def pose_from_motion(model, motion, frame=0):
     """VMD の frame 時点の姿勢を作る。(Pose, モーフの重み, 見つからなかった名前) を返す。"""
     sampler = MotionSampler(model, motion)

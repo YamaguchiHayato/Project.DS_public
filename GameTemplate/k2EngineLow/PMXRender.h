@@ -12,6 +12,7 @@
 namespace nsK2EngineLow {
 
     class VMDAnimPlayer;
+    class PMXPose;
     // GPUへ送る頂点構造体の定義をヘッダーに移動
     struct PMXVertexGPU {
         float    pos[3];      // 0
@@ -24,11 +25,17 @@ namespace nsK2EngineLow {
     class PMXRender
     {
     public:
+        /// シーンライト（Light.h の SceneLight）をそのまま写す大きさ。PMXRender.cpp で sizeof を照合している
+        static constexpr int SCENE_LIGHT_BYTES = 976;
+
         struct VSPerDraw {
             DirectX::XMFLOAT4X4 world;
             DirectX::XMFLOAT4X4 viewProj;
             DirectX::XMFLOAT4X4 oldWorldViewProj; // ★追加: 1フレ前の行列
             DirectX::XMFLOAT4 cameraPos;          // ★追加: xyz=カメラ世界座標(リム計算用), w=リム強度
+            // シーンの光で照らすとき用（PMX_PS.hlsl の g_lightParams 以降と同じ並び）
+            DirectX::XMFLOAT4 lightParams;        // x=1ならシーンの光で照らす, y=屋内ボリュームの倍率, z=明るさの倍率
+            alignas(16) unsigned char sceneLight[SCENE_LIGHT_BYTES]; // SceneLight の写し（model.fx と同じ並び）
         };
 
         struct PSMaterial {
@@ -111,6 +118,25 @@ namespace nsK2EngineLow {
 
         void SetRootTransform(const DirectX::XMFLOAT3& pos,
             const DirectX::XMFLOAT4& rot);
+
+        /// ルートの位置・回転に、大きさの倍率も付けて置く（MMD の単位をゲームの単位へ合わせるとき）
+        void SetRootTransform(const DirectX::XMFLOAT3& pos,
+            const DirectX::XMFLOAT4& rot, float scale);
+
+        /// <summary>
+        /// 外で作った姿勢（PMXPose）で描く。VMD より優先される。nullptr で解除。
+        /// 姿勢は描画（UpdateAnimation）より前に、メインスレッドで書き換えておくこと。
+        /// pose は同じ PMXModel から作ったもので、このレンダーより長く生きていること。
+        /// </summary>
+        void SetPose(const PMXPose* pose) { m_pose = pose; m_staticPoseUploaded = false; }
+
+        /// <summary>
+        /// シーンの光（方向光・環境光・半球光・点光源・スポットライト・屋内ボリューム）で照らすか。
+        /// 既定は false（従来どおり光を受けず、テクスチャの色のまま描く）。
+        /// 通常のモデル（tkm）と並べて描くもの（一人称の腕など）は true にすると明るさがそろう。
+        /// boost は明るさの倍率。
+        /// </summary>
+        void SetSceneLighting(bool enable, float boost = 1.0f) { m_sceneLighting = enable; m_lightBoost = boost; }
 
         // カメラVMDの有効/無効を切り替える関数
         void SetEnableCameraVMD(bool enable) { m_enableCameraVMD = enable; }
@@ -203,6 +229,11 @@ namespace nsK2EngineLow {
 
         DirectX::XMFLOAT3 m_rootPos = { 0,0,0 };
         DirectX::XMFLOAT4 m_rootRot = { 0,0,0,1 };
+        float m_rootScale = 1.0f;              // ルートの大きさの倍率
+
+        const PMXPose* m_pose = nullptr;       // 外で作った姿勢（SetPose）。あれば VMD の代わりに使う
+        bool m_sceneLighting = false;          // シーンの光で照らすか（SetSceneLighting）
+        float m_lightBoost = 1.0f;             // シーンの光で照らすときの明るさの倍率
 
     private:
         // ★追加: モーフ計算用の「変形前の初期状態」を保持する配列

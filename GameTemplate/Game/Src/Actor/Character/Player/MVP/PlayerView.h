@@ -4,6 +4,7 @@
 #include "Src/Actor/Character/Common/CharacterAnimation.h"
 #include "Src/Actor/Character/Common/CharacterModel.h"
 #include "Src/Data/PlayerStatusTable.h"
+#include "Src/Actor/Character/Player/MVP/PlayerViewModel.h"
 
 namespace nsApp
 {
@@ -151,8 +152,25 @@ namespace nsApp
 			/**
 			 * @brief 自分の視点用に、銃を画面手前のビューモデルとして配置する。
 			 * @details 移設元: Player::UpdateViewWeaponModel。
+			 *          一人称の腕(PlayerViewModel)を読み込めなかったときだけ使う(銃だけが画面に浮く)。
 			 */
 			void UpdateViewWeaponModel(nsWeapon::Weapon* pWeapon, int iType);
+
+			/**
+			 * @brief 自分の視点用に、一人称の腕(MMDモデル)が握る場所へ銃を置く。
+			 * @details 銃の置き場所と腕の姿勢は PlayerViewModel が決める。銃は実寸(handLength)で持つ。
+			 */
+			void UpdateArmsWeaponModel(nsWeapon::Weapon* pWeapon, int iType);
+
+			/**
+			 * @brief 銃の中心が指定の位置・向きに来るよう、モデル原点のズレを打ち消して置く。
+			 * @param stModel   置くモデル。
+			 * @param iType     武器の種類(原点ズレの参照に使う)。
+			 * @param fScale    表示倍率。
+			 * @param vCenter   銃の中心(外接箱の中心)のワールド座標。
+			 * @param qRotation 銃の向き(銃口が +Z・上が +Y の向きからの回転)。
+			 */
+			void PlaceWeaponModelAt(ModelRender& stModel, int iType, float fScale, const Vector3& vCenter, const Quaternion& qRotation);
 
 			/**
 			 * @brief ビューモデル銃の中心位置を組み立てる。
@@ -242,6 +260,8 @@ namespace nsApp
 			ModelRender dualWeaponModel_;			//! 左手に持つ銃のモデル。
 			bool bDualWeaponModelLoaded_ = false;	//! 左手ぶんを読み込み済みか。
 			bool bDrawDualWeapon_ = false;			//! このフレーム、左手ぶんを描くか。
+
+			PlayerViewModel viewModel_;				//! 一人称で見える腕(MMDモデル)。読み込めなければ銃だけを画面に出す。
 		};
 	}
 }

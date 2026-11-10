@@ -160,6 +160,9 @@
     <ClCompile Include="Src\Data\PlayerStatusTable.cpp">
       <Filter>Src\Data</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Data\ViewModelTable.cpp">
+      <Filter>Src\Data</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Data\WeaponStatusTable.cpp">
       <Filter>Src\Data</Filter>
     </ClCompile>
@@ -299,6 +302,9 @@
       <Filter>Src\Actor\Character\Player\State</Filter>
     </ClCompile>
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerView.cpp">
+      <Filter>Src\Actor\Character\Player\MVP</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerViewModel.cpp">
       <Filter>Src\Actor\Character\Player\MVP</Filter>
     </ClCompile>
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerCalc.cpp">
@@ -446,6 +452,9 @@
       <Filter>Src\Data</Filter>
     </ClInclude>
     <ClInclude Include="Src\Data\PlayerStatusTable.h">
+      <Filter>Src\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Data\ViewModelTable.h">
       <Filter>Src\Data</Filter>
     </ClInclude>
     <ClInclude Include="Src\Data\WeaponStatusTable.h">
@@ -621,6 +630,9 @@
       <Filter>Src\Actor\Character\Player\State</Filter>
     </ClInclude>
     <ClInclude Include="Src\Actor\Character\Player\MVP\PlayerView.h">
+      <Filter>Src\Actor\Character\Player\MVP</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Actor\Character\Player\MVP\PlayerViewModel.h">
       <Filter>Src\Actor\Character\Player\MVP</Filter>
     </ClInclude>
     <ClInclude Include="Src\Actor\Character\Player\MVP\PlayerCalc.h">
