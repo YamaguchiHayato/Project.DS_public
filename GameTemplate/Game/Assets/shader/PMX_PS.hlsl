@@ -1,6 +1,33 @@
 Texture2D g_albedo : register(t0);
 SamplerState g_samp : register(s0);
 
+// シーンの光（model.fx と同じ並び。C++ の Light.h の SceneLight をそのまま写している）
+struct DirectionLight
+{
+    float3 direction;
+    float3 color;
+};
+struct PointLight
+{
+    float3 position;
+    float3 color;
+    float range;
+};
+struct SpotLight
+{
+    float3 position;
+    float3 color;
+    float range;
+    float3 direction;
+    float angle;
+};
+struct HemLight
+{
+    float3 groundColor;
+    float3 skyColor;
+    float3 groundNormal;
+};
+
 // ★VS と同じ b0 を読む（ルートシグネチャは b0 を全ステージ可視にしている）。リム計算用のカメラ位置が入っている。
 cbuffer VSPerDraw : register(b0)
 {
@@ -8,6 +35,16 @@ cbuffer VSPerDraw : register(b0)
     float4x4 g_viewProj;
     float4x4 g_oldWorldViewProj;
     float4 g_cameraPos; // xyz=カメラ世界座標, w=リム強度
+
+    // ここから下は PMXRender::SetSceneLighting(true) のときだけ使う（PMXRender::VSPerDraw と同じ並び）
+    float4 g_lightParams; // x=1ならシーンの光で照らす, y=屋内ボリュームの倍率, z=明るさの倍率
+    DirectionLight g_directionLight;
+    float3 g_eyePos;
+    float3 g_ambientLight;
+    PointLight g_pointLight[10];
+    SpotLight g_spotLight[10];
+    HemLight g_hemLight;
+    float4x4 g_lightViewProj; // 使わない（並びを合わせるためだけに置く）
 };
 
 cbuffer PSMaterial : register(b1)
@@ -20,6 +57,64 @@ cbuffer PSMaterial : register(b1)
 static const float3 RIM_COLOR = float3(1.0, 1.0, 1.0); // リムの色（白）
 static const float  RIM_POWER = 5.0;                   // 縁の鋭さ（大きいほど細い）
 static const float  RIM_INTENSITY = 0.45;              // リムの強さ
+
+// スポットライトの調整値（model.fx と同じ値にしておくこと）
+static const float SPOT_WRAP = 0.8f;
+static const float SPOT_MIN_LIGHT = 0.10f;
+static const float SPOT_DIST_POW = 1.0f;
+static const float SPOT_CONE_POW = 1.2f;
+
+// シーンの光を受けた明るさ（model.fx の PSMain から法線マップ・鏡面反射・影を除いたもの）。
+// 通常のモデル（銃など）と並べて描くときに、明るさをそろえるために使う。
+float3 CalcSceneLight(float3 worldPos, float3 normal)
+{
+    float3 N = normalize(normal);
+
+    // ディレクションライト（ランバート）とリム
+    float3 lig = g_directionLight.color * max(0.0f, -dot(N, g_directionLight.direction));
+    float limPower = pow(saturate(1.0f - dot(g_directionLight.direction, N)), 1.3f);
+    lig += limPower * g_directionLight.color;
+
+    // 半球ライトと環境光
+    float t = (dot(N, g_hemLight.groundNormal) + 1.0f) * 0.5f;
+    lig += lerp(g_hemLight.groundColor, g_hemLight.skyColor, t);
+    lig += g_ambientLight;
+
+    // 屋内ボリュームの倍率はベース光にだけ掛ける（C++ でモデルの位置について求めてある）
+    lig *= g_lightParams.y;
+
+    // ポイントライト（未使用のスロットが出たら打ち切る）
+    for (int i = 0; i < 10; i++)
+    {
+        if (g_pointLight[i].range <= 0.0f)
+        {
+            break;
+        }
+        float3 ligDir = normalize(worldPos - g_pointLight[i].position);
+        float affect = saturate(1.0f - length(worldPos - g_pointLight[i].position) / g_pointLight[i].range);
+        lig += g_pointLight[i].color * max(0.0f, -dot(N, ligDir)) * pow(affect, 3.0f);
+    }
+
+    // スポットライト（手持ちライトはスロットを飛び飛びに使うので continue で飛ばす）
+    for (int j = 0; j < 10; j++)
+    {
+        if (g_spotLight[j].range <= 0.0f)
+        {
+            continue;
+        }
+        float3 ligDir = normalize(worldPos - g_spotLight[j].position);
+        float lambertWrap = saturate((-dot(N, ligDir) + SPOT_WRAP) / (1.0f + SPOT_WRAP));
+        float3 diffuseSpot = g_spotLight[j].color * lambertWrap;
+        float affect = pow(max(0.0f, 1.0f - length(worldPos - g_spotLight[j].position) / g_spotLight[j].range), SPOT_DIST_POW);
+        float angle = abs(acos(clamp(dot(ligDir, g_spotLight[j].direction), -1.0f, 1.0f)));
+        float coneAffect = pow(max(0.0f, 1.0f - angle / g_spotLight[j].angle), SPOT_CONE_POW);
+        diffuseSpot *= affect * coneAffect;
+        diffuseSpot = max(diffuseSpot, g_spotLight[j].color * SPOT_MIN_LIGHT * affect * coneAffect);
+        lig += diffuseSpot;
+    }
+
+    return lig * g_lightParams.z;
+}
 
 // 頂点シェーダーの出力と合わせる
 struct PSInput
@@ -49,6 +144,12 @@ PSOutput PSMain(PSInput pin)
     // --- 既存の色計算処理 ---
     float4 tex = g_albedo.SampleBias(g_samp, pin.uv, g_filterParams.y);
     float4 finalColor = (tex * g_diffuse) * g_filterParams.x;
+
+    // シーンの光で照らす（SetSceneLighting(true) のときだけ。従来の PMX は光を受けない）
+    if (g_lightParams.x > 0.5f)
+    {
+        finalColor.rgb *= CalcSceneLight(pin.worldPos, pin.worldNormal);
+    }
 
   // ==========================================
     // ★★★ ここを追加：自己発光（エミッション）の限界突破 ★★★

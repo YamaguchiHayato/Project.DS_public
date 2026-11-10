@@ -18,6 +18,8 @@ import mat4
 import mmdize
 import physics
 import pmxfile
+import posing
+import restpose
 import texconv
 import texmatch
 import uvcheck
@@ -63,6 +65,8 @@ class ConvertOptions:
         self.flip_faces = False       # 面の表裏が逆だったときの救済
         self.rig = "mmd"              # mmd: 標準ボーン構造・足IKを整える / none: そのまま
         self.arm_angle = "auto"       # auto / off / 度数
+        # standard: 基準姿勢を MMD の標準の立ち姿へ直す(歩きの途中の姿勢などを左右対称に) / keep
+        self.rest_pose = "standard"
         self.rename_morphs = True     # 表情モーフ名を あ・い・う… へ寄せる
         self.morph_map_path = None
         self.winks = True             # まばたきを左右に分けてウィンクを作る
@@ -108,6 +112,7 @@ class ConvertResult:
         self.bone_sources = {}         # id(PmxBone) -> 元の FBX Model id
         self.bind_globals = {}         # FBX Model id -> バインド時のグローバル行列
         self.rig = None               # mmdize.RigReport
+        self.rest_pose = None         # restpose.RestPoseReport(基準姿勢を直したとき)
         self.physics = None           # physics.PhysicsReport
         self.renamed_morphs = 0
         self.winks = 0
@@ -753,6 +758,9 @@ def finalize(model, result, options, source_path, scale, yaw, log):
         result.rig = mmdize.standardize(model, options.arm_angle, log, options.semi_standard)
         for message in result.rig.warnings:
             _warn(result, message)
+        if getattr(options, "rest_pose", "standard") == "standard":
+            result.rest_pose = restpose.normalize(model, log)
+            _merge_rest_corrections(result.rig, model, result.rest_pose)
     else:
         _build_display_frames(model)
 
@@ -765,6 +773,24 @@ def finalize(model, result, options, source_path, scale, yaw, log):
             # プレビューがエンジンと同じ縮小で当たり判定を再現できるよう、コメントに残す
             model.comment += "\r\n" + PHYSICS_K2ENGINE_NOTE
     _validate(model, result)
+
+
+def _merge_rest_corrections(rig, model, rest):
+    """基準姿勢を直した回転を、モーション変換の補正(A スタンス化の回転)に重ねる。
+
+    モーション変換は元の骨格のグローバル回転に rig.arm_rotations の回転を掛けたものを
+    「PMX の基準姿勢」とみなすので、直した分もここへ入れておけば動きは元のまま再現される。
+    """
+    if rest is None or not rest.corrections:
+        return
+    before = {}
+    for rotation, rotated in rig.arm_rotations:
+        for bone in rotated:
+            before[id(bone)] = rotation
+    for index, correction in rest.corrections.items():
+        bone = model.bones[index]
+        combined = posing.q_norm(posing.q_mul(correction, before.get(id(bone), posing.IDENTITY)))
+        rig.arm_rotations.append((combined, [bone]))
 
 
 # 輪郭線を付けない材質(目まわり)と、両面描画にする材質(薄い布や髪の板ポリ)の目印

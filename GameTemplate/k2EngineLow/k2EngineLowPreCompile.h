@@ -133,6 +133,8 @@ static const int MAX_BONE = 512;	// ボーンの最大数。
 #include "DirectXTK/Inc/WICTextureLoader.h"
 
 #include"VMDLoader.h"
+#include "VPDLoader.h"
+#include "PMXPose.h"
 
 #include "DebugPrint.h"
 

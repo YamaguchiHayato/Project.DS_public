@@ -76,8 +76,8 @@ namespace nsK2EngineLow {
         Vector3 offset;                // 接続先が存在しない場合のオフセットベクトル
 
         // --- 付与（Grant）関連 ---
-        int32_t grantParentIndex;      // 回転／移動付与 親ボーン
-        float grantWeight;             // 付与率（0.0～1.0）
+        int32_t grantParentIndex = -1; // 回転／移動付与 親ボーン（付与が無ければ -1）
+        float grantWeight = 0.0f;      // 付与率（0.0～1.0）
         bool isLocalGrant = false;     // ローカル付与かどうか
         bool isTranslationGrant = false;   // ←★これを追加！（移動付与かどうか）
 

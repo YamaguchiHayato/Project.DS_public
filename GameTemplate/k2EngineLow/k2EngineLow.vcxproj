@@ -360,6 +360,8 @@
     <ClCompile Include="VertexBufferVRAM.cpp" />
     <ClCompile Include="VMDAnimPlayer.cpp" />
     <ClCompile Include="VMDLoader.cpp" />
+    <ClCompile Include="VPDLoader.cpp" />
+    <ClCompile Include="PMXPose.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AI\PathFinding\Cell.h" />
@@ -485,6 +487,8 @@
     <ClInclude Include="VertexBufferVRAM.h" />
     <ClInclude Include="VMDAnimPlayer.h" />
     <ClInclude Include="VMDLoader.h" />
+    <ClInclude Include="VPDLoader.h" />
+    <ClInclude Include="PMXPose.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="tsv\TSVTableLoader.inl" />

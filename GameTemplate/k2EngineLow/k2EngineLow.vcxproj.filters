@@ -246,6 +246,12 @@
     <ClCompile Include="VMDLoader.cpp">
       <Filter>MMD</Filter>
     </ClCompile>
+    <ClCompile Include="VPDLoader.cpp">
+      <Filter>MMD</Filter>
+    </ClCompile>
+    <ClCompile Include="PMXPose.cpp">
+      <Filter>MMD</Filter>
+    </ClCompile>
     <ClCompile Include="VMDAnimPlayer.cpp">
       <Filter>MMD</Filter>
     </ClCompile>
@@ -568,6 +574,12 @@
       <Filter>MMD</Filter>
     </ClInclude>
     <ClInclude Include="VMDLoader.h">
+      <Filter>MMD</Filter>
+    </ClInclude>
+    <ClInclude Include="VPDLoader.h">
+      <Filter>MMD</Filter>
+    </ClInclude>
+    <ClInclude Include="PMXPose.h">
       <Filter>MMD</Filter>
     </ClInclude>
     <ClInclude Include="DebugPrint.h" />

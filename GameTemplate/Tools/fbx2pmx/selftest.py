@@ -760,6 +760,31 @@ _HUMANOID = (
 )
 MOTION_FRAMES = 30
 
+# 歩きの途中で書き出された人型(左足を前に出して左腕を後ろへ振り、骨盤が傾いている)。
+# 基準姿勢の正規化(restpose.py)の確認に使う。腿・すねは左右とも 43(伸ばすと足首がそろう)
+_HUMANOID_STRIDE = (
+    ("mixamorig:Hips", None, (0.0, 96.0, 0.0)),
+    ("mixamorig:Spine", "mixamorig:Hips", (0.0, 106.0, 0.0)),
+    ("mixamorig:Neck", "mixamorig:Spine", (0.0, 146.0, 0.0)),
+    ("mixamorig:Head", "mixamorig:Neck", (0.0, 156.0, 0.0)),
+    ("mixamorig:LeftShoulder", "mixamorig:Spine", (5.0, 141.0, 0.0)),
+    ("mixamorig:LeftArm", "mixamorig:LeftShoulder", (15.0, 141.0, -2.0)),
+    ("mixamorig:LeftForeArm", "mixamorig:LeftArm", (32.0, 125.0, -12.0)),
+    ("mixamorig:LeftHand", "mixamorig:LeftForeArm", (50.0, 112.0, -6.0)),
+    ("mixamorig:RightShoulder", "mixamorig:Spine", (-5.0, 141.0, 0.0)),
+    ("mixamorig:RightArm", "mixamorig:RightShoulder", (-15.0, 141.0, 1.0)),
+    ("mixamorig:RightForeArm", "mixamorig:RightArm", (-34.0, 125.0, 1.0)),
+    ("mixamorig:RightHand", "mixamorig:RightForeArm", (-50.0, 108.0, 9.0)),
+    ("mixamorig:LeftUpLeg", "mixamorig:Hips", (10.0, 92.0, 0.0)),
+    ("mixamorig:LeftLeg", "mixamorig:LeftUpLeg", (10.0, 53.03, 18.17)),
+    ("mixamorig:LeftFoot", "mixamorig:LeftLeg", (10.0, 10.97, 9.23)),
+    ("mixamorig:LeftToeBase", "mixamorig:LeftFoot", (10.0, 4.97, 21.23)),
+    ("mixamorig:RightUpLeg", "mixamorig:Hips", (-10.0, 90.0, 0.0)),
+    ("mixamorig:RightLeg", "mixamorig:RightUpLeg", (-10.0, 47.65, -7.47)),
+    ("mixamorig:RightFoot", "mixamorig:RightLeg", (-10.0, 10.41, -28.97)),
+    ("mixamorig:RightToeBase", "mixamorig:RightFoot", (-10.0, 4.41, -16.97)),
+)
+
 
 def _humanoid_curves(frame):
     """フレームごとのアニメーション値 {(ボーン, プロパティ): (x, y, z)}。"""
@@ -778,12 +803,16 @@ def _humanoid_curves(frame):
     }
 
 
-def _humanoid_nodes():
-    """スキン付きメッシュとアニメーションを持つ人型 FBX のノードツリーを作る。"""
-    positions = {name: position for name, _parent, position in _HUMANOID}
-    ids = {name: 1000 + i for i, (name, _p, _pos) in enumerate(_HUMANOID)}
+def _humanoid_nodes(layout=None):
+    """スキン付きメッシュとアニメーションを持つ人型 FBX のノードツリーを作る。
+
+    layout: [(ボーン名, 親, 位置)]。既定は T スタンスの _HUMANOID
+    """
+    layout = layout or _HUMANOID
+    positions = {name: position for name, _parent, position in layout}
+    ids = {name: 1000 + i for i, (name, _p, _pos) in enumerate(layout)}
     children = {}
-    for name, parent, _pos in _HUMANOID:
+    for name, parent, _pos in layout:
         children.setdefault(parent, []).append(name)
 
     # 各ボーンの区間に、制御点を共有しない小さな三角形を並べる(頂点番号 = 制御点番号)
@@ -796,7 +825,7 @@ def _humanoid_nodes():
                 weights.setdefault(other, []).append((len(points), 1.0 - ratio))
             points.append(tuple(center[k] + offset[k] for k in range(3)))
 
-    for name, _parent, position in _HUMANOID:
+    for name, _parent, position in layout:
         kids = children.get(name, [])
         tip = positions[kids[0]] if kids else tuple(position[k] + (0.0, 6.0, 0.0)[k] for k in range(3))
         for t in (0.25, 0.5, 0.75):
@@ -836,7 +865,7 @@ def _humanoid_nodes():
     skin_id = 300
     objects.append(_Node("Deformer", [("L", skin_id), ("S", "Deformer::Skin"), ("S", "Skin")]))
     connections.append(_Node("C", [("S", "OO"), ("L", skin_id), ("L", 100)]))
-    for number, (name, parent, position) in enumerate(_HUMANOID):
+    for number, (name, parent, position) in enumerate(layout):
         local = position if parent is None else tuple(
             position[k] - positions[parent][k] for k in range(3))
         objects.append(_Node("Model", [("L", ids[name]), ("S", "Model::" + name),
@@ -987,6 +1016,107 @@ def _test_motion(all_failures):
     if not failures:
         print("モーション変換: OK (%d フレーム / キー %d → %d / 正解との差 %.6f、既定設定で %.4f)"
               % (report.frames, report.keys_before, report.keys_after, exact, worst))
+
+
+def _test_rest_pose(all_failures):
+    """歩きの途中の姿勢のモデルを、標準の立ち姿へ直せるか(とモーションが元どおり動くか)。"""
+    import math
+
+    import motion
+    import posing
+    import vmdfile
+    import vpdfile
+
+    failures = []
+    nodes, points, weights, ids = _humanoid_nodes(_HUMANOID_STRIDE)
+    with tempfile.TemporaryDirectory(prefix="fbx2pmx_rest_") as directory:
+        fbx_path = os.path.join(directory, "stride.fbx")
+        with open(fbx_path, "wb") as stream:
+            stream.write(_serialize_binary(nodes))
+        pmx_path = os.path.join(directory, "stride.pmx")
+        result = converter.convert(fbx_path, pmx_path, converter.ConvertOptions())
+        pmxfile.write_pmx(result.model, pmx_path)
+        motion_data, _report, _result = motion.convert_motion(fbx_path, motion.MotionOptions())
+        vmd_path = os.path.join(directory, "stride.vmd")
+        vmdfile.write_vmd(motion_data, vmd_path)
+        model = pmxfile.read_pmx(pmx_path)
+        loaded = vmdfile.read_vmd(vmd_path)
+
+        # VPD の書き出し → 読み直しで値が変わらないか
+        pose = vpdfile.VpdPose("stride")
+        pose.bones.append(vpdfile.VpdBone("右腕", (0.0, 0.0, 0.0), (0.0, 0.0, 0.258819, 0.965926)))
+        pose.bones.append(vpdfile.VpdBone("左ひじ", (0.1, -0.2, 0.3), (0.5, -0.5, 0.5, 0.5)))
+        pose.morphs.append(("まばたき", 0.75))
+        vpd_path = os.path.join(directory, "pose.vpd")
+        vpdfile.write_vpd(pose, vpd_path)
+        again = vpdfile.read_vpd(vpd_path)
+
+    if result.rest_pose is None or not result.rest_pose.changed:
+        failures.append("基準姿勢: 歩きの途中の姿勢が直されていない")
+    position = {bone.name: bone.position for bone in model.bones}
+
+    def direction(a, b):
+        d = tuple(position[b][k] - position[a][k] for k in range(3))
+        length = math.sqrt(sum(c * c for c in d)) or 1.0
+        return tuple(c / length for c in d)
+
+    left = direction("左腕", "左ひじ")
+    right = direction("右腕", "右ひじ")
+    if abs(left[0] + right[0]) > 0.01 or abs(left[1] - right[1]) > 0.01 \
+            or abs(left[2]) > 0.01 or abs(right[2]) > 0.01:
+        failures.append("基準姿勢: 腕が左右対称になっていない %r %r" % (left, right))
+    for side in ("左", "右"):
+        fore = direction(side + "ひじ", side + "手首")
+        upper = direction(side + "腕", side + "ひじ")
+        if sum(a * b for a, b in zip(fore, upper)) < 0.9998:
+            failures.append("基準姿勢: %sひじが伸びていない" % side)
+        for a, b in (("足", "ひざ"), ("ひざ", "足首")):
+            d = direction(side + a, side + b)
+            if d[1] > -0.9998:
+                failures.append("基準姿勢: %s%s がまっすぐ下を向いていない %r" % (side, a, d))
+    if abs(position["左足首"][1] - position["右足首"][1]) > 1e-3:
+        failures.append("基準姿勢: 左右の足首の高さがそろっていない")
+    for side in ("左", "右"):
+        if math.dist(position[side + "足ＩＫ"], position[side + "足首"]) > 1e-4:
+            failures.append("基準姿勢: %s足ＩＫ が足首に無い" % side)
+        if abs(position[side + "足IK親"][1]) > 1e-4:
+            failures.append("基準姿勢: %s足IK親 が床から離れた" % side)
+
+    # 直した基準姿勢へ VMD を当てても、FBX のスキニングで求めた正解とほぼ同じ形になるか
+    scene = result.scene
+    take = scene.takes()[0]
+    worst = 0.0
+    for frame in (0, 15, 29):
+        time = 46186158000 // 30 * frame
+        cache = {}
+        moved = {}
+        for name, bone_id in ids.items():
+            animated = scene.global_matrix_at(scene.objects[bone_id], take, time, cache)
+            moved[name] = mat4.multiply(animated, mat4.inverse(result.bind_globals[bone_id]))
+        expected = [[0.0, 0.0, 0.0] for _ in points]
+        for name, entries in weights.items():
+            for index, weight in entries:
+                p = mat4.transform_point(moved[name], points[index])
+                for k in range(3):
+                    expected[index][k] += weight * p[k]
+        expected = [mat4.transform_point(result.matrix, p) for p in expected]
+        pose_at, morphs, _missing = posing.pose_from_motion(model, loaded, frame)
+        actual, _normals = pose_at.skinned_vertices(morphs)
+        worst = max(worst, max(math.dist(a, e) for a, e in zip(actual, expected)))
+    # 関節をまたぐブレンド頂点は、基準姿勢を焼き直したぶんだけわずかに戻りきらない(LBS の性質)。
+    # ひざを 40 度近く伸ばすこのモデルで脚 1 本 9.5 単位に対して 0.15(1.6%)まで許す
+    if worst > 0.15:
+        failures.append("基準姿勢: 直したモデルに VMD を当てた形が元とずれる (最大 %.4f)" % worst)
+
+    if [b.name for b in again.bones] != ["右腕", "左ひじ"] or again.model_name != "stride" \
+            or any(abs(a - b) > 1e-6 for x, y in zip(pose.bones, again.bones)
+                   for a, b in zip(x.position + x.rotation, y.position + y.rotation)) \
+            or again.morphs != [("まばたき", 0.75)]:
+        failures.append("VPD: 書き出して読み直すと値が変わる")
+
+    all_failures.extend(failures)
+    if not failures:
+        print("基準姿勢の正規化: OK (腕・脚・足ＩＫ / モーションの再現 %.4f) / VPD 読み書き: OK" % worst)
 
 
 def _test_tk(all_failures):
@@ -1406,6 +1536,7 @@ def main():
     _test_rig(failures)
     _test_physics(failures)
     _test_motion(failures)
+    _test_rest_pose(failures)
     _test_tk(failures)
     _test_preview(failures)
     _test_face(failures)

@@ -80,6 +80,9 @@ def _build_parser():
                              "(既定) / none: FBX の骨格のまま")
     parser.add_argument("--arm-angle", default="auto", metavar="{auto,off,角度}",
                         help="腕の下がり角(度)。auto は T スタンスのときだけ 35 度へ直す (既定: auto)")
+    parser.add_argument("--rest-pose", choices=("standard", "keep"), default="standard",
+                        help="standard: 基準姿勢を MMD の標準の立ち姿(左右対称の A スタンス・まっすぐな脚)"
+                             "へ直す (既定) / keep: 元の姿勢のまま")
     parser.add_argument("--keep-morph-names", action="store_true",
                         help="表情モーフ名を あ・い・う・まばたき 等へ変換しない")
     parser.add_argument("--morph-map", metavar="JSON",
@@ -182,6 +185,7 @@ def _make_options(args):
     options.rig = args.rig
     options.arm_angle = args.arm_angle if args.arm_angle in ("auto", "off") \
         else float(args.arm_angle)
+    options.rest_pose = args.rest_pose
     options.rename_morphs = not args.keep_morph_names
     options.morph_map_path = args.morph_map
     options.winks = not args.no_wink
@@ -391,8 +395,9 @@ def _convert_tk(path, extension, output_path, options, args, log, skeletons=()):
 def _motion_options(options):
     """モデル変換と同じ骨格の整え方でモーションを変換する設定を作る。"""
     motion_options = motion.MotionOptions()
-    for name in ("scale", "unit", "yaw", "arm_angle", "fit", "leg_length", "bone_map_path",
-                 "semi_standard", "use_mmd_bone_names", "rig", "max_weights", "tk_up"):
+    for name in ("scale", "unit", "yaw", "arm_angle", "rest_pose", "fit", "leg_length",
+                 "bone_map_path", "semi_standard", "use_mmd_bone_names", "rig", "max_weights",
+                 "tk_up"):
         setattr(motion_options.model, name, getattr(options, name))
     return motion_options
 

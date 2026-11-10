@@ -126,5 +126,88 @@
 		"insertUp": 9.0,                                //! マガジンを挿し込むときに突き上げる距離。
 		"insertAngle": 0.16,                            //! 挿し込むときに銃口が上を向く角度。
 		"settleUp": 4.0                                 //! 構え直したときに行き過ぎる距離。
+	},
+
+	/**
+	 * @brief 一人称で見える腕と、銃の持ち方。
+	 *        腕は MMD モデル(PMX)。配布されている射撃ポーズ(VPD)で体・腕・指の形を決め、
+	 *        手は IK で銃のグリップへ吸着させる(手首の向きと肘の張り方は VPD のまま)。
+	 *        銃は腰だめ / 覗き込みの位置に置き、揺れ・反動・リロードで動かす。手は銃から離れない。
+	 * @note  数値は Tools/fbx2pmx/gunpose.py で、ゲームと同じ計算の一人称の画像を見ながら詰められる。
+	 *        位置はカメラ空間(右・上・前、cm)。角度は度(ここだけ見た目の調整なので度にしている)。
+	 */
+	"viewModel": {
+		"modelPath": "Assets/modelData/player/viewModel/player_arms.pmx",	//! 腕のモデル。gunpose.py --write で全身の PMX から作る。
+		"scale": 0.0,                                   //! モデルの倍率。0 なら基準姿勢の目の高さを eyeHeight に合わせて決める。
+		"dualSpread": 12.0,                             //! 二丁持ちで覗き込んだとき、左右の銃を中央からどれだけ離すか。
+		"lightBoost": 1.0,                              //! 腕の明るさの倍率。銃(通常のモデル)と明るさが合わないときに触る。
+
+		/**
+		 * @brief 持ち方。weapon.json の viewHold がここの名前を指す。
+		 *        pose は腰だめ、adsPose は覗き込みの VPD(空なら pose と同じ)。2つを覗き込みの度合いで混ぜる。
+		 *        VPD はマシシ芸能社「唄音ウタ」用の射撃姿勢ポーズ(R 氏配布。流用・再配布自由。pose フォルダの readme.txt)。
+		 */
+		"holds": {
+			"Rifle": {
+				"pose": "Assets/modelData/player/viewModel/pose/デフォ子_小銃_立射.vpd",	//! 腰だめの VPD。
+				"adsPose": "",                          //! 覗き込みの VPD。空なら pose と同じ。
+				"hipGrip": [ 12.0, -17.0, 26.0 ],       //! 腰だめで右手のグリップを置く場所(カメラ空間)。
+				"hipAngle": [ 2.0, -4.0, 6.0 ],         //! 腰だめの銃の傾き [銃口を上, 右, 右へ倒す](度)。
+				"eyeOffset": [ 0.0, -3.0, 20.0 ],       //! 腰だめで VPD のモデルの目をカメラからずらす量。腕ごと前へ出すと銃が小さく見える。
+				"adsEyeOffset": [ 0.0, 0.0, 0.0 ],      //! 覗き込みでのずらし。0 なら VPD どおり頬付けの位置。
+				"reloadOffsetRate": 0.40,               //! リロードで銃を動かす距離の倍率(player.json の reload に掛ける)。腕で持つ銃は顔に近いので抑える。
+				"reloadAngleRate": 0.70,                //! リロードで銃を傾ける角度の倍率。
+				"rightGripDepth": 2.0,                  //! 右手の指の付け根から、握る芯までの深さ(cm)。
+				"leftGripDepth": 2.5,                   //! 左手の指の付け根から、支える芯までの深さ(cm)。
+				"leftHand": "Gun",                      //! 左手の置き場所。"Gun" は銃の viewGripLeft、"Pose" は VPD の右手との位置関係のまま。
+				"twoHanded": true,                      //! 左手も銃に添えるか。
+				"dual": false                           //! 二丁持ちか(左手にも同じ銃を持つ)。
+			},
+			"Pistol": {
+				"pose": "Assets/modelData/player/viewModel/pose/デフォ子_拳銃_立射2.vpd",	//! 腰だめの VPD(肘を曲げて引き寄せた構え)。
+				"adsPose": "Assets/modelData/player/viewModel/pose/デフォ子_拳銃_立射1.vpd",	//! 覗き込みの VPD(腕を伸ばした構え)。
+				"hipGrip": [ 9.0, -15.0, 30.0 ],        //! 腰だめで右手のグリップを置く場所(カメラ空間)。
+				"hipAngle": [ 2.0, -3.0, 6.0 ],         //! 腰だめの銃の傾き [銃口を上, 右, 右へ倒す](度)。
+				"eyeOffset": [ 0.0, -3.0, 14.0 ],       //! 腰だめで VPD のモデルの目をカメラからずらす量。腕ごと前へ出すと銃が小さく見える。
+				"adsEyeOffset": [ 0.0, 0.0, 2.0 ],      //! 覗き込みでのずらし。0 なら VPD どおり頬付けの位置。
+				"reloadOffsetRate": 0.30,               //! リロードで銃を動かす距離の倍率(player.json の reload に掛ける)。腕で持つ銃は顔に近いので抑える。
+				"reloadAngleRate": 0.70,                //! リロードで銃を傾ける角度の倍率。
+				"rightGripDepth": 1.6,                  //! 右手の指の付け根から、握る芯までの深さ(cm)。
+				"leftGripDepth": 2.5,                   //! 左手の指の付け根から、支える芯までの深さ(cm)。リロード中だけ使う。
+				"leftHand": "Pose",                     //! 左手は VPD どおり右手を包む。
+				"twoHanded": true,                      //! 左手も銃に添えるか。
+				"dual": false                           //! 二丁持ちか。
+			},
+			"Smg": {
+				"pose": "Assets/modelData/player/viewModel/pose/デフォ子_拳銃_立射2.vpd",	//! 腰だめの VPD。
+				"adsPose": "Assets/modelData/player/viewModel/pose/デフォ子_拳銃_立射1.vpd",	//! 覗き込みの VPD。
+				"hipGrip": [ 10.0, -16.0, 28.0 ],       //! 腰だめで右手のグリップを置く場所(カメラ空間)。
+				"hipAngle": [ 2.0, -3.0, 6.0 ],         //! 腰だめの銃の傾き [銃口を上, 右, 右へ倒す](度)。
+				"eyeOffset": [ 0.0, -3.0, 16.0 ],       //! 腰だめで VPD のモデルの目をカメラからずらす量。腕ごと前へ出すと銃が小さく見える。
+				"adsEyeOffset": [ 0.0, 0.0, 2.0 ],      //! 覗き込みでのずらし。0 なら VPD どおり頬付けの位置。
+				"reloadOffsetRate": 0.35,               //! リロードで銃を動かす距離の倍率(player.json の reload に掛ける)。腕で持つ銃は顔に近いので抑える。
+				"reloadAngleRate": 0.70,                //! リロードで銃を傾ける角度の倍率。
+				"rightGripDepth": 1.8,                  //! 右手の指の付け根から、握る芯までの深さ(cm)。
+				"leftGripDepth": 2.2,                   //! 左手の指の付け根から、マガジンの芯までの深さ(cm)。
+				"leftHand": "Gun",                      //! 左手は銃の viewGripLeft(前のマガジン)を握る。
+				"twoHanded": true,                      //! 左手も銃に添えるか。
+				"dual": false                           //! 二丁持ちか。
+			},
+			"Dual": {
+				"pose": "Assets/modelData/player/viewModel/pose/デフォ子_拳銃_立射2.vpd",	//! 腰だめの VPD。左手の指は右手の握りを左右反転して使う。
+				"adsPose": "",                          //! 覗き込みの VPD。空なら pose と同じ。
+				"hipGrip": [ 14.0, -16.0, 30.0 ],       //! 腰だめで右手のグリップを置く場所(左手ぶんは左右反転)。
+				"hipAngle": [ 2.0, -4.0, 8.0 ],         //! 腰だめの銃の傾き(左手ぶんは左右反転)。
+				"eyeOffset": [ 0.0, -3.0, 14.0 ],       //! 腰だめで VPD のモデルの目をカメラからずらす量。腕ごと前へ出すと銃が小さく見える。
+				"adsEyeOffset": [ 0.0, -2.0, 10.0 ],    //! 覗き込みでのずらし。0 なら VPD どおり頬付けの位置。
+				"reloadOffsetRate": 0.30,               //! リロードで銃を動かす距離の倍率(player.json の reload に掛ける)。腕で持つ銃は顔に近いので抑える。
+				"reloadAngleRate": 0.70,                //! リロードで銃を傾ける角度の倍率。
+				"rightGripDepth": 1.6,                  //! 指の付け根から、握る芯までの深さ(cm)。左右とも同じ。
+				"leftGripDepth": 1.6,                   //! 二丁持ちでは使わない(右手の値を使う)。@todo 持ち方ごとに項目を分ける。
+				"leftHand": "Gun",                      //! 二丁持ちでは使わない(左手は左の銃を握る)。
+				"twoHanded": false,                     //! 二丁持ちは左手を右の銃に添えない。
+				"dual": true                            //! 二丁持ち。
+			}
+		}
 	}
 }

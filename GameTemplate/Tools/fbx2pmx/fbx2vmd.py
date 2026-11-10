@@ -43,6 +43,8 @@ def _build_parser():
     group.add_argument("--unit", choices=("mmd", "meter", "raw"), default="mmd")
     group.add_argument("--yaw", default="auto", help="Y 軸まわりの回転(度) / auto")
     group.add_argument("--arm-angle", default="auto", help="腕の角度 auto / off / 度")
+    group.add_argument("--rest-pose", choices=("standard", "keep"), default="standard",
+                       help="基準姿勢を標準の立ち姿へ直したモデル向けか (既定 standard)")
     group.add_argument("--fit", choices=("auto", "none"), default="auto",
                        help="脚の長さを標準体格に合わせる (既定 auto)")
     group.add_argument("--leg-length", type=float, default=converter.STANDARD_LEG_LENGTH)
@@ -73,6 +75,7 @@ def make_options(args):
     model.unit = args.unit
     model.yaw = args.yaw if args.yaw == "auto" else float(args.yaw)
     model.arm_angle = args.arm_angle if args.arm_angle in ("auto", "off") else float(args.arm_angle)
+    model.rest_pose = args.rest_pose
     model.fit = args.fit
     model.leg_length = args.leg_length
     model.bone_map_path = args.bone_map

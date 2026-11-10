@@ -56,6 +56,41 @@ namespace nsApp
 		};
 
 		/**
+		 * @enum  EnViewHold
+		 * @brief 一人称の腕での銃の持ち方。player.json の viewModel.holds の名前と同じ並び。
+		 *        持ち方ごとに、当てる VPD(射撃ポーズ)と腰だめの構えが決まる。
+		 */
+		enum class EnViewHold : uint8_t
+		{
+			Rifle,	//! 長物。右手でグリップ、左手でハンドガードを下から支える。
+			Pistol,	//! 拳銃。両手で包んで握る。
+			Smg,	//! 短機関銃。右手でグリップ、左手で前のマガジンを握る。
+			Dual,	//! 二丁持ち。左右の手に1丁ずつ。
+			/*
+			 * ↑ここに持ち方を追加したら、
+			 * ・Assets/data/player.json の viewModel.holds に同じ名前で1件追加する。
+			 * ・Src/Data/WeaponStatusTable.cpp と Src/Data/ViewModelTable.cpp の名前の一覧にも追加する。
+			 */
+			Num,	//! 持ち方の数。
+		};
+
+		/**
+		 * @struct WeaponViewHold
+		 * @brief  一人称の腕で銃を持つ場所(weapon.json の view〜)。
+		 *         位置は銃の中心(モデルの外接箱の中心)からの [右, 上, 前]。大きさは handLength にそろえた銃での cm。
+		 *         腕の側の構え(VPD・腰だめの位置)は持ち方(enHold_)ごとに player.json で決める。
+		 */
+		struct WeaponViewHold
+		{
+			EnViewHold enHold_;			//! 持ち方。
+			float afGripRight_[3];		//! 右手で握る場所(グリップの芯)。
+			float afGripLeft_[3];		//! 左手で支える場所(ハンドガードの芯など)。
+			float afSight_[3];			//! 覗き込んだとき画面の中心に来る点(照準の上)。
+			float afMagazine_[3];		//! リロードで左手が取りに行く場所(マガジンの差込口)。
+			float fAdsDistance_;		//! 覗き込んだときの目から afSight_ までの距離。
+		};
+
+		/**
 		 * @struct RecoilStep
 		 * @brief  リコイルパターンの1発ぶん。撃つたびにこの順で視点が跳ねる。
 		 *         値は倍率で、実際の角度は武器の反動量(fRecoilPitch_/fRecoilYaw_)を掛けて決まる。
@@ -99,7 +134,8 @@ namespace nsApp
 			float fHandForward_;		//! 手のボーンから前へずらす距離。
 			float fHandRight_;			//! 手のボーンから右へずらす距離。
 			float fHandUp_;				//! 手のボーンから上へずらす距離。
-			float fHandLength_;			//! 手に持たせたときの銃の長さ(世界の単位)。ビューモデルは画面用に誇張しているので別に持つ。
+			float fHandLength_;			//! 手に持たせたときの銃の長さ(世界の単位)。一人称の腕で持つときもこの大きさにする。
+			WeaponViewHold stViewHold_;	//! 一人称の腕で持つ場所。
 			float fRecoilPitch_;		//! 1発あたりに視点が跳ね上がる角度(ラジアン)。
 			float fRecoilYaw_;			//! 1発あたりに視点が左右へブレる角度の最大値(ラジアン)。
 			float fKickBack_;			//! 1発あたりに銃が手前へ下がる距離。
@@ -229,8 +265,11 @@ namespace nsApp
 			//! 三人称で手のボーンから上へずらす距離。
 			inline float GetHandUp() const { return stStatus_.fHandUp_; }
 
-			//! 三人称で手に持たせたときの銃の長さ(世界の単位)。
+			//! 手に持たせたときの銃の長さ(世界の単位)。三人称の手にも一人称の腕にもこの大きさで持たせる。
 			inline float GetHandLength() const { return stStatus_.fHandLength_; }
+
+			//! 一人称の腕で持つ場所(持ち方・グリップ・照準・マガジン)。
+			inline const WeaponViewHold& GetViewHold() const { return stStatus_.stViewHold_; }
 
 			/**
 			 * @brief 現在の残弾数を取得する。
@@ -253,6 +292,16 @@ namespace nsApp
 
 			//! 構えている途中か(この間は撃てない)。
 			inline bool IsDeploying() const { return fDeployTimer_ > 0.0f; }
+
+			//! 構え終わるまでの残りの割合(1=持ち替えた直後, 0=構え終わった)。銃を下から持ち上げる演出に使う。
+			inline float GetDeployRemainRate() const
+			{
+				/* 持ち替え時間が無い武器は、すぐに構え終わっている。*/
+				if (stStatus_.fDeployTime_ <= 0.0f || fDeployTimer_ <= 0.0f)
+					return 0.0f;
+
+				return (fDeployTimer_ < stStatus_.fDeployTime_) ? (fDeployTimer_ / stStatus_.fDeployTime_) : 1.0f;
+			}
 
 			//! 武器の区分(メイン/サブ)。
 			inline EnWeaponSlot GetSlot() const { return stStatus_.enSlot_; }
