@@ -4,6 +4,7 @@
 #include "Src/Scene/TitleScene.h"
 #include "Src/Scene/Debug/DebugPlayer.h"
 #include "Src/Scene/ResultScene.h"
+#include "Src/Scene/WinningLiveScene.h"
 #include "Src/Scene/Menu/MenuScene.h"
 #include "Src/Scene/Menu/OptionScene.h"
 #include "Src/Scene/Debug/DebugEnemyScene.h"
@@ -87,6 +88,14 @@ namespace nsApp
 			mapSceneFactory_[MakeSceneKey(EnSceneID::Result, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
 				{
 					ResultScene* pScene = NewGO<ResultScene>(0, "resultScene");
+					pScene->SetGameFlow(pGameFlow);
+					return pScene;
+				};
+
+			/* ウイニングライブ(リザルトから進む)。*/
+			mapSceneFactory_[MakeSceneKey(EnSceneID::WinningLive, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
+				{
+					WinningLiveScene* pScene = NewGO<WinningLiveScene>(0, "winningLiveScene");
 					pScene->SetGameFlow(pGameFlow);
 					return pScene;
 				};

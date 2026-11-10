@@ -20,7 +20,8 @@ namespace nsApp
 			Loading,	//! ローディング（予約）。
 			InGame,		//! 本編。
 			Debug,		//! デバッグ親。
-			Result,		//! リザルト（予約）。
+			Result,		//! リザルト。
+			WinningLive,	//! ウイニングライブ(クリア後にリザルトから進む)。
 			None,		//! 切替なし。
 		};
 
