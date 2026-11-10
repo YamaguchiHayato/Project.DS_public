@@ -28,6 +28,9 @@
     <Filter Include="Src\UI">
       <UniqueIdentifier>{42d58b4d-92b1-4e36-9806-14b3d3e07c4b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\UI\Result">
+      <UniqueIdentifier>{9b3e2f61-4c7a-4d0e-8f15-2a6c3d7e91b4}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Src\UI\Title">
       <UniqueIdentifier>{6ad8042d-0f8d-4387-a9c8-34f9c0a55029}</UniqueIdentifier>
     </Filter>
@@ -204,6 +207,12 @@
     </ClCompile>
     <ClCompile Include="Src\UI\Title\TitleUI.cpp">
       <Filter>Src\UI\Title</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UI\Result\ResultBoard.cpp">
+      <Filter>Src\UI\Result</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Rule\MatchScore.cpp">
+      <Filter>Src\Rule</Filter>
     </ClCompile>
     <ClCompile Include="Src\UI\KeyConfig\KeyConfigUI.cpp">
       <Filter>Src\UI\KeyConfig</Filter>
@@ -508,6 +517,12 @@
     </ClInclude>
     <ClInclude Include="Src\UI\Title\TitleUI.h">
       <Filter>Src\UI\Title</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\UI\Result\ResultBoard.h">
+      <Filter>Src\UI\Result</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Rule\MatchScore.h">
+      <Filter>Src\Rule</Filter>
     </ClInclude>
     <ClInclude Include="Src\UI\KeyConfig\KeyConfigUI.h">
       <Filter>Src\UI\KeyConfig</Filter>
