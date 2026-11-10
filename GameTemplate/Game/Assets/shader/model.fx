@@ -168,6 +168,30 @@ float4x4 CalcSkinMatrix(SSkinVSIn skinVert)
 }
 
 /// <summary>
+/// 長さ0のベクトルは0のまま返す正規化。
+/// </summary>
+/// <remarks>
+/// normalize は長さ0のベクトルで 0÷0 になり NaN を返す。NaN の画素はブルームが
+/// 縦横にぼかして黒い四角に広げてしまう。エンジン(TkmFile)は、UV がつぶれた三角形では
+/// 接線・従法線を0にし、面積の無い三角形しか持たない頂点では法線を0にする。
+/// UV を1点に固めたモデル(色見本のテクスチャを使う銃など)や、銃口の小さな部品がそれに当たる。
+/// 接線・従法線は0のままでも、法線マップが平らなら CalcNormalMap の結果は元の法線と同じになる。
+/// 法線が0の頂点は数画素ぶんの小さな部品だけで、光の計算に NaN が出なければ見た目には分からない。
+/// mul の結果の型を変えないよう、float3 と float4 の両方を用意している。
+/// </remarks>
+float3 SafeNormalize(float3 v)
+{
+    float lengthSq = dot(v, v);
+    return (lengthSq > 1.0e-12f) ? v * rsqrt(lengthSq) : float3(0.0f, 0.0f, 0.0f);
+}
+
+float4 SafeNormalize(float4 v)
+{
+    float lengthSq = dot(v, v);
+    return (lengthSq > 1.0e-12f) ? v * rsqrt(lengthSq) : float4(0.0f, 0.0f, 0.0f, 0.0f);
+}
+
+/// <summary>
 ///  頂点シェーダーのコア関数。
 /// </summary>
 SPSIn VSMainCore(SVSIn vsIn, uniform bool hasSkin)
@@ -188,9 +212,9 @@ SPSIn VSMainCore(SVSIn vsIn, uniform bool hasSkin)
     psIn.pos = mul(mView, psIn.pos); //ワールド座標系からカメラ座標系に変換。
     psIn.pos = mul(mProj, psIn.pos); //カメラ座標系からスクリーン座標系に変換。
 
-    psIn.normal = normalize(mul(m, vsIn.normal));
-    psIn.tangent = normalize(mul(m, vsIn.tangent));
-    psIn.biNormal = normalize(mul(m, vsIn.biNormal));
+    psIn.normal = SafeNormalize(mul(m, vsIn.normal)); //面積の無い面しか持たない頂点でも NaN にしない。
+    psIn.tangent = SafeNormalize(mul(m, vsIn.tangent)); //接線が0の頂点でも NaN にしない。
+    psIn.biNormal = SafeNormalize(mul(m, vsIn.biNormal)); //従法線も同じ。
     psIn.uv = vsIn.uv;
     
     psIn.normalInView = mul(mView, psIn.normal); //カメラ空間の法線を求める。
