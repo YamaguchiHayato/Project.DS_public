@@ -138,6 +138,19 @@ namespace nsK2EngineLow {
         /// </summary>
         void SetSceneLighting(bool enable, float boost = 1.0f) { m_sceneLighting = enable; m_lightBoost = boost; }
 
+        /// <summary>
+        /// ボーンの番号を名前（UTF-8。日本語名）で探す。見つからなければ -1。
+        /// </summary>
+        int FindBoneIndex(const std::string& utf8Name) const;
+
+        /// <summary>
+        /// 直近の UpdateAnimation で求めた、ボーンのワールド位置（ルートの位置・回転・倍率込み）。
+        /// まだ一度も姿勢を求めていない（読み込み直後や物理のウォームアップ中）なら false。
+        /// 描画（UpdateAnimation）と同時に呼ばないこと。ゲームオブジェクトの Update から読むぶんには安全。
+        /// 値は前のフレームの描画で求めたものなので、1 フレーム遅れる。
+        /// </summary>
+        bool GetBoneWorldPosition(int boneIndex, DirectX::XMFLOAT3& outPosition) const;
+
         // カメラVMDの有効/無効を切り替える関数
         void SetEnableCameraVMD(bool enable) { m_enableCameraVMD = enable; }
 
@@ -221,6 +234,7 @@ namespace nsK2EngineLow {
         std::vector<MatGPU> m_matGpu;
 
         std::vector<DirectX::XMFLOAT4X4> m_boneMatrices;
+        bool m_hasSkinMatrices = false;        // m_boneMatrices を一度でも姿勢から求めたか（GetBoneWorldPosition 用）
         std::unique_ptr<StructuredBuffer> m_boneMatrixSB;
 
         std::unique_ptr<VMDAnimPlayer> m_animPlayer;

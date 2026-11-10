@@ -1567,6 +1567,32 @@ void PMXRender::UploadSkinMatrices(const std::vector<XMMATRIX>& globals)
 
         XMStoreFloat4x4(&m_boneMatrices[i], XMMatrixTranspose(skin));
     }
+    m_hasSkinMatrices = true;
+}
+
+//================================================================
+// ボーンを名前で探す / ボーンのワールド位置
+//================================================================
+int PMXRender::FindBoneIndex(const std::string& utf8Name) const
+{
+    if (!m_model) return -1;
+    const auto& bones = m_model->bones;
+    for (size_t i = 0; i < bones.size(); ++i) {
+        if (bones[i].name == utf8Name) return (int)i;
+    }
+    return -1;
+}
+
+bool PMXRender::GetBoneWorldPosition(int boneIndex, DirectX::XMFLOAT3& outPosition) const
+{
+    if (!m_model || !m_hasSkinMatrices) return false;
+    if (boneIndex < 0 || boneIndex >= (int)m_model->bones.size() || boneIndex >= (int)m_boneMatrices.size()) return false;
+
+    // スキニング行列は「Tポーズ → 今の姿勢」なので、Tポーズでのボーンの位置に掛ければ今の位置になる
+    const XMMATRIX bindGlobal = XMLoadFloat4x4(&m_model->bones[boneIndex].bindPoseGlobal);
+    const XMMATRIX skin = XMMatrixTranspose(XMLoadFloat4x4(&m_boneMatrices[boneIndex]));
+    XMStoreFloat3(&outPosition, XMVector3TransformCoord(XMVectorZero(), bindGlobal * skin));
+    return true;
 }
 
 //================================================================
