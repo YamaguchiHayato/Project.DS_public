@@ -13,7 +13,7 @@ namespace
 	const char* sMotionPath_ = "Assets/modelData/title/SelectPlayerAnim.vmd";	//! 待機モーション(両手で拳銃を構える静止ポーズ)。
 
 	const DirectX::XMFLOAT3 vModelPosition_ = { 0.0f, 0.0f, 0.0f };	//! モデルを置く位置。
-	const float fModelTurnDegree_ = 20.0f;	//! モデルの向き(度)。PMXは最初からカメラの方を向くので、少しだけ斜めに振る。
+	const float fModelTurnDegree_ = 60.0f;	//! モデルの向き(度)。正で画面の左(メニュー側)へ向く。構えのモーション自体が右寄りを向いているので大きめに振る。
 	const float fMotionFramePerSecond_ = 30.0f;	//! VMDのフレームの基準。秒へ直すのに使う。
 	const float fMotionLoopBackSecond_ = 0.5f;	//! モーションの時刻がこれ以上戻ったら、繰り返しの折り返しとみなす。
 
