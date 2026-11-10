@@ -12,6 +12,9 @@ namespace nsApp
 		/* Bomber。*/
 		mapFilePathList_[CharacterModelType::Bomber] = "Assets/modelData/zombie/bomber/bomber.tkm";
 
+		/* Bile。*/
+		mapFilePathList_[CharacterModelType::Bite] = "Assets/modelData/zombie/Bite/Bite.tkm";
+
 		/* 操作キャラ。*/
 		mapFilePathList_[CharacterModelType::Survivor] = "Assets/modelData/player/player.tkm";
 	}

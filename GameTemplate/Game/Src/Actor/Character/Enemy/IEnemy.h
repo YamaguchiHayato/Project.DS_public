@@ -110,6 +110,22 @@ namespace nsApp
 			virtual void PlayAttack() = 0;
 
 			/**
+			 * @brief 近接攻撃アニメを再生する。
+			 */
+			virtual void PlayMelee() = 0;
+			
+			/**
+			 * @brief 近接攻撃を実行する。
+			 */
+			virtual void AttackMelee() = 0;
+
+			/**
+			 * @brief 対象が近接攻撃範囲内か。
+			 * @return 範囲内なら true。
+			 */
+			virtual bool IsTargetInMeleeRange() = 0;
+
+			/**
 			 * @brief 死亡演出を再生する。
 			 */
 			virtual void PlayDeath() = 0;

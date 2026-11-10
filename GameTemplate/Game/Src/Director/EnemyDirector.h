@@ -10,7 +10,6 @@ namespace nsApp
 		class Player;
 	}
 
-
 	namespace nsDirector
 	{
 		class EnemySpawner;
@@ -20,7 +19,12 @@ namespace nsApp
 		 * @brief  雑魚敵の湧きを一元管理する係。
 		 * @details プールを持ち、配置表(TSV)の行ごとに EnemySpawner を立てる。
 		 *          射撃場(DebugShootingRangeScene)と同じ表・同じ湧き方を本編でも使う。
+		 * @brief  雑魚敵の湧きを一元管理する係。
+		 * @details プールを持ち、配置表(TSV)の行ごとに EnemySpawner を立てる。
+		 *          射撃場(DebugShootingRangeScene)と同じ表・同じ湧き方を本編でも使う。
 		 * @author Izumida Kiryu
+		 * @date   2026/10/05: 最終更新日。
+		 * @date   2026/11/05: 間隔直湧きをやめ、TSV＋EnemySpawner 方式に統一。
 		 * @date   2026/10/05: 最終更新日。
 		 * @date   2026/11/05: 間隔直湧きをやめ、TSV＋EnemySpawner 方式に統一。
 		 */
@@ -42,11 +46,14 @@ namespace nsApp
 			/**
 			 * @brief 使用するプールを取得する。
 			 * @return 使用するプールのポインタ。
+			 * @return 使用するプールのポインタ。
 			 */
 			inline IEnemyPool* GetPool()
 			{
 				return &enemyPool_;
 			}
+
+
 
 
 		public:
@@ -60,6 +67,7 @@ namespace nsApp
 
 		private:
 			/**
+			 * @brief 配置表を読み、行ごとにスポナーを置く。
 			 * @brief 配置表を読み、行ごとにスポナーを置く。
 			 */
 			void SpawnFromTable();

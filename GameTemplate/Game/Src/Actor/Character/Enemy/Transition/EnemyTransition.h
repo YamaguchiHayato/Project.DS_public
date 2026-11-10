@@ -51,6 +51,12 @@ namespace nsApp
 			void BuildCommonTree();
 
 			/**
+			 * @brief Bite 用の遷移樹と生成関数を構築する。
+			 * @details Attack はゲロ、Melee は近接。同じ From では先に書いた枝を優先する。
+			 */
+			void BuildBiteTree();
+
+			/**
 			 * @brief 現在のステート種別を記録する。
 			 * @param enState 現在のステート種別。
 			 * @details 各 State の Enter から呼び、樹の「今の節」を同期する。
@@ -92,7 +98,7 @@ namespace nsApp
 			IEnemy* pEnemy_ = nullptr; //! 所有者（非所有）。
 			EnEnemyState enCurrentState_ = EnEnemyState::Idle; //! 現在のステート種別。
 			std::vector<EnemyTransitionEdge> aEdges_; //! 遷移樹の枝一覧。
-			EnemyStateCreator aCreators_[6] = {}; //! 種別ごとの生成関数。
+			EnemyStateCreator aCreators_[7] = {}; //! 種別ごとの生成関数。
 		};
 	}
 }

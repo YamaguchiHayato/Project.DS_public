@@ -19,6 +19,8 @@ namespace nsApp
 		Death,			//! 死亡。
 		Hit,			//! 被弾。
 		WinPause,       //! リザルト画面で扱うアニメーション。
+		KnockBack,		//! ヒットによる後ずさり／吹き飛び。
+		Melee,			//! 近接攻撃。Bite 専用。
 	};
 
 #define ANIM_LIST CharacterBasicAnimationList

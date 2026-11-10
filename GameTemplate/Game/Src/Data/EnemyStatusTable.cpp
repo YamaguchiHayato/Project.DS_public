@@ -16,7 +16,7 @@ namespace
 	{
 		/* 既知の種類名を EnEnemyType へ変換する。*/
 		if (sName == "Common") { enOutType = nsApp::nsActor::EnEnemyType::Common; return true; }
-		if (sName == "Bile") { enOutType = nsApp::nsActor::EnEnemyType::Bile; return true; }
+		if (sName == "Bite") { enOutType = nsApp::nsActor::EnEnemyType::Bite; return true; }
 		if (sName == "Bomber") { enOutType = nsApp::nsActor::EnEnemyType::Bomber; return true; }
 
 		return false;

@@ -17,6 +17,7 @@ namespace nsApp
 			bKnockBackDone_ = false;
 			bIdleDone_ = false;
 			bWanderDone_ = false;
+			bInMelee_ = false;
 		}
 
 
@@ -56,6 +57,11 @@ namespace nsApp
 
 			if (bWanderDone_)
 				uMask |= enEnemyFact_WanderDone;
+
+			if (bInMelee_)
+				uMask |= enEnemyFact_InMelee;
+			else
+				uMask |= enEnemyFact_NotInMelee;
 
 			return uMask;
 		}
