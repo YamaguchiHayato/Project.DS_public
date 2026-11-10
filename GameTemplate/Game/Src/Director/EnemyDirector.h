@@ -8,6 +8,12 @@
 
 namespace nsApp
 {
+	namespace nsActor
+	{
+		class Player;
+	}
+
+
 	namespace nsDirector
 	{
 		class EnemySpawner;
@@ -83,6 +89,7 @@ namespace nsApp
 
 
 		private:
+			nsActor::Player* pTarget_ = nullptr; //! 追跡対象のプレイヤー(非所有)。
 			EnemyPool enemyPool_; //! 敵を生成するためのスポナー用プール。
 			std::vector<EnemySpawner*> vecSpawners_; //! 配置表の行ごとに置いたスポナー。
 		};
