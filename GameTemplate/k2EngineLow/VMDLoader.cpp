@@ -120,7 +120,9 @@ bool VMDLoader::Load(const std::string& path)
     }
 
     // --- モデル名（Shift-JIS 20byte 固定）---
-    char modelName[20] = {};
+    // 20 バイトを名前で埋め切ったファイルは終端の '\0' が無いので、1 バイト余分に取って必ず終端させる
+    // （終端が無いと SJISToUTF8 が後ろのメモリまで読み、ログの書き出しがあふれてアサートで止まる）
+    char modelName[21] = {};
     ifs.read(modelName, 20);
     std::string modelNameUTF8 = SJISToUTF8(modelName);
     std::wstring wModelName = Utf8ToWstring(modelNameUTF8);

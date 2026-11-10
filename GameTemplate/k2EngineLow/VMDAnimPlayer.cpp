@@ -164,7 +164,9 @@ void VMDAnimPlayer::Update(float dt)
         }
     }
 
-    if (m_ownerRender) {
+    // ルートを動かすトラック（全ての親に当たるセンター）があるときだけ置き直す。
+    // 無いのに毎フレーム置き直すと、外から SetRootTransform で決めた位置・向きが原点・正面へ戻されてしまう。
+    if (m_ownerRender && m_rootTrackIdx >= 0) {
         m_ownerRender->SetRootTransform(rootPos, rootRot);
     }
 
