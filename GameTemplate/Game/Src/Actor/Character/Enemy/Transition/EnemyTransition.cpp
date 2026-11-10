@@ -7,6 +7,8 @@
 #include "Src/Actor/Character/Enemy/State/EnemyDeadState.h"
 #include "Src/Actor/Character/Enemy/State/EnemyKnockBackState.h"
 #include "Src/Actor/Character/Enemy/State/EnemyWanderState.h"
+#include "Src/Actor/Character/Enemy/State/EnemyMeleeState.h"
+
 
 
 namespace nsApp
@@ -40,6 +42,15 @@ namespace nsApp
 			nsState::IState<Actor>* CreateAttackState()
 			{
 				return new EnemyAttackState();
+			}
+
+			/**
+			 * @brief Attack ステートを生成する。
+			 * @return 生成したステート。
+			 */
+			nsState::IState<Actor>* CreateMeleeState()
+			{
+				return new EnemyMeleeState();
 			}
 
 			/**
@@ -91,74 +102,99 @@ namespace nsApp
 			/* Common 雑魚用の樹を組み直す。同じ From では先に書いた枝を優先する。*/
 			aEdges_.clear();
 
-			/* Idle：死亡していれば Death。*/
+			/* Idle からの遷移。*/
 			aEdges_.push_back({ EnEnemyState::Idle, enEnemyFact_SelfDead, EnEnemyState::Death });
-
-			/* Idle：ノックバック要求があれば KnockBack。*/
 			aEdges_.push_back({ EnEnemyState::Idle, enEnemyFact_NeedKnockBack, EnEnemyState::KnockBack });
-
-			/* Idle：アグロ円内かつ視線ありなら Chase。*/
 			aEdges_.push_back({ EnEnemyState::Idle, enEnemyFact_InAggro | enEnemyFact_Visible, EnEnemyState::Chase });
-
-			/* Idle：待機時間が終われば Wander。*/
 			aEdges_.push_back({ EnEnemyState::Idle, enEnemyFact_IdleDone, EnEnemyState::Wander });
 
-			/* Chase：死亡していれば Death。*/
+			/* Chase からの遷移。*/
 			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_SelfDead, EnEnemyState::Death });
-
-			/* Chase：ノックバック要求があれば KnockBack。*/
 			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_NeedKnockBack, EnEnemyState::KnockBack });
-
-			/* Chase：対象が死亡していれば Idle。*/
 			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_TargetDead, EnEnemyState::Idle });
-
-			/* Chase：アグロ円外なら Idle（視線は問わない）。*/
 			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_NotInAggro, EnEnemyState::Idle });
-
-			/* Chase：攻撃範囲内なら Attack。*/
 			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_InAttack, EnEnemyState::Attack });
 
-			/* Attack：死亡していれば Death。*/
+			/* Attack からの遷移。*/
 			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_SelfDead, EnEnemyState::Death });
-
-			/* Attack：ノックバック要求があれば KnockBack。*/
 			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_NeedKnockBack, EnEnemyState::KnockBack });
-
-			/* Attack：対象が死亡していれば Idle。*/
 			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_TargetDead, EnEnemyState::Idle });
-
-			/* Attack：アグロ円外なら Idle。*/
 			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_NotInAggro, EnEnemyState::Idle });
-
-			/* Attack：攻撃範囲外なら Chase。*/
 			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_NotInAttack, EnEnemyState::Chase });
 
-			/* KnockBack：死亡していれば Death。*/
+			/* KnockBack からの遷移。*/
 			aEdges_.push_back({ EnEnemyState::KnockBack, enEnemyFact_SelfDead, EnEnemyState::Death });
-
-			/* KnockBack：終了かつアグロ円内なら Chase。*/
 			aEdges_.push_back({ EnEnemyState::KnockBack, enEnemyFact_KnockBackDone | enEnemyFact_InAggro, EnEnemyState::Chase });
-
-			/* KnockBack：終了かつアグロ円外なら Idle。*/
 			aEdges_.push_back({ EnEnemyState::KnockBack, enEnemyFact_KnockBackDone | enEnemyFact_NotInAggro, EnEnemyState::Idle });
 
-			/* Wander：死亡していれば Death。*/
+			/* Wander からの遷移。*/
 			aEdges_.push_back({ EnEnemyState::Wander, enEnemyFact_SelfDead, EnEnemyState::Death });
-
-			/* Wander：ノックバック要求があれば KnockBack。*/
 			aEdges_.push_back({ EnEnemyState::Wander, enEnemyFact_NeedKnockBack, EnEnemyState::KnockBack });
-
-			/* Wander：アグロ円内かつ視線ありなら Chase。*/
 			aEdges_.push_back({ EnEnemyState::Wander, enEnemyFact_InAggro | enEnemyFact_Visible, EnEnemyState::Chase });
-
-			/* Wander：徘徊時間が終われば Idle。*/
 			aEdges_.push_back({ EnEnemyState::Wander, enEnemyFact_WanderDone, EnEnemyState::Idle });
 
-			/* 派生の new は構築時に閉じる。実行時の TryChangeState では switch しない。*/
+			/* 各ステートを登録する。*/
 			RegisterState(EnEnemyState::Idle, CreateIdleState);
 			RegisterState(EnEnemyState::Wander, CreateWanderState);
 			RegisterState(EnEnemyState::Chase, CreateChaseState);
 			RegisterState(EnEnemyState::Attack, CreateAttackState);
+			RegisterState(EnEnemyState::Death, CreateDeathState);
+			RegisterState(EnEnemyState::KnockBack, CreateKnockBackState);
+		}
+
+
+		void EnemyTransition::BuildBiteTree()
+		{
+			/* Bite 用の樹を組み直す。同じ From では先に書いた枝を優先する。*/
+			aEdges_.clear();
+
+			/* Idle からの遷移。*/
+			aEdges_.push_back({ EnEnemyState::Idle, enEnemyFact_SelfDead, EnEnemyState::Death });
+			aEdges_.push_back({ EnEnemyState::Idle, enEnemyFact_NeedKnockBack, EnEnemyState::KnockBack });
+			aEdges_.push_back({ EnEnemyState::Idle, enEnemyFact_InAggro | enEnemyFact_Visible, EnEnemyState::Chase });
+			aEdges_.push_back({ EnEnemyState::Idle, enEnemyFact_IdleDone, EnEnemyState::Wander });
+
+			/* Chase：近接をゲロより先に見る。*/
+			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_SelfDead, EnEnemyState::Death });
+			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_NeedKnockBack, EnEnemyState::KnockBack });
+			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_TargetDead, EnEnemyState::Idle });
+			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_NotInAggro, EnEnemyState::Idle });
+			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_InMelee, EnEnemyState::Melee });
+			aEdges_.push_back({ EnEnemyState::Chase, enEnemyFact_InAttack, EnEnemyState::Attack });
+
+			/* Attack（ゲロ）：近づかれたら Melee。*/
+			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_SelfDead, EnEnemyState::Death });
+			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_NeedKnockBack, EnEnemyState::KnockBack });
+			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_TargetDead, EnEnemyState::Idle });
+			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_NotInAggro, EnEnemyState::Idle });
+			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_InMelee, EnEnemyState::Melee });
+			aEdges_.push_back({ EnEnemyState::Attack, enEnemyFact_NotInAttack, EnEnemyState::Chase });
+
+			/* Melee（近接）。*/
+			aEdges_.push_back({ EnEnemyState::Melee, enEnemyFact_SelfDead, EnEnemyState::Death });
+			aEdges_.push_back({ EnEnemyState::Melee, enEnemyFact_NeedKnockBack, EnEnemyState::KnockBack });
+			aEdges_.push_back({ EnEnemyState::Melee, enEnemyFact_TargetDead, EnEnemyState::Idle });
+			aEdges_.push_back({ EnEnemyState::Melee, enEnemyFact_NotInAggro, EnEnemyState::Idle });
+			aEdges_.push_back({ EnEnemyState::Melee, enEnemyFact_NotInMelee | enEnemyFact_InAttack, EnEnemyState::Attack });
+			aEdges_.push_back({ EnEnemyState::Melee, enEnemyFact_NotInMelee | enEnemyFact_NotInAttack, EnEnemyState::Chase });
+
+			/* KnockBack からの遷移。*/
+			aEdges_.push_back({ EnEnemyState::KnockBack, enEnemyFact_SelfDead, EnEnemyState::Death });
+			aEdges_.push_back({ EnEnemyState::KnockBack, enEnemyFact_KnockBackDone | enEnemyFact_InAggro, EnEnemyState::Chase });
+			aEdges_.push_back({ EnEnemyState::KnockBack, enEnemyFact_KnockBackDone | enEnemyFact_NotInAggro, EnEnemyState::Idle });
+
+			/* Wander からの遷移。*/
+			aEdges_.push_back({ EnEnemyState::Wander, enEnemyFact_SelfDead, EnEnemyState::Death });
+			aEdges_.push_back({ EnEnemyState::Wander, enEnemyFact_NeedKnockBack, EnEnemyState::KnockBack });
+			aEdges_.push_back({ EnEnemyState::Wander, enEnemyFact_InAggro | enEnemyFact_Visible, EnEnemyState::Chase });
+			aEdges_.push_back({ EnEnemyState::Wander, enEnemyFact_WanderDone, EnEnemyState::Idle });
+
+			/* 各ステートを登録する。Melee も登録する。*/
+			RegisterState(EnEnemyState::Idle, CreateIdleState);
+			RegisterState(EnEnemyState::Wander, CreateWanderState);
+			RegisterState(EnEnemyState::Chase, CreateChaseState);
+			RegisterState(EnEnemyState::Attack, CreateAttackState);
+			RegisterState(EnEnemyState::Melee, CreateMeleeState);
 			RegisterState(EnEnemyState::Death, CreateDeathState);
 			RegisterState(EnEnemyState::KnockBack, CreateKnockBackState);
 		}
@@ -224,7 +260,7 @@ namespace nsApp
 			stSituation.SetKnockBackDone(pEnemy_->IsKnockBackFinished());
 			stSituation.SetIdleDone(pEnemy_->IsIdleDone());
 			stSituation.SetWanderDone(pEnemy_->IsWanderDone());	
-			
+			stSituation.SetInMelee(pEnemy_->IsTargetInMeleeRange());
 			return stSituation;
 		}
 	}

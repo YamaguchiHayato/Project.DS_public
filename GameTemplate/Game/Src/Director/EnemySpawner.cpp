@@ -52,8 +52,8 @@ namespace
 			outModelType = nsApp::CharacterModelType::Common;
 			return true;
 
-		case nsApp::nsActor::EnEnemyType::Bile:
-			outModelType = nsApp::CharacterModelType::Bile;
+		case nsApp::nsActor::EnEnemyType::Bite:
+			outModelType = nsApp::CharacterModelType::Bite;
 			return true;
 
 		case nsApp::nsActor::EnEnemyType::Bomber:

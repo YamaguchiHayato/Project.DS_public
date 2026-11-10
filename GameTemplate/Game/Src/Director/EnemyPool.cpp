@@ -2,7 +2,7 @@
 #include "EnemyPool.h"
 #include "Src/Actor/Character/Enemy/CommonEnemy.h"
 #include "Src/Actor/Character/Enemy/BomberEnemy.h"
-
+#include "Src/Actor/Character/Enemy/BiteEnemy.h"
 
 namespace
 {
@@ -36,6 +36,8 @@ namespace nsApp
 				pCommonPoolNum_[i] = NewGO<nsActor::CommonEnemy>(0, "commonEnemy");
 			for (int i = 0; i < iBomberPoolSize_; i++)
 				pBomberPoolNum_[i] = NewGO<nsActor::BomberEnemy>(0, "bomberEnemy");
+			for (int i = 0; i < iBitePoolSize_; i++)
+				pBitePoolNum_[i] = NewGO<nsActor::BiteEnemy>(0, "bileEnemy");
 
 			/* 初期化済みフラグを立てる。*/
 			bInited_ = true;
@@ -84,6 +86,20 @@ namespace nsApp
 				return nullptr;
 			}
 
+			/* バイルゾンビの生成。*/
+			if (enType == CharacterModelType::Bite)
+			{
+				for (int i = 0; i < iBitePoolSize_; ++i)
+				{
+					if (pBitePoolNum_[i] == nullptr || !pBitePoolNum_[i]->IsPoolInactive())
+						continue;
+
+					pBitePoolNum_[i]->Activate(vPosition, pTarget);
+					return pBitePoolNum_[i];
+				}
+				return nullptr;
+			}
+
 			return nullptr;
 		}
 
@@ -120,6 +136,12 @@ namespace nsApp
 			for (int i = 0; i < iBomberPoolSize_; ++i)
 			{
 				if (pBomberPoolNum_[i] == nullptr || !pBomberPoolNum_[i]->IsStart())
+					return false;
+			}
+
+			for (int i = 0; i < iBitePoolSize_; ++i)
+			{
+				if (pBitePoolNum_[i] == nullptr || !pBitePoolNum_[i]->IsStart())
 					return false;
 			}
 

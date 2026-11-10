@@ -2,9 +2,6 @@
 #include "EnemyPool.h"
 #include "Src/Director/EnemySpawnSetting.h"
 #include <vector>
-#include "EnemyPool.h"
-#include "Src/Director/EnemySpawnSetting.h"
-#include <vector>
 
 namespace nsApp
 {
@@ -13,11 +10,8 @@ namespace nsApp
 		class Player;
 	}
 
-
 	namespace nsDirector
 	{
-		class EnemySpawner;
-
 		class EnemySpawner;
 
 		/**
@@ -40,7 +34,6 @@ namespace nsApp
 			/* コンストラクタとデストラクタ。*/
 			EnemyDirector() = default;
 			virtual ~EnemyDirector();
-			virtual ~EnemyDirector();
 
 
 		public:
@@ -61,13 +54,6 @@ namespace nsApp
 			}
 
 
-		public:
-			/**
-			 * @brief 全スポナーに追跡対象のプレイヤーを渡す。
-			 * @details スポナー側で FindGO しないための入口。生成後でも呼び直せる。
-			 * @param pTarget プレイヤー(非所有)。
-			 */
-			void SetTarget(nsActor::Player* pTarget);
 
 
 		public:
@@ -84,7 +70,6 @@ namespace nsApp
 			 * @brief 配置表を読み、行ごとにスポナーを置く。
 			 * @brief 配置表を読み、行ごとにスポナーを置く。
 			 */
-			void SpawnFromTable();
 			void SpawnFromTable();
 
 

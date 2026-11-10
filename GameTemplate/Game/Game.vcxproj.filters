@@ -392,6 +392,18 @@
     <ClCompile Include="Src\UI\Option\OptionTabBar.cpp">
       <Filter>Src\UI\Option</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Actor\Character\Enemy\BiteEnemy.cpp">
+      <Filter>Src\Actor\Character\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Actor\Character\Enemy\BileGlob.cpp">
+      <Filter>Src\Actor\Character\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Actor\Character\Enemy\BilePuddle.cpp">
+      <Filter>Src\Actor\Character\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyMeleeState.cpp">
+      <Filter>Src\Actor\Character\Enemy\State</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
@@ -734,6 +746,18 @@
     </ClInclude>
     <ClInclude Include="Src\UI\Option\OptionFooter.h">
       <Filter>Src\UI\Option</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Actor\Character\Enemy\BiteEnemy.h">
+      <Filter>Src\Actor\Character\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Actor\Character\Enemy\BileGlob.h">
+      <Filter>Src\Actor\Character\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Actor\Character\Enemy\BilePuddle.h">
+      <Filter>Src\Actor\Character\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Actor\Character\Enemy\State\EnemyMeleeState.h">
+      <Filter>Src\Actor\Character\Enemy\State</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

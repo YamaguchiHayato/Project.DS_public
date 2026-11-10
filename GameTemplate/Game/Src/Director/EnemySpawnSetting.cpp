@@ -34,7 +34,7 @@ namespace
 	const EnemyTypeName ENEMY_TYPE_NAMES[] =
 	{
 		{ "Common", nsApp::nsActor::EnEnemyType::Common },
-		{ "Bile", nsApp::nsActor::EnEnemyType::Bile },
+		{ "Bite", nsApp::nsActor::EnEnemyType::Bite },
 		{ "Bomber", nsApp::nsActor::EnEnemyType::Bomber },
 	};
 

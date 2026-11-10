@@ -23,6 +23,8 @@ namespace nsApp
 			enEnemyFact_KnockBackDone = 1u << 8,	//! ノックバックが終了した。
 			enEnemyFact_IdleDone = 1u << 9,			//! 待機時間が終わり、徘徊へ移ってよい。
 			enEnemyFact_WanderDone = 1u << 10,		//! 徘徊時間が終わり、待機へ戻ってよい。
+			enEnemyFact_InMelee = 1u << 11,			//! 近接円内。
+			enEnemyFact_NotInMelee = 1u << 12,		//! 近接円外。
 		};
 
 
@@ -145,6 +147,15 @@ namespace nsApp
 				bWanderDone_ = bWanderDone;
 			}
 
+			/**
+		      * @brief 近接円内フラグを設定する。
+			 * @param bInMelee 近接円内なら true。
+			 */
+			inline void SetInMelee(bool bInMelee)
+			{
+				bInMelee_ = bInMelee;
+			}
+
 
 		/* ゲッター。*/
 		public:
@@ -241,6 +252,7 @@ namespace nsApp
 			bool bKnockBackDone_ = false; //! ノックバックが終了したか。
 			bool bIdleDone_ = false;	//! 待機時間が終わったか。
 			bool bWanderDone_ = false;	//! 徘徊時間が終わったか。
+			bool bInMelee_ = false;	//! 近接円内か。
 		};
 	}
 }

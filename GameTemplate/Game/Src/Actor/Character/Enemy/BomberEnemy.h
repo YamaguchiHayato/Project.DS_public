@@ -129,6 +129,25 @@ namespace nsApp
 			void PlayAttack() override;
 
 			/**
+			 * @brief 近接アニメは使わない。Bite 専用口の空実装。
+			 */
+			void PlayMelee() override {}
+
+			/**
+			 * @brief 近接攻撃はしない。Bite 専用口の空実装。
+			 */
+			void AttackMelee() override {}
+
+			/**
+			 * @brief 近接円は使わない。常に false。
+			 * @return 常に false。
+			 */
+			bool IsTargetInMeleeRange() override
+			{
+				return false;
+			}
+
+			/**
 			 * @brief Deth.max を再生し、未爆発なら爆風を出す。
 			 */
 			void PlayDeath() override;

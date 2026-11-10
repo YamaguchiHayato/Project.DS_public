@@ -239,8 +239,12 @@
   <ItemGroup>
     <ClCompile Include="Src\Actor\Character\Common\CharacterAnimBank.cpp" />
     <ClCompile Include="Src\Actor\Character\Common\CharacterMovement.cpp" />
+    <ClCompile Include="Src\Actor\Character\Enemy\BileGlob.cpp" />
+    <ClCompile Include="Src\Actor\Character\Enemy\BilePuddle.cpp" />
+    <ClCompile Include="Src\Actor\Character\Enemy\BiteEnemy.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\BomberEnemy.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyKnockBackState.cpp" />
+    <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyMeleeState.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyStateBase.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyWanderState.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\Transition\EnemySituation.cpp" />
@@ -345,10 +349,14 @@
     <ClInclude Include="Src\Actor\Character\Common\CharacterAnimBank.h" />
     <ClInclude Include="Src\Actor\Character\Common\CharacterMovement.h" />
     <ClInclude Include="Src\Actor\Character\Common\CharacterTransition.h" />
+    <ClInclude Include="Src\Actor\Character\Enemy\BileGlob.h" />
+    <ClInclude Include="Src\Actor\Character\Enemy\BilePuddle.h" />
+    <ClInclude Include="Src\Actor\Character\Enemy\BiteEnemy.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\BomberEnemy.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\EnEnemyType.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\IEnemy.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\State\EnemyKnockBackState.h" />
+    <ClInclude Include="Src\Actor\Character\Enemy\State\EnemyMeleeState.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\State\EnemyStateBase.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\State\EnemyWanderState.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\Transition\EnemySituation.h" />

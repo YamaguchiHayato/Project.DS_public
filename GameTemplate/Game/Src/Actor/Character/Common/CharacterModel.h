@@ -9,7 +9,7 @@ namespace nsApp
 	enum class CharacterModelType
 	{
 		Common, //! 雑魚ゾンビ。
-		Bile, //! バイル。
+		Bite, //! ビート。
 		Bomber, //! ボンバー。
 		Survivor, //! 操作キャラ。
 	};
