@@ -1,3 +1,17 @@
+# ゾンビ種類ごとのステータス。1行が1種類。
+# タブは列の間に1つだけ。スペースで列を揃えない(列がずれる)。
+#
+# type           : Common / Bomber / Bite
+# maxHp          : 最大HP。
+# aggroRange     : 発見円(cm)。視線が通ってこの距離以内なら Chase に入る。
+# chaseSpeed     : 追跡速度(cm/秒)。
+# attackRange    : 攻撃円(cm)。Common/Bomber は近接。Bite はゲロを吐く距離。
+# explodeRange   : 爆風半径(cm)。Bomber 専用。他は 0。
+# explodeDamage  : 爆風ダメージ。Bomber 専用。他は 0。
+#
+# Bite の追跡切れ円(一度見つけたあと諦める距離)と近接円は TSV に無い。
+# BiteEnemy の fLoseAggroRange_ と fMeleeRange_ を見る。
 type	maxHp	aggroRange	chaseSpeed	attackRange	explodeRange	explodeDamage
 Common	100	250	120	80	0	0
 Bomber	40	600	90	120	250	20
+Bite	80	900	80	450	0	0

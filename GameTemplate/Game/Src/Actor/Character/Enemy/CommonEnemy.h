@@ -93,6 +93,25 @@ namespace nsApp
 			}
 
 			/**
+			 * @brief 近接攻撃アニメーションを再生する。
+			 */
+			void PlayMelee() override {}
+
+			/**
+			 * @brief 近接攻撃はしない。Bite 専用口の空実装。
+			 */
+			void AttackMelee() override {}
+
+			/**
+			 * @brief 近接円は使わない。常に false。
+			 * @return 常に false。
+			 */
+			bool IsTargetInMeleeRange() override 
+			{
+				return false;
+			}
+
+			/**
 			 * @brief 待機時間が終わったか。
 			 * @return 終わっていれば true。
 			 */

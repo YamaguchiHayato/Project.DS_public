@@ -21,6 +21,7 @@ namespace nsApp
 			Attack,		//! 攻撃。
 			Death,		//! 死亡。
 			KnockBack,	//! ヒットによる後ずさり／吹き飛び。
+			Melee,		//! 近接攻撃。
 		};
 	}
 }

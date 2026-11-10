@@ -12,12 +12,11 @@ namespace nsApp
 	namespace nsActor
 	{
 		/**
-		 * @file   BileEnemy.h
-		 * @brief  吐しゃ物ゾンビ。Bite フォルダの Idle / Bite(吐く) / Death を使う。
-		 * @details 歩きは未用意。Chase 中は Idle のまま移動する。
-		 *          吐しゃ物の飛び道具は未実装。Attack では向きと吐くアニメだけ行う。
+		 * @file   BiteEnemy.h
+		 * @brief  吐しゃ物ゾンビ。Bite フォルダの Idle / Walk / Bite / Attack / Death を使う。
+		 * @details Attack でゲロ、Melee で近接。吐しゃ物は Bite.tka のあと BileGlob を出す。
 		 * @author Yamaguchi Hayato
-		 * @date   2026/11/06: 新規作成日。
+		 * @date   2026/11/10
 		 */
 		class BiteEnemy : public IEnemy
 		{
@@ -50,10 +49,10 @@ namespace nsApp
 		public:
 			/**
 			 * @brief プールから出して戦場に出す。
-			 * @param vPos 出現位置。
-			 * @param pTarget 追跡対象。
+			 * @param pos 出現位置。
+			 * @param target 追跡対象。
 			 */
-			void Activate(const Vector3& vPos, ICharacter* pTarget) override;
+			void Activate(const Vector3& pos, ICharacter* target) override;
 
 			/**
 			 * @brief プール待機へ戻す。
@@ -66,7 +65,8 @@ namespace nsApp
 			 */
 			bool IsPoolInactive() const override
 			{
-				return bPoolInactive_;
+				/* プール待機中なら true。*/
+				return poolInactive_;
 			}
 
 
@@ -77,12 +77,12 @@ namespace nsApp
 			void PlayIdle() override;
 
 			/**
-			 * @brief Walk は未用意。Idle に倒す。
+			 * @brief Walk.tka を再生する。
 			 */
 			void PlayWalk() override;
 
 			/**
-			 * @brief 徘徊はしない。IEnemy 互換の空実装。
+			 * @brief 徘徊を開始する。
 			 */
 			void BeginWander() override;
 
@@ -91,6 +91,7 @@ namespace nsApp
 			 */
 			void ExecuteWander() override
 			{
+				/* 徘徊はしない。*/
 			}
 
 			/**
@@ -99,6 +100,7 @@ namespace nsApp
 			 */
 			bool IsIdleDone() const override
 			{
+				/* 徘徊へ移らない。*/
 				return false;
 			}
 
@@ -108,6 +110,7 @@ namespace nsApp
 			 */
 			bool IsWanderDone() const override
 			{
+				/* 徘徊しないので終わっている扱いにする。*/
 				return true;
 			}
 
@@ -116,18 +119,24 @@ namespace nsApp
 			 */
 			void ResetIdleTimer() override
 			{
-				fIdleTimer_ = 0.0f;
+				/* Idle ステートに入った際、カウントする。*/
+				idleTimer_ = 0.0f;
 			}
 
 			/**
-			 * @brief Run は未用意。Idle に倒す。
+			 * @brief Run は未用意。Walk に倒す。
 			 */
 			void PlayRun() override;
 
 			/**
-			 * @brief Bite.tka を再生する（攻撃＝吐く）。
+			 * @brief Bite.tka を再生する（ゲロ）。
 			 */
 			void PlayAttack() override;
+
+			/**
+			 * @brief Attack.tka を再生する（近接）。
+			 */
+			void PlayMelee() override;
 
 			/**
 			 * @brief Death.tka を再生する。
@@ -136,9 +145,9 @@ namespace nsApp
 
 			/**
 			 * @brief ダメージを与え、ノックバック要求を立てる。
-			 * @param iDamage ダメージ量。
+			 * @param damage ダメージ量。
 			 */
-			void ApplyDamage(int iDamage) override;
+			void ApplyDamage(int damage) override;
 
 			/**
 			 * @brief ノックバック開始待ちか。
@@ -151,6 +160,17 @@ namespace nsApp
 			 * @return 終了していれば true。
 			 */
 			bool IsKnockBackFinished() const override;
+
+			/**
+			 * @brief 近接円に入っているか。
+			 * @return 入っていれば true。
+			 */
+			bool IsTargetInMeleeRange() override;
+
+			/**
+			 * @brief 近接で対象を殴る。
+			 */
+			void AttackMelee() override;
 
 			/**
 			 * @brief ノックバック開始時の準備をする。Hit アニメは未用意。
@@ -170,27 +190,30 @@ namespace nsApp
 			 */
 			Vector3& GetPosition() override
 			{
-				return vPosition_;
+				/* 現在位置を返す。*/
+				return position_;
 			}
 
 			/**
 			 * @brief 現在位置を設定する。
 			 * @details 移動処理側の座標にも反映しないと、次のフレームで元に戻る。
-			 * @param vPosition 設定する位置。
+			 * @param pos 設定する位置。
 			 */
-			void SetPosition(const Vector3& vPosition)
+			void SetPosition(const Vector3& pos)
 			{
-				vPosition_ = vPosition;
-				stMovement_.SetPosition(vPosition_);
+				/* 自分と移動処理の両方へ位置を書く。*/
+				position_ = pos;
+				movement_.SetPosition(position_);
 			}
 
 			/**
 			 * @brief 追跡対象を設定する。
-			 * @param pTarget 追跡対象。
+			 * @param target 追跡対象。
 			 */
-			inline void SetTarget(ICharacter* pTarget)
+			inline void SetTarget(ICharacter* target)
 			{
-				pTarget_ = pTarget;
+				/* 追跡対象を受け取る。*/
+				target_ = target;
 			}
 
 			/**
@@ -199,10 +222,12 @@ namespace nsApp
 			 */
 			inline bool IsTargetDead() const override
 			{
-				if (pTarget_ == nullptr)
+				/* 対象が無ければ死亡扱い。*/
+				if (target_ == nullptr)
 					return true;
 
-				return pTarget_->IsDead();
+				/* 対象の死亡フラグを返す。*/
+				return target_->IsDead();
 			}
 
 			/**
@@ -210,7 +235,8 @@ namespace nsApp
 			 */
 			inline void ReadyAttack() override
 			{
-				fAttackTimer_ = fAttackInterval_;
+				/* 攻撃間隔を満たした扱いにする。*/
+				attackTimer_ = attackInterval_;
 			}
 
 			/**
@@ -245,9 +271,9 @@ namespace nsApp
 
 			/**
 			 * @brief 現在のステート種別を遷移樹へ通知する。
-			 * @param enState 入ったステート種別。
+			 * @param state 入ったステート種別。
 			 */
-			void NotifyEnemyState(EnEnemyState enState) override;
+			void NotifyEnemyState(EnEnemyState state) override;
 
 			/**
 			 * @brief ステートマシーンを取得する。
@@ -261,7 +287,7 @@ namespace nsApp
 			void MoveToTarget() override;
 
 			/**
-			 * @brief 対象の方向を向く。飛び道具は未実装。
+			 * @brief ゲロを吐く。近接は AttackMelee。
 			 */
 			void AttackTarget() override;
 
@@ -276,7 +302,8 @@ namespace nsApp
 			 */
 			bool IsDeathFadeDone() const override
 			{
-				return fModelAlpha_ <= 0.0f;
+				/* α値が 0 以下ならフェード完了。*/
+				return modelAlpha_ <= 0.0f;
 			}
 
 			/**
@@ -303,51 +330,61 @@ namespace nsApp
 
 			/**
 			 * @brief アニメーションを再生する。
-			 * @param iAnimationNumber 再生するアニメーション番号。
+			 * @param animationNumber 再生するアニメーション番号。
 			 */
-			void PlayAnimation(int iAnimationNumber);
-
-			/**
-			 * @brief 目の高さの座標を作る。
-			 * @param vPos 基準位置。
-			 * @return 目の高さの座標。
-			 */
-			Vector3 MakeEyePosition(const Vector3& vPos) const;
+			void PlayAnimation(int animationNumber);
 
 			/**
 			 * @brief 死亡演出の経過時間から、表示用のα値を求める。
-			 * @param fTimer 死亡からの経過秒数。
+			 * @param timer 死亡からの経過秒数。
 			 * @return 表示用のα値。
 			 */
-			float CalcDeathFadeAlpha(float fTimer) const;
+			float CalcDeathFadeAlpha(float timer);
 
 
 		private:
-			EnemyTransition stTransition_; //! ステート遷移。
-			CharacterMovement stMovement_; //! 移動処理。
-			CharacterAnimation stAnimation_; //! Bile 用アニメーション。
-			ICharacter* pTarget_ = nullptr; //! 追跡対象。
-			Vector3 vPosition_ = { 0.0f, 0.0f, 500.0f }; //! 現在位置。
-			Vector3 vToTarget_ = Vector3::Zero; //! 対象への水平ベクトル。
-			Quaternion qLook_ = Quaternion::Identity; //! 対象方向の回転。
-			float fAttackInterval_ = 2.0f; //! 吐く間隔(秒)。飛び道具実装後に使う。
-			float fAttackTimer_ = 0.0f; //! 攻撃タイマー。
-			int iPlayingAnimation_ = -1; //! 再生中のアニメーション番号。
-			nsSystem::SightCheck stSightCheck_; //! 視線判定。
-			Vector3 vKnockBackSpeed_ = Vector3::Zero; //! ノックバック速度。
-			float fKnockBackTimer_ = 0.0f; //! ノックバック残り時間（秒）。
-			float fKnockBackDuration_ = 0.15f; //! ノックバック時間。
-			float fKnockBackPower_ = 200.0f; //! ノックバック初速（秒速）。
-			bool bKnockBackPending_ = false; //! ノックバック開始待ち。
-			bool bKnockBackFinished_ = false; //! ノックバック終了。
-			Vector3 vAway_ = Vector3::Zero; //! ノックバック方向。
-			float fIdleTimer_ = 0.0f; //! Idle Enter 用（徘徊判定には使わない）。
-			float fDeathFadeDuration_ = 1.5f; //! 死亡演出全体の長さ（秒）。
-			float fDeathHoldDuration_ = 0.3f; //! 最初に不透明のまま見せる時間（秒）。
-			float fDeathFadeTimer_ = 0.0f; //! 死亡演出経過時間（秒）。
-			float fModelAlpha_ = 1.0f; //! 表示用のα値。
-			bool bPoolInactive_ = true; //! true ならプール待機中。
-			nsData::EnemyStatus stStatus_; //! TSV の Bile 行。
+			EnemyTransition transition_; //! ステート遷移。
+			CharacterMovement movement_; //! 移動処理。
+			CharacterAnimation animation_; //! Bite 用アニメーション。
+			nsSystem::SightCheck sightCheck_; //! 視線判定。
+			nsData::EnemyStatus status_; //! TSV の Bite 行。
+			ICharacter* target_ = nullptr; //! 追跡対象。
+			Vector3 position_ = { 0.0f, 0.0f, 500.0f }; //! 現在位置。
+			Vector3 toTarget_ = Vector3::Zero; //! 対象への水平ベクトル。
+			Vector3 mouthPosition_ = Vector3::Zero; //! 吐く位置。
+			Vector3 spitForward_ = Vector3::Zero; //! 吐く水平方向。
+			Vector3 spitVelocity_ = Vector3::Zero; //! 玉の初速。
+			Vector3 knockBackSpeed_ = Vector3::Zero; //! ノックバック速度。
+			Vector3 away_ = Vector3::Zero; //! ノックバック方向。
+			mutable Vector3 eyeFrom_ = Vector3::Zero; //! 視線の始点。
+			mutable Vector3 eyeTo_ = Vector3::Zero; //! 視線の終点。
+			Quaternion look_ = Quaternion::Identity; //! 対象方向の回転。
+			EnEnemyState currentState_ = EnEnemyState::Idle; //! Update で見る今の節。
+			float attackInterval_ = 2.0f; //! 吐く間隔(秒)。
+			float attackTimer_ = 0.0f; //! 攻撃タイマー。
+			float mouthHeight_ = 110.0f; //! 口の高さ(cm)。
+			float mouthForward_ = 40.0f; //! 口から前へ出す距離(cm)。
+			float spitSpeed_ = 500.0f; //! 吐く前方速度。
+			float spitUpSpeed_ = 150.0f; //! 吐く上方向速度。
+			float meleeRange_ = 80.0f; //! 近接円(cm)。
+			float knockBackTimer_ = 0.0f; //! ノックバック残り時間（秒）。
+			float knockBackDuration_ = 0.15f; //! ノックバック時間。
+			float knockBackPower_ = 200.0f; //! ノックバック初速（秒速）。
+			float idleTimer_ = 0.0f; //! Idle Enter 用。
+			float deathFadeDuration_ = 1.5f; //! 死亡演出全体の長さ（秒）。
+			float deathHoldDuration_ = 0.3f; //! 最初に不透明のまま見せる時間（秒）。
+			float deathFadeTimer_ = 0.0f; //! 死亡演出経過時間（秒）。
+			float deathFadeLength_ = 0.0f; //! 死亡フェード後半の長さ。
+			float deathFadeTime_ = 0.0f; //! 死亡フェード後半の正規化時間。
+			float modelAlpha_ = 1.0f; //! 表示用のα値。
+			float deltaTime_ = 0.0f; //! 今フレームの経過時間（秒）。
+			int playingAnimation_ = -1; //! 再生中のアニメーション番号。
+			int meleePower_ = 10; //! 近接のダメージ。
+			int deathAnimIndex_ = -1; //! 死亡アニメの番号。
+			bool knockBackPending_ = false; //! ノックバック開始待ち。
+			bool knockBackFinished_ = false; //! ノックバック終了。
+			bool poolInactive_ = true; //! プール待機中か。
+			bool vomitAnimStarted_ = false; //! 吐くモーションを再生したか。
 		};
 	}
 }

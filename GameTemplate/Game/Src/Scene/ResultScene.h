@@ -1,5 +1,6 @@
 #pragma once
 #include "Src/Scene/IScene.h"
+#include "Src/UI/Result/ResultBoard.h"
 
 namespace nsApp
 {
@@ -7,9 +8,11 @@ namespace nsApp
 	{
 		/**
 		 * @file   ResultScene.h
-		 * @brief  リザルトシーン。GameFlow が保持する勝敗を表示し、入力でタイトルへ戻す。
+		 * @brief  リザルトシーン。GameFlow が保持する戦績(撃破数・時間・勝敗)からスコアを出し、
+		 *         本家のラウンド集計のように数え上げて見せる。入力でタイトルへ戻す。
 		 * @author Izumida Kiryu
 		 * @date   2026/08/20
+		 * @date   2026/11/10: 集計の表示を ResultBoard へ移し、スコアを追加。
 		 */
 		class ResultScene : public IScene
 		{
@@ -27,11 +30,8 @@ namespace nsApp
 
 
 		private:
-			FontRender stResultFont_;			//! 勝敗の見出し。
-			FontRender stGuideFont_;			//! 操作ガイド。
-			FontRender stRecordFont_;			//! 戦績(撃破数とかかった時間)。
-			wchar_t wcRecord_[64] = L"";		//! 戦績の文字列バッファ。
-			float		fInputGuardTimer_ = 0.0f;	//! 直前入力での即抜けを防ぐ受付猶予タイマー。
+			nsUI::ResultBoard stResultBoard_;		//! 集計の表示。
+			float fInputGuardTimer_ = 0.0f;			//! 直前入力での即抜けを防ぐ受付猶予タイマー。
 		};
 	}
 }

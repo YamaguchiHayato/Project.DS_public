@@ -45,6 +45,25 @@ namespace nsApp
 			ANIM_ENTRY(WinPause, true),
 		};
 
+		/* バイル。*/
+		const CharacterAnimEntry BILE_ANIM_ENTRIES[] =
+		{
+			/* true … 連続再生。 false … 一度再生。*/
+			ANIM_ENTRY(Idle, true),
+			ANIM_ENTRY(Walk, true),
+			ANIM_ENTRY_AS(Attack, "Bite", false),	//! 吐く。Attack ステートに載せる。
+			ANIM_ENTRY_AS(Melee, "Attack", false),
+			ANIM_ENTRY(Death, false),
+		};
+
+		/* バイル用バンク。パス末尾の / を忘れない。*/
+		const CharacterAnimBank kBiteAnimBank_ =
+		{
+			CharacterModelType::Bite,
+			"Assets/animData/zombie/Bite/",
+			BILE_ANIM_ENTRIES,
+			static_cast<int>(sizeof(BILE_ANIM_ENTRIES) / sizeof(BILE_ANIM_ENTRIES[0])),
+		};
 
 		/* コモンゾンビ。*/
 		const CharacterAnimBank kCommonAnimBank_ =
@@ -53,15 +72,6 @@ namespace nsApp
 			"Assets/animData/zombie/",
 			kCommonAnimEntries_,
 			static_cast<int>(sizeof(kCommonAnimEntries_) / sizeof(kCommonAnimEntries_[0])),
-		};
-
-		/* 特殊ゾンビ（アニメ未用意） */
-		const CharacterAnimBank kSpecialAnimBank_ =
-		{
-			CharacterModelType::Bile,
-			"Assets/animData/zombie/",
-			nullptr,
-			0,
 		};
 
 
@@ -87,8 +97,8 @@ namespace nsApp
 		/* すべてのアニメバンクを配列にまとめる。*/
 		const CharacterAnimBank* kAllCharacterAnimBanks_[] =
 		{
+			&kBiteAnimBank_,
 			&kCommonAnimBank_,
-			&kSpecialAnimBank_,
 			&kThirdAnimBank_,
 			&kSurvivorAnimBank_,
 		};

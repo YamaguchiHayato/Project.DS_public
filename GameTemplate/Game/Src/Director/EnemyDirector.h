@@ -13,7 +13,6 @@ namespace nsApp
 		class Player;
 	}
 
-
 	namespace nsDirector
 	{
 		class EnemySpawner;
@@ -59,6 +58,8 @@ namespace nsApp
 			{
 				return &enemyPool_;
 			}
+
+
 
 
 		public:

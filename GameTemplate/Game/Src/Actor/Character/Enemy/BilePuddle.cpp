@@ -20,11 +20,11 @@ namespace nsApp
 {
 	namespace nsActor
 	{
-		void BilePuddle::Setup(const Vector3& vPos, ICharacter* pVictim)
+		void BilePuddle::Setup(const Vector3& pos, ICharacter* victim)
 		{
 			/* 着地点と対象を覚える。*/
-			vPosition_ = vPos;
-			pVictim_ = pVictim;
+			position_ = pos;
+			victim_ = victim;
 		}
 
 
@@ -33,46 +33,52 @@ namespace nsApp
 			/* 上限を超えたら一番古い床を消す。*/
 			while (static_cast<int>(g_activePuddles.size()) >= MAX_PUDDLE_COUNT)
 			{
-				BilePuddle* pOldest = g_activePuddles.front();
+				BilePuddle* oldest = g_activePuddles.front();
 				g_activePuddles.erase(g_activePuddles.begin());
-				if (pOldest != nullptr)
-					DeleteGO(pOldest);
+				if (oldest != nullptr)
+					DeleteGO(oldest);
 			}
 
 			/* 自分を生存リストへ入れる。*/
 			g_activePuddles.push_back(this);
 
-			/* 床モデルを置く。Y-up、実寸。最初は小さく出す。*/
-			vScale_ = Vector3(SCALE_IN_START, SCALE_IN_START, SCALE_IN_START);
-			stModelRender_.Init(PUDDLE_MODEL_PATH, nullptr, 0, enModelUpAxisY);
-			stModelRender_.SetScale(vScale_);
-			stModelRender_.SetPosition(vPosition_);
-			stModelRender_.Update();
+			/* 最初は小さく出す。*/
+			scale_ = Vector3(SCALE_IN_START, SCALE_IN_START, SCALE_IN_START);
+
+			/* 床モデルを置く。Max が Z-up なので寝かす。*/
+			modelRender_.Init(PUDDLE_MODEL_PATH, nullptr, 0, enModelUpAxisZ);
+			modelRender_.SetScale(scale_);
+			modelRender_.SetPosition(position_);
+			modelRender_.Update();
 
 			/* 最初のダメージは出現直後に1回入れる。*/
-			fTickTimer_ = 0.0f;
+			tickTimer_ = 0.0f;
 			return true;
 		}
 
 
 		void BilePuddle::Update()
 		{
-			/* ポーズ中は止めない。*/
+			/* ポーズ中は止める。*/
 			if (nsSystem::IsGamePaused())
 				return;
 
-			const float fDeltaTime = g_gameTime->GetFrameDeltaTime();
+			/* 今フレームの経過時間を覚える。*/
+			deltaTime_ = g_gameTime->GetFrameDeltaTime();
 
 			/* 寿命を進める。切れたら消す。*/
-			fLifeTimer_ += fDeltaTime;
-			if (fLifeTimer_ >= LIFE_TIME)
+			lifeTimer_ += deltaTime_;
+			if (lifeTimer_ >= LIFE_TIME)
 			{
 				Expire();
 				return;
 			}
 
-			UpdateScaleIn(fDeltaTime);
-			UpdateDamage(fDeltaTime);
+			/* 出現の拡縮とダメージを進める。*/
+			UpdateScaleIn();
+			UpdateDamage();
+
+			/* 位置と拡縮をモデルへ反映する。*/
 			ApplyModelTransform();
 		}
 
@@ -80,56 +86,59 @@ namespace nsApp
 		void BilePuddle::Render(RenderContext& rc)
 		{
 			/* 床を描画する。*/
-			stModelRender_.Draw(rc);
+			modelRender_.Draw(rc);
 		}
 
 
-		void BilePuddle::UpdateScaleIn(float fDeltaTime)
+		void BilePuddle::UpdateScaleIn()
 		{
 			/* 出現アニメが終わっていれば等倍のまま。*/
-			if (fLifeTimer_ >= SCALE_IN_DURATION)
+			if (lifeTimer_ >= SCALE_IN_DURATION)
 			{
-				vScale_ = Vector3::One;
+				scale_ = Vector3::One;
 				return;
 			}
 
 			/* 小さい状態から等倍へ線形で伸ばす。*/
-			float fRate = fLifeTimer_ / SCALE_IN_DURATION;
-			const float fScale = SCALE_IN_START + (1.0f - SCALE_IN_START) * fRate;
-			vScale_ = Vector3(fScale, fScale, fScale);
+			scaleRate_ = lifeTimer_ / SCALE_IN_DURATION;
+			scale_ = Vector3(
+				SCALE_IN_START + (1.0f - SCALE_IN_START) * scaleRate_,
+				SCALE_IN_START + (1.0f - SCALE_IN_START) * scaleRate_,
+				SCALE_IN_START + (1.0f - SCALE_IN_START) * scaleRate_);
 		}
 
 
-		void BilePuddle::UpdateDamage(float fDeltaTime)
+		void BilePuddle::UpdateDamage()
 		{
 			/* 対象が無いか死んでいれば与えない。*/
-			if (pVictim_ == nullptr || pVictim_->IsDead())
+			if (victim_ == nullptr || victim_->IsDead())
 				return;
 
 			/* 次のティックまで待つ。*/
-			fTickTimer_ -= fDeltaTime;
-			if (fTickTimer_ > 0.0f)
+			tickTimer_ -= deltaTime_;
+			if (tickTimer_ > 0.0f)
 				return;
 
-			fTickTimer_ = TICK_INTERVAL;
+			/* 次のダメージまでの待ちを戻す。*/
+			tickTimer_ = TICK_INTERVAL;
 
 			/* 水平円の内側だけ見る。*/
-			Vector3 vDiff = pVictim_->GetPosition() - vPosition_;
-			vDiff.y = 0.0f;
-			if (vDiff.Length() > DAMAGE_RADIUS)
+			toVictim_ = victim_->GetPosition() - position_;
+			toVictim_.y = 0.0f;
+			if (toVictim_.Length() > DAMAGE_RADIUS)
 				return;
 
 			/* プレイヤーだけ渡しているので、ここは対象へ直接ダメージ。*/
-			pVictim_->ApplyDamage(TICK_DAMAGE);
+			victim_->ApplyDamage(TICK_DAMAGE);
 		}
 
 
 		void BilePuddle::ApplyModelTransform()
 		{
 			/* 位置と拡縮をモデルへ反映する。*/
-			stModelRender_.SetPosition(vPosition_);
-			stModelRender_.SetScale(vScale_);
-			stModelRender_.Update();
+			modelRender_.SetPosition(position_);
+			modelRender_.SetScale(scale_);
+			modelRender_.Update();
 		}
 
 
@@ -145,7 +154,7 @@ namespace nsApp
 				}
 			}
 
-			/* 自身を削除する。*/
+			/* 自分を消す。*/
 			DeleteGO(this);
 		}
 	}
