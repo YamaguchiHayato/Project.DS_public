@@ -98,6 +98,16 @@ namespace nsApp
 				return aqGunRotation_[iIndex];
 			}
 
+			/**
+			 * @brief 画面に出している銃の銃口のワールド座標を求める。
+			 * @param iIndex 0 が右手、1 が二丁持ちの左手。
+			 * @param vOutPosition 銃口の位置。求められたときだけ書き換える。
+			 * @return 求められたら true。腕を出していない(三人称・腕を読めていない)ときと、その銃を置いていないときは false。
+			 * @details 銃口は Update でカメラ空間に控えておき、呼ばれた時のカメラでワールドへ直す。
+			 *          撃つ処理は腕の Update より先に走るので、こうしないと視点を振ったぶん銃口から外れる。
+			 */
+			bool GetMuzzlePosition(int iIndex, Vector3& vOutPosition) const;
+
 
 		private:
 			/**
@@ -187,6 +197,8 @@ namespace nsApp
 			Vector3 avGunPosition_[2];								//! 銃の中心のワールド座標。
 			Quaternion aqGunRotation_[2];							//! 銃のワールドでの向き。
 			int iGunCount_ = 1;										//! 置く銃の数。
+			DirectX::XMFLOAT3 avMuzzleCamera_[2] = {};				//! 銃口の位置(カメラ空間)。撃つときにその時のカメラでワールドへ直す。
+			bool bHasMuzzle_ = false;								//! 銃口を求めてあるか。腕を出していない間は false。
 
 			bool bIsLoaded_ = false;		//! 読み込めたか。
 			bool bIsRegistered_ = false;	//! 描画エンジンに登録しているか。
