@@ -289,6 +289,7 @@ namespace nsApp
 
 			SetUpCamera();
 			LoadGun();
+			PrepareFirstPose();
 			stMotionClock_.Start();
 			return true;
 		}
@@ -420,6 +421,27 @@ namespace nsApp
 
 			/* 描画をこの姿勢で行わせる。モーションは付けたまま(足のIKの切り替えと揺れものの物理に使われる)。*/
 			stPmxRender_.SetPose(&stPose_);
+			stPmxRender_.ResetPhysics();
+		}
+
+
+		void TitleStage::PrepareFirstPose()
+		{
+			/*
+			 * 描画エンジンは、物理(髪やスカート)を落ち着かせている間は姿勢を求めないまま描く
+			 * (PMXRender::UpdateBoneMatrices。読み込みから12フレームほど)。
+			 * 一度も姿勢を求めていないモデルはそのあいだ素体の T ポーズで出てしまう。
+			 * メニューとオプションは入るたびにこのモデルを作り直すので、入り直すたびに一瞬 T ポーズが見えていた。
+			 *
+			 * 物理を止めて一度だけ姿勢を求めておけば、落ち着かせている間もその姿勢のまま描かれる。
+			 * 求めた姿勢は描画エンジンが最初に描くときに送るので、ここで描画に触ることはない。
+			 */
+			stPmxRender_.SetPhysicsEnabled(false);
+			stPmxRender_.SyncToMusicTime(0.0f);
+			stPmxRender_.UpdateAnimation();
+
+			/* 物理を戻し、この姿勢から髪やスカートを落ち着かせ直す。*/
+			stPmxRender_.SetPhysicsEnabled(true);
 			stPmxRender_.ResetPhysics();
 		}
 
