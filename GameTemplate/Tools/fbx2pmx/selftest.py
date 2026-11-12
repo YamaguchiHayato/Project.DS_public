@@ -1500,6 +1500,143 @@ def _test_uvcheck(all_failures):
         print("テクスチャの取り違え検出: OK")
 
 
+def _test_uv_flip(all_failures):
+    """上下逆に保存されたテクスチャを UV の継ぎ目の色から見つけて直せるか。材質の統合。"""
+    try:
+        from PIL import Image
+    except ImportError:
+        print("テクスチャの上下判定: Pillow が無いので省略")
+        return
+    import random
+    import uvcheck
+
+    def build(flipped):
+        # 同じ位置に 2 つの頂点(左上の模様と、その写しの右下の模様)を置き、継ぎ目にする
+        model = pmxfile.PmxModel()
+        model.bones.append(pmxfile.PmxBone("センター", "center"))
+        model.textures = ["noise.png"]
+        cells = 8
+        for (du, dv) in ((0.0, 0.0), (0.5, 0.5)):
+            base = len(model.vertices)
+            for y in range(cells + 1):
+                for x in range(cells + 1):
+                    u = 0.05 + 0.4 * x / cells + du
+                    v = 0.05 + 0.4 * y / cells + dv
+                    model.vertices.append(pmxfile.PmxVertex(
+                        (float(x), float(y), 0.0), (0, 0, -1), (u, 1.0 - v if flipped else v)))
+            for y in range(cells):
+                for x in range(cells):
+                    a = base + y * (cells + 1) + x
+                    model.faces.extend([(a, a + 1, a + cells + 2), (a, a + cells + 2, a + cells + 1)])
+            material = pmxfile.PmxMaterial("布")
+            material.texture_index = 0
+            material.surface_count = cells * cells * 6
+            model.materials.append(material)
+        return model
+
+    failures = []
+    with tempfile.TemporaryDirectory(prefix="fbx2pmx_flip_") as directory:
+        random.seed(2)
+        image = Image.new("RGB", (256, 256))
+        pixels = image.load()
+        for by in range(0, 256, 8):                # 8 画素角のまだら模様。右下は左上の写し
+            for bx in range(0, 256, 8):
+                color = (random.randrange(256), random.randrange(256), random.randrange(256))
+                if bx >= 128 and by >= 128:
+                    color = pixels[bx - 128, by - 128]
+                for y in range(by, by + 8):
+                    for x in range(bx, bx + 8):
+                        pixels[x, y] = color
+        image.save(os.path.join(directory, "noise.png"))
+
+        upright = build(False)
+        before = [v.uv for v in upright.vertices]
+        if uvcheck.fix_flipped_textures(upright, directory):
+            failures.append("uv: 正しい向きのテクスチャまで上下反転した")
+        elif [v.uv for v in upright.vertices] != before:
+            failures.append("uv: 正しい向きの UV が変わった")
+
+        upside = build(True)
+        fixed = uvcheck.fix_flipped_textures(upside, directory)
+        if fixed != ["noise.png"]:
+            failures.append("uv: 上下逆のテクスチャを見つけられない %r" % fixed)
+        elif any(abs(a[1] - b[1]) > 1e-9 for a, b in zip((v.uv for v in upside.vertices), before)):
+            failures.append("uv: 上下を直した UV が元の向きに戻っていない")
+
+        # 名前も設定も同じ材質は 1 つにまとまり、面の数と順番は保たれる
+        merged = build(False)
+        faces = list(merged.faces)
+        removed = uvcheck.merge_duplicate_materials(merged)
+        if removed != 1 or len(merged.materials) != 1 \
+                or merged.materials[0].surface_count != len(faces) * 3 or merged.faces != faces:
+            failures.append("uv: 同じ材質がまとまらない (%d 個)" % len(merged.materials))
+        kept = build(False)
+        kept.materials[1].flags |= pmxfile.MATERIAL_DOUBLE_SIDED
+        uvcheck.fix_textures(kept, directory)
+        if [m.name for m in kept.materials] != ["布", "布2"]:
+            failures.append("uv: 設定の違う同名の材質が見分けられない %r"
+                            % [m.name for m in kept.materials])
+
+    all_failures.extend(failures)
+    if not failures:
+        print("テクスチャの上下判定・材質の統合: OK")
+
+
+def _test_layers(all_failures):
+    """服のすぐ下の内側の層を消し、はみ出す所は残して押し込み、外側と同じ重みにするか。"""
+    import layers
+
+    failures = []
+    model = pmxfile.PmxModel()
+    model.bones = [pmxfile.PmxBone("上半身", "upper"), pmxfile.PmxBone("胸", "bust")]
+
+    def grid(x0, x1, z, bone):
+        """XY 平面の格子(正面 -Z 向き)。部品は面でつながった 1 つのかたまりになる。"""
+        base = len(model.vertices)
+        width = x1 - x0 + 1
+        for y in range(11):
+            for x in range(x0, x1 + 1):
+                model.vertices.append(pmxfile.PmxVertex(
+                    (float(x), float(y), z), (0.0, 0.0, -1.0), (0.0, 0.0), [bone], [1.0]))
+        faces = []
+        for y in range(10):
+            for x in range(width - 1):
+                a = base + y * width + x
+                faces += [(a, a + width, a + 1), (a + 1, a + width, a + width + 1)]
+        return faces
+
+    outer = grid(0, 10, -0.1, 0)                  # 外側の服(手前)
+    inner = grid(1, 13, 0.0, 1)                   # 内側の層。x 10〜13 は服からはみ出す
+    model.faces = outer + inner
+    for name, faces in (("服", outer), ("インナー", inner)):
+        material = pmxfile.PmxMaterial(name)
+        material.surface_count = len(faces) * 3
+        model.materials.append(material)
+    inner_start = len(outer)
+
+    hidden, parts = layers.find_hidden_faces(model)
+    centers = {n: sum(model.vertices[i].position[0] for i in model.faces[n]) / 3.0
+               for n in range(inner_start, len(model.faces))}
+    if parts != 1 or any(n < inner_start for n in hidden):
+        failures.append("layers: 外側の服まで消そうとした (部品 %d)" % parts)
+    if not all(n in hidden for n, x in centers.items() if 2.0 < x < 9.0):
+        failures.append("layers: 服の下の内側の層が消えていない")
+    if any(n in hidden for n, x in centers.items() if x > 10.0):
+        failures.append("layers: 服からはみ出した内側の層まで消えた(穴になる)")
+
+    count, vertices = layers.hide_inner_layers(model)
+    if count != len(hidden) or len(model.faces) != len(outer) + len(inner) - len(hidden):
+        failures.append("layers: 消した面の数が合わない")
+    layers.follow_outer_weights(model, vertices)
+    edge = [i for i in vertices if abs(model.vertices[i].position[0] - 10.0) < 1e-6]
+    if not edge or any(model.vertices[i].bones != [0] for i in edge):
+        failures.append("layers: 服の縁の内側の頂点が外側の服と同じ重みになっていない")
+
+    all_failures.extend(failures)
+    if not failures:
+        print("重ね着の内側の層: OK (服の下を消す / はみ出す所は残す / 外側と同じ重み)")
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -1541,6 +1678,8 @@ def main():
     _test_preview(failures)
     _test_face(failures)
     _test_uvcheck(failures)
+    _test_uv_flip(failures)
+    _test_layers(failures)
 
     if failures:
         print("\n失敗:")

@@ -499,7 +499,12 @@ def generate(model):
     if model.morphs or not model.vertices:     # 骨格だけ(モーション変換用)のときも作らない
         return report
     face = _Face(model)
-    if not all(name in face.index_of for name in ("頭", "左目", "右目")):
+    missing = [name for name in ("頭", "左目", "右目") if name not in face.index_of]
+    if missing:
+        if "頭" not in missing:                  # 頭の無い小物・武器には知らせない
+            report.warnings.append("目のボーン(%s)が無いため、表情モーフは作りませんでした"
+                                   "(--bone-map で目のボーンを指定すると作れます)"
+                                   % "・".join(missing))
         return report
     left = model.bones[face.index_of["左目"]].position
     right = model.bones[face.index_of["右目"]].position
