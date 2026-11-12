@@ -1,5 +1,8 @@
 #pragma once
+#include <atomic>
+#include <thread>
 #include "Src/Scene/IScene.h"
+#include "Src/Scene/Live/LiveDancerLineup.h"
 
 namespace nsApp
 {
@@ -7,14 +10,16 @@ namespace nsApp
 	{
 		/**
 		 * @file   WinningLiveScene.h
-		 * @brief  ウイニングライブ。クリアしたあと、リザルトから進んでモデルを踊らせる。
-		 *         モーションを最後まで流すか Enter でタイトルへ戻る。
+		 * @brief  ウイニングライブ。クリアしたあと、リザルトから進んで最大50人を踊らせる。
+		 *         曲(または、いちばん長い踊り)を最後まで流すか Enter でタイトルへ戻る。
 		 * @author Izumida Kiryu
 		 * @date   2026/11/10
-		 * @note   TitleStage との違い:
+		 * @note   誰が・何を・どこで踊るかは Assets/data/winningLive.json で決める(入るたびに読み直す)。
+		 *         踊り手の読み込み・並び・同期は LiveDancerLineup が受け持ち、こちらは曲・カメラ・文字・流れを受け持つ。
+		 *         TitleStage との違い:
 		 *         TitleStage は構えの静止ポーズを繰り返し、手に銃を持たせ、カメラを横へずらしてメニューと並べる。
-		 *         こちらは踊りを一度だけ通しで流し、銃は持たせず、正面からモデル全体を映す。
-		 * @todo   今は仮のライブ。曲(ゲームにまだサウンドが無い)・ステージ・カメラワークは未実装。
+		 *         こちらは踊りを一度だけ通しで流し、銃は持たせず、正面から全員を映す。
+		 * @todo   ステージ・照明・カメラワークは未実装。
 		 */
 		class WinningLiveScene : public IScene
 		{
@@ -33,40 +38,53 @@ namespace nsApp
 
 		private:
 			/**
-			 * @brief モデルと踊りのモーションを読み込む。
-			 * @return モデルを読み込めたら true(モーションは無くても true)。
+			 * @brief 曲の読み込みを裏で始める。曲が無ければ何もしない。
 			 */
-			bool LoadModel();
+			void BeginLoadMusic();
 
 			/**
-			 * @brief モデルの背丈に合わせて、正面から全身が入るようにカメラを置く。
+			 * @brief 読み込みを進め、全員と曲がそろったらライブを始める。
+			 */
+			void UpdateLoading();
+
+			/**
+			 * @brief 全員が画面に入るようにカメラを置く。
 			 */
 			void SetUpCamera();
 
 			/**
-			 * @brief 経過時間に合わせて踊りを進める。
-			 * @return 踊りが終わったら true。
+			 * @brief 曲を流し始め、踊りの時計を動かす。
 			 */
-			bool UpdateMotion();
+			void StartLive();
+
+			/**
+			 * @brief 曲の時刻に合わせて踊りを進める。
+			 * @return ライブが終わったら true。
+			 */
+			bool UpdateLive();
 
 
 		private:
-			/* モデル。*/
-			PMXLoader stPmxLoader_;			//! PMXの読み込み。
-			PMXModel stPmxModel_;			//! 読み込んだモデル。
-			PMXRender stPmxRender_;			//! モデルの描画。
-			VMDLoader stVmdLoader_;			//! 踊りのモーション。
-			float fModelHeight_ = 0.0f;		//! 頂点から測ったモデルの背丈。カメラの寄り引きの基準にする。
-			bool bIsLoaded_ = false;		//! モデルを読み込めたか。
-			bool bIsRegistered_ = false;	//! 描画エンジンに登録したか。
+			/* 踊り手。*/
+			nsData::WinningLiveStatus stStatus_;	//! winningLive.json の設定。
+			LiveDancerLineup stLineup_;				//! 踊り手の読み込み・並び・同期。
+			bool bIsLiveStarted_ = false;			//! ライブを始めたか(読み込みが終わったか)。
+
+			/* 曲。*/
+			int iMusicWaveNumber_ = -1;				//! 曲を登録した波形の番号。曲が無ければ -1。
+			std::thread stMusicLoadThread_;			//! 曲(wav)を読む裏のスレッド。
+			std::atomic<bool> bIsMusicLoaded_ = false;	//! 曲を読み終えたか(読めなかったときも true)。
+			SoundSource* pMusic_ = nullptr;			//! 流している曲。曲が無ければ nullptr。
+			float fPrevMusicSecond_ = 0.0f;			//! 前のフレームの曲の時刻。終わり際に時刻が0へ戻るのを見分ける。
 
 			/* 踊りの進み。*/
-			Stopwatch stMotionClock_;		//! 踊りを進めるための時計。
-			float fMotionEndSecond_ = 0.0f;	//! 踊りの終わり(秒)。0ならモーションが無い。
+			Stopwatch stLiveClock_;					//! 曲が無いときに踊りを進める時計。
+			float fLiveEndSecond_ = 0.0f;			//! 曲が無いときの終わり(いちばん遅く踊り終わる時刻)。
 
 			/* 文字。*/
 			FontRender stTitleFont_;		//! 左上の見出し。
 			FontRender stGuideFont_;		//! 操作ガイド。
+			FontRender stLoadingFont_;		//! 読み込み中の表示。
 
 			/* 抜けるときに戻すカメラの値。カメラは他のシーンと共用なので。*/
 			Vector3 vSavedCameraPosition_;	//! 来たときのカメラの位置。

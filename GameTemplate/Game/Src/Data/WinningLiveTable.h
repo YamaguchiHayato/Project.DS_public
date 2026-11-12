@@ -1,0 +1,77 @@
+#pragma once
+#include <string>
+#include <vector>
+
+namespace nsApp
+{
+	namespace nsData
+	{
+		/**
+		 * @struct LiveDancerStatus
+		 * @brief  ウイニングライブで踊る1人ぶんの設定(winningLive.json の dancers の1要素)。
+		 *         書かれていない項目は、全員共通の既定値(defaultModel など)や自動の並びで埋める。
+		 */
+		struct LiveDancerStatus
+		{
+			std::string sModelPath_;		//! モデル(PMX)。空なら defaultModel。
+			std::string sMotionPath_;		//! 踊りのモーション(VMD)。空なら defaultMotion。
+			float afPosition_[3] = { 0.0f, 0.0f, 0.0f };	//! 立つ位置(MMDの単位)。bHasPosition_ が false なら自動の並びで決める。
+			bool bHasPosition_ = false;		//! 位置が書かれていたか。
+			float fTurnDegree_ = 0.0f;		//! 向き(度)。0 でカメラの方を向く。
+			float fMotionDelay_ = 0.0f;		//! 踊り出しを遅らせる秒数。列ごとにずらして波のように見せるときに使う。
+		};
+
+		/**
+		 * @struct WinningLiveStatus
+		 * @brief  ウイニングライブ全体の設定(Assets/data/winningLive.json)。
+		 */
+		struct WinningLiveStatus
+		{
+			/* 人数。*/
+			int iDancerCount_ = 1;			//! 踊らせる人数。iMaxDancerCount_ で頭打ちにする。重いPCでは減らす。
+			int iPhysicsCount_ = 9;			//! 髪やスカートの物理を動かす人数(前から数える)。後ろの人は止めて軽くする。
+
+			/* 全員共通の既定値。*/
+			std::string sDefaultModelPath_ = "Assets/modelData/title/player.pmx";		//! dancers にモデルが書かれていない人のモデル。
+			std::string sDefaultMotionPath_ = "Assets/modelData/title/Rabbit_Hole.vmd";	//! dancers にモーションが書かれていない人の踊り。
+
+			/* 自動の並び。位置が書かれていない人は、前から1人・3人・5人…と後ろへ広がる列に並べる。*/
+			int iRowGrowth_ = 2;			//! 1列下がるごとに増やす人数。
+			float fSpacingX_ = 10.0f;		//! 横の間隔(MMDの単位。背丈がおよそ20)。
+			float fSpacingZ_ = 10.0f;		//! 列の前後の間隔。
+			float fRowDelay_ = 0.0f;		//! 1列下がるごとに踊り出しを遅らせる秒数(自動の並びの人だけ。0 で全員そろう)。
+
+			/* 曲。*/
+			std::string sMusicPath_;		//! 曲(wav)。空なら曲は流さず、いちばん長い踊りが終わるまで流す。
+			float fMusicVolume_ = 1.0f;		//! 曲の音量(BGM の音量設定にさらに掛ける)。
+			float fMusicOffset_ = 0.0f;		//! 曲の再生位置から踊りの時刻を引く秒数(曲の頭に無音があるときに合わせる)。
+
+			std::vector<LiveDancerStatus> vecDancers_;	//! 1人ずつの設定。人数より少なければ、残りは既定値と自動の並びで埋める。
+		};
+
+		/**
+		 * @file   WinningLiveTable.h
+		 * @brief  ウイニングライブの設定(誰が・何を・どこで踊るか)を winningLive.json から読む。
+		 * @author Izumida Kiryu
+		 * @date   2026/11/12
+		 * @note   ほかの表と違い、シーンに入るたびに読み直す(踊り手やモーションを差し替えて、起動し直さずに確かめられるように)。
+		 */
+		class WinningLiveTable
+		{
+		public:
+			/* コンストラクタとデストラクタ。*/
+			WinningLiveTable() = default;
+			virtual ~WinningLiveTable() = default;
+
+
+		public:
+			static constexpr int iMaxDancerCount_ = 50;	//! 踊らせられる人数の上限。
+
+			/**
+			 * @brief JSONを読み込む。無い項目は既定値のままにする。
+			 * @return 読み込んだ設定。ファイルが無ければ既定値(player.pmx が1人で踊る)。
+			 */
+			static WinningLiveStatus Load();
+		};
+	}
+}

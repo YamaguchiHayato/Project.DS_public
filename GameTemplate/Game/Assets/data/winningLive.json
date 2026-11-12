@@ -1,0 +1,47 @@
+/**
+ * @file   winningLive.json
+ * @brief  ウイニングライブの設定。誰が・何を・どこで踊るか。
+ *         シーンに入るたびに読み直すので、書き換えて保存し、ライブへ入り直せば反映される(起動し直さなくてよい)。
+ *         項目が無い/型が違う場合は、その値だけ WinningLiveTable.h の既定値が使われる。
+ * @author Izumida Kiryu
+ * @date   2026/11/12
+ * @note   位置・間隔は MMD の単位(player.pmx の背丈がおよそ20)。カメラは正面(-Z 側)から全員が入るように自動で引く。
+ *         モデルやモーションのファイルが読めなかった人は、defaultModel / defaultMotion に差し替えて出す。
+ */
+{
+	/* 人数。*/
+	"dancerCount": 50,                                          //! 踊らせる人数(1〜50)。重いPCでは減らす。
+	"physicsCount": 9,                                          //! 髪やスカートの物理を動かす人数(前から数える)。後ろの人は止めて軽くする。
+
+	/* dancers に書かれていない人・項目に使うもの。*/
+	"defaultModel": "Assets/modelData/title/player.pmx",        //! 既定のモデル(PMX)。
+	"defaultMotion": "Assets/modelData/title/Rabbit_Hole.vmd",  //! 既定の踊り(VMD)。
+
+	/* 位置が書かれていない人の並び。前から 1人・1+増分・1+増分×2…と後ろへ広がる列に並べる(増分2なら 1・3・5・7…)。*/
+	"formation": {
+		"rowGrowth": 2,                                         //! 1列下がるごとに増やす人数。
+		"spacingX": 10.0,                                       //! 横の間隔。
+		"spacingZ": 10.0,                                       //! 列の前後の間隔。
+		"rowDelay": 0.0                                         //! 1列下がるごとに踊り出しを遅らせる秒数。0 で全員そろう。少し入れると波のように見える。
+	},
+
+	/* 曲。path が空か読めなければ曲は流さず、いちばん遅く踊り終わる人に合わせて終わる。*/
+	"music": {
+		"path": "",                                             //! 曲(wav)。日本語を含まないパスにすること。
+		"volume": 1.0,                                          //! 音量(BGM の音量設定にさらに掛ける)。
+		"offset": 0.0                                           //! 曲の再生位置から踊りの時刻を引く秒数(曲の頭の無音ぶんを合わせる)。
+	},
+
+	/*
+	 * 1人ずつの設定。上から順に 1人目(センター)・2人目…。人数より少なければ、残りは既定値と自動の並びで埋める。
+	 * 書ける項目:
+	 *   "model": "….pmx"        モデル。省略で defaultModel。
+	 *   "motion": "….vmd"       踊り。省略で defaultMotion。
+	 *   "position": [x, y, z]   立つ位置。省略で自動の並び。
+	 *   "turn": 0.0             向き(度)。0 でカメラの方を向く。
+	 *   "delay": 0.0            踊り出しを遅らせる秒数。
+	 */
+	"dancers": [
+		{ "model": "Assets/modelData/title/player.pmx", "motion": "Assets/modelData/title/Rabbit_Hole.vmd" }	//! センター。@todo 用意したモデルと踊りに差し替える。
+	]
+}

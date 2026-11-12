@@ -100,6 +100,9 @@
     <Filter Include="Src\Scene\Menu">
       <UniqueIdentifier>{dd50cdc6-9a8d-49c3-b36c-f4ee66b18713}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\Scene\Live">
+      <UniqueIdentifier>{812577bb-8aaa-4756-960e-f003882e0a7a}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Src\UI\Option">
       <UniqueIdentifier>{57e77458-25e0-4fc0-9c9d-435569bb298e}</UniqueIdentifier>
     </Filter>
@@ -165,6 +168,12 @@
     </ClCompile>
     <ClCompile Include="Src\Data\ViewModelTable.cpp">
       <Filter>Src\Data</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Data\WinningLiveTable.cpp">
+      <Filter>Src\Data</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Scene\Live\LiveDancerLineup.cpp">
+      <Filter>Src\Scene\Live</Filter>
     </ClCompile>
     <ClCompile Include="Src\Data\WeaponStatusTable.cpp">
       <Filter>Src\Data</Filter>
@@ -483,6 +492,12 @@
     </ClInclude>
     <ClInclude Include="Src\Data\ViewModelTable.h">
       <Filter>Src\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Data\WinningLiveTable.h">
+      <Filter>Src\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Scene\Live\LiveDancerLineup.h">
+      <Filter>Src\Scene\Live</Filter>
     </ClInclude>
     <ClInclude Include="Src\Data\WeaponStatusTable.h">
       <Filter>Src\Data</Filter>

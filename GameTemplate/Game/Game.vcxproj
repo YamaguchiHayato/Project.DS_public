@@ -307,6 +307,8 @@
     <ClCompile Include="Src\Data\ParameterFile.cpp" />
     <ClCompile Include="Src\Data\PlayerStatusTable.cpp" />
     <ClCompile Include="Src\Data\ViewModelTable.cpp" />
+    <ClCompile Include="Src\Data\WinningLiveTable.cpp" />
+    <ClCompile Include="Src\Scene\Live\LiveDancerLineup.cpp" />
     <ClCompile Include="Src\Data\WeaponStatusTable.cpp" />
     <ClCompile Include="Src\Effect\EffectList.cpp" />
     <ClCompile Include="Src\Effect\EffectListener.cpp" />
@@ -433,6 +435,8 @@
     <ClInclude Include="Src\Data\ParameterFile.h" />
     <ClInclude Include="Src\Data\PlayerStatusTable.h" />
     <ClInclude Include="Src\Data\ViewModelTable.h" />
+    <ClInclude Include="Src\Data\WinningLiveTable.h" />
+    <ClInclude Include="Src\Scene\Live\LiveDancerLineup.h" />
     <ClInclude Include="Src\Data\WeaponStatusTable.h" />
     <ClInclude Include="Src\Effect\EffectList.h" />
     <ClInclude Include="Src\Effect\EffectListener.h" />

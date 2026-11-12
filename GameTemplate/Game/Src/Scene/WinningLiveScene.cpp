@@ -3,62 +3,75 @@
 #include "Src/Scene/GameFlow.h"
 #include "Src/InputObserver.h"
 #include <cmath>
+#include <unordered_map>
 
 namespace
 {
 	/*
-	 * 踊らせるモデルとモーション。タイトルと同じモデルを使う。
-	 * @todo ライブ用のモーションが決まったら差し替える。
-	 */
-	const char* sModelPath_ = "Assets/modelData/title/player.pmx";		//! 踊らせるモデル。
-	const char* sMotionPath_ = "Assets/modelData/title/Rabbit_Hole.vmd";	//! 踊りのモーション。
-
-	const DirectX::XMFLOAT3 vModelPosition_ = { 0.0f, 0.0f, 0.0f };	//! モデルを置く位置。
-	const DirectX::XMFLOAT4 qModelRotation_ = { 0.0f, 0.0f, 0.0f, 1.0f };	//! モデルの向き(回さない＝カメラの方を向く)。
-	const float fMotionFramePerSecond_ = 30.0f;	//! VMDのフレームの基準。秒へ直すのに使う。
-
-	/*
-	 * カメラは正面から全身を映す。踊りで手足が広がっても切れないよう、引きは大きめにとる。
-	 * 寄り引きはモデルの背丈に対する倍率で決める(モデルを差し替えても同じ絵になるように)。
+	 * カメラは正面から全員を映す。踊りで手足が広がっても切れないよう、引きは大きめにとる。
+	 * 寄り引きは踊り手の背丈と、全員が立つ範囲から決める(人数や並びを変えても全員が入るように)。
+	 * 1人のときは、背丈に対する倍率(下の Rate)だけで決まる。
 	 */
 	const float fViewAngleDegree_ = 35.0f;		//! 画角(度)。
-	const float fCameraBackRate_ = 2.0f;		//! カメラを後ろへ引く距離(モデルの背丈に対する倍率)。
+	const float fScreenAspect_ = 16.0f / 9.0f;	//! 画面の横縦比。横に何人入るかを求めるのに使う。
+	const float fCameraBackRate_ = 2.0f;		//! カメラを後ろへ引く最小の距離(背丈に対する倍率)。
 	const float fCameraUpRate_ = 0.6f;			//! カメラの高さ(同上)。
 	const float fCameraLookRate_ = 0.5f;		//! 注視点の高さ(同上。体の真ん中)。
-	const float fModelDefaultHeight_ = 20.0f;	//! モデルを測れなかったときに使う背丈(MMDの単位)。
+	const float fSideMarginRate_ = 0.5f;		//! 両端の人の外側に空ける幅(同上)。
+	const float fLookDepthRate_ = 0.3f;			//! 注視点を、前の列から後ろの列へどれだけ寄せるか(並びの奥行きに対する割合)。
+	const float fLiftPerDepthRate_ = 0.35f;		//! 並びの奥行きぶんだけカメラを持ち上げる割合。後ろの人が前の人に隠れないように。
 	const float fCameraNear_ = 0.1f;			//! カメラの手前の面。MMDの単位に合わせて本編より近くする。
 	const float fCameraFar_ = 1000.0f;			//! カメラの奥の面。
+
+	/*
+	 * 曲。波形の番号は、ファイルごとに 900 番から順に割り当てる。
+	 * 波形の置き場(WaveFileBank)は同じ番号へ別のファイルを入れ直せないので、ファイルが変わったら番号を変える。
+	 */
+	const int iMusicWaveNumberBase_ = 900;		//! 曲に使う波形の番号の始まり。
+	const int iMusicWaveNumberMax_ = 999;		//! 曲に使う波形の番号の終わり(波形の置き場の上限の手前)。
+	const float fMusicRewindSecond_ = 0.25f;	//! 曲の時刻がこれ以上戻ったら、終わり際に0へ戻ったものとみなす。
 
 	/* 文字。画面中央が原点で、上が +Y。文字は左上が基準。*/
 	const Vector3 vTitleFontPos_ = { -900.0f, 440.0f, 0.0f };	//! 見出しの左上。
 	const float fTitleFontScale_ = 1.2f;						//! 見出しの大きさ。
 	const float fGuideTopY_ = -470.0f;							//! 操作ガイドの上端。
 	const float fGuideFontScale_ = 0.75f;						//! 操作ガイドの大きさ。
+	const float fLoadingTopY_ = 20.0f;							//! 読み込み中の表示の上端。
+	const float fLoadingFontScale_ = 1.0f;						//! 読み込み中の表示の大きさ。
 	const Vector4 vTitleColor_ = { 1.0f, 0.85f, 0.3f, 1.0f };	//! 見出しの色(黄)。
-	const Vector4 vGuideColor_ = { 0.85f, 0.85f, 0.85f, 1.0f };	//! 操作ガイドの色。
+	const Vector4 vGuideColor_ = { 0.85f, 0.85f, 0.85f, 1.0f };	//! 操作ガイドと読み込み中の表示の色。
 
 	const float fInputGuardTime_ = 0.4f;	//! 入力を受け付けるまでの猶予(秒)。
 
+	/**
+	 * @brief 曲のファイルに波形の番号を割り当てる。同じファイルには同じ番号を返す。
+	 * @param sPath 曲のファイル。
+	 * @return 番号。使い切ったら -1。
+	 */
+	int FindMusicWaveNumber(const std::string& sPath)
+	{
+		/* 一度登録した波形は消せないので、ゲームを起動している間ずっと覚えておく。*/
+		static std::unordered_map<std::string, int> mapNumber;
+		const auto itFound = mapNumber.find(sPath);
+		if (itFound != mapNumber.end())
+			return itFound->second;
+
+		const int iNumber = iMusicWaveNumberBase_ + static_cast<int>(mapNumber.size());
+		if (iNumber > iMusicWaveNumberMax_)
+			return -1;
+
+		mapNumber[sPath] = iNumber;
+		return iNumber;
+	}
 
 	/**
-	 * @brief 頂点を走査して、モデルの背丈を測る。
-	 * @param stModel 測るモデル。
-	 * @return 背丈。頂点が取れなければ0。
+	 * @brief 文字を画面の横中央に置く。
+	 * @param stFont 位置を決める文字。文字と大きさを入れてから呼ぶこと。
+	 * @param fPositionY 縦の位置。
 	 */
-	float MeasureModelHeight(const PMXModel& stModel)
+	void SetCenterPosition(FontRender& stFont, float fPositionY)
 	{
-		if (stModel.vertices.empty())
-			return 0.0f;
-
-		float fMinY = stModel.vertices[0].pos[1];
-		float fMaxY = fMinY;
-		for (const PMXVertex& stVertex : stModel.vertices)
-		{
-			fMinY = (stVertex.pos[1] < fMinY) ? stVertex.pos[1] : fMinY;
-			fMaxY = (stVertex.pos[1] > fMaxY) ? stVertex.pos[1] : fMaxY;
-		}
-
-		return fMaxY - fMinY;
+		stFont.SetPosition(Vector3(-stFont.MeasureText().x * 0.5f, fPositionY, 0.0f));
 	}
 }
 
@@ -68,18 +81,23 @@ namespace nsApp
 	{
 		WinningLiveScene::~WinningLiveScene()
 		{
+			/* 曲を読んでいる途中で抜けたら、読み終わるのを待つ(波形の置き場を書きかけのまま残さない)。*/
+			if (stMusicLoadThread_.joinable())
+				stMusicLoadThread_.join();
+
 			/*
 			 * ゲームを終えるときは、グラフィックス側が片付いてから各オブジェクトが壊される。
-			 * そのときに共用のカメラや描画エンジンへ触ると、すでに無いものを触ることになるので何もしない。
+			 * そのときに共用のカメラやゲームオブジェクトへ触ると、すでに無いものを触ることになるので何もしない。
+			 * 踊り手は LiveDancerLineup が自分で片付ける。
 			 */
 			if (g_renderingEngine == nullptr)
 				return;
 
-			/* 描画エンジンに残さない。*/
-			if (bIsRegistered_)
+			/* 曲を止めて片付ける。*/
+			if (pMusic_ != nullptr)
 			{
-				g_renderingEngine->RemovePMXObject(&stPmxRender_);
-				bIsRegistered_ = false;
+				DeleteGO(pMusic_);
+				pMusic_ = nullptr;
 			}
 
 			/* カメラを来たときの状態へ戻す。*/
@@ -112,33 +130,35 @@ namespace nsApp
 			stGuideFont_.SetColor(vGuideColor_);
 			stGuideFont_.SetisDrawShadow(true);
 			stGuideFont_.SetText(L"ENTER でタイトルへ");
-			stGuideFont_.SetPosition(Vector3(-stGuideFont_.MeasureText().x * 0.5f, fGuideTopY_, 0.0f));
+			SetCenterPosition(stGuideFont_, fGuideTopY_);
 
-			/* 読み込めなくても画面は出す(文字だけになる)。*/
-			bIsLoaded_ = LoadModel();
-			if (!bIsLoaded_)
-				return true;
+			stLoadingFont_.SetScale(fLoadingFontScale_);
+			stLoadingFont_.SetColor(vGuideColor_);
+			stLoadingFont_.SetisDrawShadow(true);
 
-			g_renderingEngine->AddPMXObject(&stPmxRender_);
-			bIsRegistered_ = true;
-
-			SetUpCamera();
-			stMotionClock_.Start();
+			/* 設定を読み直し、踊り手と曲の読み込みを裏で始める。読み込みの間もフレームは止めない。*/
+			stStatus_ = nsData::WinningLiveTable::Load();
+			stLineup_.Begin(stStatus_);
+			BeginLoadMusic();
 			return true;
 		}
 
 
 		void WinningLiveScene::Update()
 		{
-			/* 踊りを進める。最後まで踊ったらタイトルへ戻る。*/
-			const bool bIsMotionEnd = bIsLoaded_ && UpdateMotion();
+			/* 読み込みが終わるまでは読み込みを進め、終わったら踊りを進める。最後まで踊ったらタイトルへ戻る。*/
+			bool bIsLiveEnd = false;
+			if (!bIsLiveStarted_)
+				UpdateLoading();
+			else
+				bIsLiveEnd = UpdateLive();
 
-			/* リザルトで押した Enter で即抜けしないよう、少しの間は受け付けない。*/
+			/* リザルトで押した Enter で即抜けしないよう、少しの間は受け付けない。読み込み中でも抜けられる。*/
 			fInputGuardTimer_ += g_gameTime->GetFrameDeltaTime();
 			const bool bIsSkip = (fInputGuardTimer_ >= fInputGuardTime_)
 				&& nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm);
 
-			if ((bIsMotionEnd || bIsSkip) && !bIsLeaving_ && pGameFlow_ != nullptr)
+			if ((bIsLiveEnd || bIsSkip) && !bIsLeaving_ && pGameFlow_ != nullptr)
 			{
 				pGameFlow_->ChangeScene(EnSceneID::Title);
 				bIsLeaving_ = true;
@@ -148,86 +168,133 @@ namespace nsApp
 
 		void WinningLiveScene::Render(RenderContext& rc)
 		{
-			/* モデルは描画エンジンの専用パスが描く。ここでは文字だけを描く。*/
+			/* 踊り手は描画エンジンの専用パスが描く。ここでは文字だけを描く。*/
 			stTitleFont_.Draw(rc);
 			stGuideFont_.Draw(rc);
+			if (!bIsLiveStarted_)
+				stLoadingFont_.Draw(rc);
 		}
 
 
-		bool WinningLiveScene::LoadModel()
+		void WinningLiveScene::BeginLoadMusic()
 		{
-			/* PMXを読み込む。頂点が1つも無ければ読めていない。*/
-			stPmxLoader_.LoadFromFile(sModelPath_, stPmxModel_);
-			if (stPmxModel_.vertices.empty())
+			/* 曲が無ければ、読み終えたことにして踊りだけで進める。*/
+			const std::string sPath = stStatus_.sMusicPath_;
+			iMusicWaveNumber_ = sPath.empty() ? -1 : FindMusicWaveNumber(sPath);
+			if (iMusicWaveNumber_ < 0 || GetFileAttributesA(sPath.c_str()) == INVALID_FILE_ATTRIBUTES)
 			{
-				DebugPrintW(L"[WinningLiveScene] PMXを読み込めなかった。パスを確認すること。\n");
-				return false;
+				if (!sPath.empty())
+					DebugPrint("[WinningLiveScene] 曲を読めないので、曲なしで踊らせる: %s\n", sPath.c_str());
+				iMusicWaveNumber_ = -1;
+				bIsMusicLoaded_ = true;
+				return;
 			}
 
-			/* 描き込む先に合わせて初期化し、テクスチャを読み終えるまで進める。*/
-			RenderTarget& stMainRenderTarget = g_renderingEngine->GetMainRenderTarget();
-			if (!stPmxRender_.Init(stPmxModel_, stMainRenderTarget.GetColorBufferFormat(), stMainRenderTarget.GetDepthBufferFormat()))
-			{
-				DebugPrintW(L"[WinningLiveScene] PMXの描画の初期化に失敗した。\n");
-				return false;
-			}
+			/* wav は丸ごとメモリへ読むので重い。裏のスレッドで読む。*/
+			const int iNumber = iMusicWaveNumber_;
+			stMusicLoadThread_ = std::thread([this, sPath, iNumber]()
+				{
+					g_soundEngine->ResistWaveFileBank(iNumber, sPath.c_str());
+					bIsMusicLoaded_ = true;
+				});
+		}
 
-			while (stPmxRender_.UpdateLoader()) {}
 
-			/* 踊りのモーションを読み込む。無ければ立ち姿のまま、Enter で抜けるまで待つ。*/
-			if (stVmdLoader_.Load(sMotionPath_))
-			{
-				stPmxRender_.AttachVMD(&stVmdLoader_);
-				const float fEndFrame = stPmxRender_.GetVMDEndFrameDebug();
-				fMotionEndSecond_ = (fEndFrame > 0.0f) ? (fEndFrame / fMotionFramePerSecond_) : 0.0f;
-			}
+		void WinningLiveScene::UpdateLoading()
+		{
+			/* 踊り手の読み込みを進める。何人そろったかを出しておく(ASCII だけにする。フォントに無い文字は落ちる)。*/
+			const bool bIsDancerLoading = stLineup_.UpdateLoading();
+			wchar_t aText[64] = {};
+			swprintf_s(aText, L"NOW LOADING  %d / %d", stLineup_.GetReadyCount(), stLineup_.GetDancerCount());
+			stLoadingFont_.SetText(aText);
+			SetCenterPosition(stLoadingFont_, fLoadingTopY_);
 
-			/* モーションにカメラを乗っ取らせない。踊るモデルは残像で溶けて見えるので、ブラーからも外す。*/
-			stPmxRender_.SetEnableCameraVMD(false);
-			stPmxRender_.SetMotionBlurEnable(false);
-			stPmxRender_.SetAnimPlaySpeed(1.0f);
-			stPmxRender_.SetRootTransform(vModelPosition_, qModelRotation_);
-			stPmxRender_.ResetPhysics();
+			/* 全員と曲がそろったら始める。*/
+			if (bIsDancerLoading || !bIsMusicLoaded_)
+				return;
 
-			/* カメラの寄り引きに使うので、背丈を測っておく。*/
-			const float fHeight = MeasureModelHeight(stPmxModel_);
-			fModelHeight_ = (fHeight > 0.0f) ? fHeight : fModelDefaultHeight_;
-			return true;
+			if (stMusicLoadThread_.joinable())
+				stMusicLoadThread_.join();
+
+			SetUpCamera();
+			StartLive();
 		}
 
 
 		void WinningLiveScene::SetUpCamera()
 		{
-			const Vector3 vLookAt = { vModelPosition_.x, vModelPosition_.y + fModelHeight_ * fCameraLookRate_, vModelPosition_.z };
-			const Vector3 vEyePosition =
-			{
-				vModelPosition_.x,
-				vModelPosition_.y + fModelHeight_ * fCameraUpRate_,
-				vModelPosition_.z - fModelHeight_ * fCameraBackRate_
-			};
+			/* 全員が立つ範囲と、いちばん高い背丈。*/
+			Vector3 vMin;
+			Vector3 vMax;
+			stLineup_.GetStageBounds(vMin, vMax);
+			const float fHeight = vMax.y;
+			const float fDepth = vMax.z - vMin.z;
+
+			/*
+			 * 横に全員が入る距離と、1人を映すときの距離の、遠いほうまで引く。
+			 * 横の画角は縦の画角と画面の横縦比から求める。
+			 */
+			const float fViewAngle = Math::DegToRad(fViewAngleDegree_);
+			const float fHalfViewAngleX = atanf(tanf(fViewAngle * 0.5f) * fScreenAspect_);
+			const float fCenterX = (vMin.x + vMax.x) * 0.5f;
+			const float fFitDistance = stLineup_.CalcFitDistance(fCenterX, fHeight * fSideMarginRate_, fHalfViewAngleX);
+			const float fDistance = (std::max)(fHeight * fCameraBackRate_, fFitDistance);
+
+			/* 列が深いほどカメラを持ち上げて見下ろし、後ろの人が前の人に隠れないようにする。*/
+			const Vector3 vLookAt = { fCenterX, fHeight * fCameraLookRate_, vMin.z + fDepth * fLookDepthRate_ };
+			const Vector3 vEyePosition = { fCenterX, fHeight * fCameraUpRate_ + fDepth * fLiftPerDepthRate_, vMin.z - fDistance };
 
 			g_camera3D->SetTarget(vLookAt);
 			g_camera3D->SetPosition(vEyePosition);
 			g_camera3D->SetUp(Vector3::AxisY);
-			g_camera3D->SetViewAngle(Math::DegToRad(fViewAngleDegree_));
+			g_camera3D->SetViewAngle(fViewAngle);
 			g_camera3D->SetNear(fCameraNear_);
 			g_camera3D->SetFar(fCameraFar_);
 			g_camera3D->Update();
 		}
 
 
-		bool WinningLiveScene::UpdateMotion()
+		void WinningLiveScene::StartLive()
 		{
-			/* 始めてからの実経過秒で踊りを合わせる(フレームの揺れでずれないように)。*/
-			stMotionClock_.Stop();
-			const float fElapsed = static_cast<float>(stMotionClock_.GetElapsed());
+			bIsLiveStarted_ = true;
 
-			/* モーションが無ければ終わらない(Enter で抜ける)。*/
-			if (fMotionEndSecond_ <= 0.0f)
-				return false;
+			/* 曲があれば流す。登録に失敗していたら曲なしで進める(鳴らせない音源を作ると落ちる)。*/
+			if (iMusicWaveNumber_ >= 0 && g_soundEngine->GetWaveFileBank().FindWaveFile(iMusicWaveNumber_))
+			{
+				pMusic_ = NewGO<SoundSource>(0, "winningLiveMusic");
+				pMusic_->Init(iMusicWaveNumber_);
+				pMusic_->SetVolume(g_soundEngine->GetBgmVolume() * stStatus_.fMusicVolume_);
+				pMusic_->Play(false);
+				fPrevMusicSecond_ = 0.0f;
+				return;
+			}
 
-			stPmxRender_.SyncToMusicTime(fminf(fElapsed, fMotionEndSecond_));
-			return fElapsed >= fMotionEndSecond_;
+			/* 曲が無ければ時計で進め、いちばん遅く踊り終わったら終わる。*/
+			fLiveEndSecond_ = stLineup_.GetEndSecond();
+			stLiveClock_.Start();
+		}
+
+
+		bool WinningLiveScene::UpdateLive()
+		{
+			/* 曲があれば、曲の再生位置に合わせる(フレームの揺れや処理落ちでずれないように)。*/
+			if (pMusic_ != nullptr)
+			{
+				/* 曲の終わり際に再生位置が一瞬0へ戻ることがあるので、大きく戻ったときは前の時刻のままにする。*/
+				const float fPlaySecond = pMusic_->GetPlayTime();
+				const bool bIsRewound = fPlaySecond + fMusicRewindSecond_ < fPrevMusicSecond_;
+				if (pMusic_->IsPlaying() && !bIsRewound)
+					fPrevMusicSecond_ = fPlaySecond;
+
+				stLineup_.SyncTime(fPrevMusicSecond_ - stStatus_.fMusicOffset_);
+				return !pMusic_->IsPlaying();
+			}
+
+			/* 曲が無ければ、始めてからの実経過秒で合わせる。踊りが誰にも無ければ終わらない(Enter で抜ける)。*/
+			stLiveClock_.Stop();
+			const float fElapsed = static_cast<float>(stLiveClock_.GetElapsed());
+			stLineup_.SyncTime(fElapsed);
+			return fLiveEndSecond_ > 0.0f && fElapsed >= fLiveEndSecond_;
 		}
 	}
 }
