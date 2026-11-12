@@ -292,6 +292,16 @@ namespace nsApp
 		}
 
 
+		void LiveDancerLineup::SetSceneLighting(bool bIsEnabled, float fBoost)
+		{
+			for (const std::unique_ptr<Dancer>& pDancer : vecDancers_)
+			{
+				if (pDancer->bIsInited_)
+					pDancer->stRender_.SetSceneLighting(bIsEnabled, fBoost);
+			}
+		}
+
+
 		void LiveDancerLineup::BuildDancers(const nsData::WinningLiveStatus& stStatus)
 		{
 			sDefaultModelPath_ = stStatus.sDefaultModelPath_;

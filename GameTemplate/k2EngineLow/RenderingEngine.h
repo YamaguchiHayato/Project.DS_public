@@ -6,6 +6,7 @@
 #include "Shadow.h"
 #include "PMXRender.h"
 #include "PenlightRender.h"
+#include "StageLightRender.h"
 #include "Flashlight.h"
 
 
@@ -103,6 +104,10 @@ namespace nsK2EngineLow {
 		// PMX描画の直後・ブルーム前に描画される（発光がブルームに乗る）。nullptrで無効。
 		void SetPenlightObject(PenlightRender* p) { m_penlight = p; }
 
+		// === ステージ照明（背景・床・ビーム）描画登録 ===
+		// PMX描画の直後・ペンライトの前・ブルーム前に描画される（光がブルームでにじむ）。nullptrで無効。
+		void SetStageLightObject(StageLightRender* p) { m_stageLight = p; }
+
 		// メインレンダリングターゲットを取得（PSO作成などに使用）
 		RenderTarget& GetMainRenderTarget() {
 			return m_mainRenderingTarget;
@@ -127,6 +132,8 @@ namespace nsK2EngineLow {
 		void CopyMainRenderTargetToFrameBuffer(RenderContext& rc);
 		// PMX描画処理
 		void PMXModelDraw(RenderContext& rc);
+		// ステージ照明の描画処理（メインRTと速度RTへ描く）
+		void StageLightDraw(RenderContext& rc);
 		
 		Light m_light;
 		LightingManager m_lightingManager;
@@ -143,6 +150,7 @@ namespace nsK2EngineLow {
 		//// 追加
 		std::vector<PMXRender*> m_pmxObjects;
 		PenlightRender* m_penlight = nullptr; // 観客のペンライト（任意）
+		StageLightRender* m_stageLight = nullptr; // ライブのステージ照明（任意）
 
 		//モーションブラー用変数。
 		// モーションブラー用ベロシティバッファ

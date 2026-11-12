@@ -204,6 +204,11 @@ void nsK2EngineLow::RenderingEngine::Execute(RenderContext& rc)
 	//// === PMXモデル描画 ===
 	PMXModelDraw(rc);
 
+	// === ステージ照明（背景・床・ビーム） === PMXの直後・ブルーム前に描くと光がブルームでにじむ
+	if (m_stageLight) {
+		StageLightDraw(rc);
+	}
+
 	// === ペンライト（観客）描画 === PMXの直後・ブルーム前に描くと発光がブルームに乗る
 	if (m_penlight) {
 		m_penlight->Draw(rc);
@@ -418,6 +423,27 @@ void nsK2EngineLow::RenderingEngine::PMXModelDraw(RenderContext& rc)
 	}
 	
 	// 7. 完了待ち
+	rc.WaitUntilFinishDrawingToRenderTargets(2, rts);
+}
+
+void nsK2EngineLow::RenderingEngine::StageLightDraw(RenderContext& rc)
+{
+	// PMX と同じく、メインRT（色）と速度RTへ、メインRTの深度を共有して描く
+	RenderTarget* rts[2] = {
+		&m_mainRenderingTarget,
+		&m_velocityRenderTarget
+	};
+	rc.WaitUntilToPossibleSetRenderTargets(2, rts);
+	rc.SetRenderTargets(2, rts, m_mainRenderingTarget.GetDSVCpuDescriptorHandle());
+	D3D12_VIEWPORT viewport = {};
+	viewport.Width = static_cast<float>(m_mainRenderingTarget.GetWidth());
+	viewport.Height = static_cast<float>(m_mainRenderingTarget.GetHeight());
+	viewport.MinDepth = D3D12_MIN_DEPTH;
+	viewport.MaxDepth = D3D12_MAX_DEPTH;
+	rc.SetViewportAndScissor(viewport);
+
+	m_stageLight->Draw(rc);
+
 	rc.WaitUntilFinishDrawingToRenderTargets(2, rts);
 }
 

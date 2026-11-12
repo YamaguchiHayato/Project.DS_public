@@ -16,7 +16,7 @@ namespace
 	const float fScreenAspect_ = 16.0f / 9.0f;	//! 画面の横縦比。横に何人入るかを求めるのに使う。
 	const float fCameraBackRate_ = 2.0f;		//! カメラを後ろへ引く最小の距離(背丈に対する倍率)。
 	const float fCameraUpRate_ = 0.6f;			//! カメラの高さ(同上)。
-	const float fCameraLookRate_ = 0.5f;		//! 注視点の高さ(同上。体の真ん中)。
+	const float fCameraLookRate_ = 0.42f;		//! 注視点の高さ(同上。体の真ん中より少し下。手前の客席のペンライトも画面に入るように)。
 	const float fSideMarginRate_ = 0.5f;		//! 両端の人の外側に空ける幅(同上)。
 	const float fLookDepthRate_ = 0.3f;			//! 注視点を、前の列から後ろの列へどれだけ寄せるか(並びの奥行きに対する割合)。
 	const float fLiftPerDepthRate_ = 0.35f;		//! 並びの奥行きぶんだけカメラを持ち上げる割合。後ろの人が前の人に隠れないように。
@@ -138,6 +138,7 @@ namespace nsApp
 
 			/* 設定を読み直し、踊り手と曲の読み込みを裏で始める。読み込みの間もフレームは止めない。*/
 			stStatus_ = nsData::WinningLiveTable::Load();
+			stLightStatus_ = nsData::LiveLightTable::Load();
 			stLineup_.Begin(stStatus_);
 			BeginLoadMusic();
 			return true;
@@ -258,19 +259,28 @@ namespace nsApp
 		{
 			bIsLiveStarted_ = true;
 
+			/* 照明を組む。踊り手は照明の色の光を受けるようにする。ライブの長さは曲か、いちばん長い踊り。*/
+			const bool bHasMusic = iMusicWaveNumber_ >= 0 && g_soundEngine->GetWaveFileBank().FindWaveFile(iMusicWaveNumber_);
+			fLiveEndSecond_ = stLineup_.GetEndSecond();
+			Vector3 vMin;
+			Vector3 vMax;
+			stLineup_.GetStageBounds(vMin, vMax);
+			stLineup_.SetSceneLighting(true, 1.0f);
+
 			/* 曲があれば流す。登録に失敗していたら曲なしで進める(鳴らせない音源を作ると落ちる)。*/
-			if (iMusicWaveNumber_ >= 0 && g_soundEngine->GetWaveFileBank().FindWaveFile(iMusicWaveNumber_))
+			if (bHasMusic)
 			{
 				pMusic_ = NewGO<SoundSource>(0, "winningLiveMusic");
 				pMusic_->Init(iMusicWaveNumber_);
 				pMusic_->SetVolume(g_soundEngine->GetBgmVolume() * stStatus_.fMusicVolume_);
 				pMusic_->Play(false);
 				fPrevMusicSecond_ = 0.0f;
+				stLightShow_.Begin(stLightStatus_, vMin, vMax, pMusic_->GetTotalTime());
 				return;
 			}
 
 			/* 曲が無ければ時計で進め、いちばん遅く踊り終わったら終わる。*/
-			fLiveEndSecond_ = stLineup_.GetEndSecond();
+			stLightShow_.Begin(stLightStatus_, vMin, vMax, fLiveEndSecond_);
 			stLiveClock_.Start();
 		}
 
@@ -287,6 +297,7 @@ namespace nsApp
 					fPrevMusicSecond_ = fPlaySecond;
 
 				stLineup_.SyncTime(fPrevMusicSecond_ - stStatus_.fMusicOffset_);
+				stLightShow_.Update(fPrevMusicSecond_, g_gameTime->GetFrameDeltaTime());
 				return !pMusic_->IsPlaying();
 			}
 
@@ -294,6 +305,7 @@ namespace nsApp
 			stLiveClock_.Stop();
 			const float fElapsed = static_cast<float>(stLiveClock_.GetElapsed());
 			stLineup_.SyncTime(fElapsed);
+			stLightShow_.Update(fElapsed, g_gameTime->GetFrameDeltaTime());
 			return fLiveEndSecond_ > 0.0f && fElapsed >= fLiveEndSecond_;
 		}
 	}

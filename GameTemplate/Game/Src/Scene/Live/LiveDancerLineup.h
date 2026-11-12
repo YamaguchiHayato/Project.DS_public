@@ -95,6 +95,14 @@ namespace nsApp
 			 */
 			float CalcFitDistance(float fCenterX, float fSideMargin, float fHalfViewAngleX) const;
 
+			/**
+			 * @brief 全員を、シーンの光(照明のスポットライトなど)で照らすかどうかを切り替える。
+			 * @param bIsEnabled 照らすなら true。false ならテクスチャの色のまま描く(今までどおり)。
+			 * @param fBoost     明るさの倍率。
+			 * @details 描画の初期化が終わった人にだけ効くので、IsReady() のあとに呼ぶこと。
+			 */
+			void SetSceneLighting(bool bIsEnabled, float fBoost);
+
 
 		private:
 			/**

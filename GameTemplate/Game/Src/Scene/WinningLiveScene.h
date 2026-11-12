@@ -3,6 +3,7 @@
 #include <thread>
 #include "Src/Scene/IScene.h"
 #include "Src/Scene/Live/LiveDancerLineup.h"
+#include "Src/Scene/Live/LiveLightShow.h"
 
 namespace nsApp
 {
@@ -19,7 +20,8 @@ namespace nsApp
 		 *         TitleStage との違い:
 		 *         TitleStage は構えの静止ポーズを繰り返し、手に銃を持たせ、カメラを横へずらしてメニューと並べる。
 		 *         こちらは踊りを一度だけ通しで流し、銃は持たせず、正面から全員を映す。
-		 * @todo   ステージ・照明・カメラワークは未実装。
+		 *         照明(ステージ・ビーム・踊り手に当てる光・客席)は LiveLightShow が受け持つ(liveLight.json)。
+ * @todo   カメラワークは未実装(正面の固定カメラ)。
 		 */
 		class WinningLiveScene : public IScene
 		{
@@ -68,6 +70,8 @@ namespace nsApp
 			/* 踊り手。*/
 			nsData::WinningLiveStatus stStatus_;	//! winningLive.json の設定。
 			LiveDancerLineup stLineup_;				//! 踊り手の読み込み・並び・同期。
+			nsData::LiveLightStatus stLightStatus_;	//! liveLight.json の設定。
+			LiveLightShow stLightShow_;				//! 照明。
 			bool bIsLiveStarted_ = false;			//! ライブを始めたか(読み込みが終わったか)。
 
 			/* 曲。*/

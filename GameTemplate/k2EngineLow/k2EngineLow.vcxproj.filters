@@ -269,6 +269,7 @@
     <ClCompile Include="UIGaugeArc.cpp" />
     <ClCompile Include="VertexBufferVRAM.cpp" />
     <ClCompile Include="PenlightRender.cpp" />
+    <ClCompile Include="StageLightRender.cpp" />
     <ClCompile Include="tsv\TSVTable.cpp">
       <Filter>tsv</Filter>
     </ClCompile>
@@ -600,6 +601,7 @@
     <ClInclude Include="UIGaugeArc.h" />
     <ClInclude Include="VertexBufferVRAM.h" />
     <ClInclude Include="PenlightRender.h" />
+    <ClInclude Include="StageLightRender.h" />
     <ClInclude Include="tsv\TSVTable.h">
       <Filter>tsv</Filter>
     </ClInclude>

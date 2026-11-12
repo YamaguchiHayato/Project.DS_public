@@ -175,6 +175,12 @@
     <ClCompile Include="Src\Scene\Live\LiveDancerLineup.cpp">
       <Filter>Src\Scene\Live</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Data\LiveLightTable.cpp">
+      <Filter>Src\Data</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Scene\Live\LiveLightShow.cpp">
+      <Filter>Src\Scene\Live</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Data\WeaponStatusTable.cpp">
       <Filter>Src\Data</Filter>
     </ClCompile>
@@ -499,6 +505,12 @@
     <ClInclude Include="Src\Scene\Live\LiveDancerLineup.h">
       <Filter>Src\Scene\Live</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Data\LiveLightTable.h">
+      <Filter>Src\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Scene\Live\LiveLightShow.h">
+      <Filter>Src\Scene\Live</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Data\WeaponStatusTable.h">
       <Filter>Src\Data</Filter>
     </ClInclude>
@@ -807,6 +819,8 @@
     <FxCompile Include="Assets\shader\PMX_VS.hlsl" />
     <FxCompile Include="Assets\shader\Penlight_PS.hlsl" />
     <FxCompile Include="Assets\shader\Penlight_VS.hlsl" />
+    <FxCompile Include="Assets\shader\StageLight_PS.hlsl" />
+    <FxCompile Include="Assets\shader\StageLight_VS.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Game.rc" />
