@@ -115,6 +115,17 @@ namespace nsApp
 				return weaponViewPos_;
 			}
 
+			/**
+			 * @brief 一人称の腕に持たせた銃の、銃口のワールド座標を求める。
+			 * @param iIndex 0 が右手、1 が二丁持ちの左手。
+			 * @param vOutPosition 銃口の位置。求められたときだけ書き換える。
+			 * @return 求められたら true。三人称や、腕を読めず銃だけを浮かせているときは false。
+			 */
+			inline bool GetMuzzlePosition(int iIndex, Vector3& vOutPosition) const
+			{
+				return viewModel_.GetMuzzlePosition(iIndex, vOutPosition);
+			}
+
 
 		private:
 			/**

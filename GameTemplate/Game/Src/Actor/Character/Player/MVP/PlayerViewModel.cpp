@@ -196,6 +196,29 @@ namespace
 		return Vector3(XMVectorGetX(v), XMVectorGetY(v), XMVectorGetZ(v));
 	}
 
+	/**
+	 * @brief 今のカメラ(g_camera3D)の向きを、カメラ空間 → ワールドの回転にする。
+	 * @return カメラの向き。
+	 */
+	Quaternion MakeCameraRotation()
+	{
+		/* カメラの右・上・前を行に並べた行列から回転を作る。*/
+		Vector3 vRight = g_camera3D->GetRight();
+		Vector3 vForward = g_camera3D->GetForward();
+		Vector3 vUp = Cross(vForward, vRight);
+		vRight.Normalize();
+		vForward.Normalize();
+		vUp.Normalize();
+		Matrix mCamera = Matrix::Identity;
+		mCamera.m[0][0] = vRight.x;		mCamera.m[0][1] = vRight.y;		mCamera.m[0][2] = vRight.z;
+		mCamera.m[1][0] = vUp.x;		mCamera.m[1][1] = vUp.y;		mCamera.m[1][2] = vUp.z;
+		mCamera.m[2][0] = vForward.x;	mCamera.m[2][1] = vForward.y;	mCamera.m[2][2] = vForward.z;
+
+		Quaternion qCamera;
+		qCamera.SetRotation(mCamera);
+		return qCamera;
+	}
+
 	/* VPD の指のボーン名(左右の頭に「右」「左」を付けて使う)。*/
 	const char* sFingerBoneNameList_[] =
 	{
@@ -383,6 +406,10 @@ namespace nsApp
 			/* 読み込めていない腕は出さない。*/
 			const bool bIsRegister = bIsVisible && bIsLoaded_;
 
+			/* 腕を出さない間は銃口も求められない。出し直したら次の Update で求め直す。*/
+			if (!bIsRegister)
+				bHasMuzzle_ = false;
+
 			/* すでにその状態なら何もしない(二重に登録・解除しないため)。*/
 			if (bIsRegister == bIsRegistered_)
 				return;
@@ -409,19 +436,7 @@ namespace nsApp
 
 			/* カメラ(シーンがこのフレームに置いたもの)。腕と銃はこれに貼り付ける。*/
 			vCameraPosition_ = g_camera3D->GetPosition();
-			{
-				Vector3 vRight = g_camera3D->GetRight();
-				Vector3 vForward = g_camera3D->GetForward();
-				Vector3 vUp = Cross(vForward, vRight);
-				vRight.Normalize();
-				vForward.Normalize();
-				vUp.Normalize();
-				Matrix mCamera = Matrix::Identity;
-				mCamera.m[0][0] = vRight.x;		mCamera.m[0][1] = vRight.y;		mCamera.m[0][2] = vRight.z;
-				mCamera.m[1][0] = vUp.x;		mCamera.m[1][1] = vUp.y;		mCamera.m[1][2] = vUp.z;
-				mCamera.m[2][0] = vForward.x;	mCamera.m[2][1] = vForward.y;	mCamera.m[2][2] = vForward.z;
-				qCamera_.SetRotation(mCamera);
-			}
+			qCamera_ = MakeCameraRotation();
 
 			/* 1. VPD を当てる(腰だめと覗き込みを混ぜる)。*/
 			stPose_.Reset();
@@ -475,6 +490,9 @@ namespace nsApp
 			BuildGunPlacement(stHold, stView, 1.0f, vGunPosition, qGunRotation);
 			iGunCount_ = 1;
 
+			/* 銃口はカメラ空間のまま控える。撃つときにその時のカメラでワールドへ直す(GetMuzzlePosition)。*/
+			XMStoreFloat3(&avMuzzleCamera_[0], XMVectorAdd(vGunPosition, XMVector3Rotate(LoadFloat3(stView.afMuzzle_), qGunRotation)));
+
 			/* 3. 右手をグリップへ。手首は「VPD の向き」を銃と一緒に回したもの。*/
 			{
 				const XMVECTOR qHand = XMQuaternionNormalize(XMQuaternionMultiply(aqVpdWrist[0], FlipRotation(qGunRotation)));
@@ -496,6 +514,10 @@ namespace nsApp
 				avGunPosition_[1] = StoreVector3(vLeftPosition);
 				aqGunRotation_[1] = Quaternion(XMVectorGetX(qLeftRotation), XMVectorGetY(qLeftRotation), XMVectorGetZ(qLeftRotation), XMVectorGetW(qLeftRotation));
 				iGunCount_ = 2;
+
+				/* 左の銃は右の銃を左右反転して置いているので、銃口も左右を反転する。*/
+				const XMVECTOR vMuzzle = XMVectorSet(-stView.afMuzzle_[0], stView.afMuzzle_[1], stView.afMuzzle_[2], 0.0f);
+				XMStoreFloat3(&avMuzzleCamera_[1], XMVectorAdd(vLeftPosition, XMVector3Rotate(vMuzzle, qLeftRotation)));
 			}
 			else if (stHold.bIsTwoHanded_)
 			{
@@ -546,6 +568,25 @@ namespace nsApp
 
 			/* 腕のモデルをカメラに合わせて置く(姿勢は stPose_ を描画エンジンが読む)。*/
 			PlaceModel();
+			bHasMuzzle_ = true;
+		}
+
+
+		bool PlayerViewModel::GetMuzzlePosition(int iIndex, Vector3& vOutPosition) const
+		{
+			/* 腕を出していない(三人称・読み込めていない)か、その銃を置いていなければ求められない。*/
+			if (!bHasMuzzle_ || iIndex < 0 || iIndex >= iGunCount_)
+				return false;
+
+			/*
+			 * カメラ空間の銃口を、今のカメラでワールドへ直す。
+			 * 撃つ処理は腕の更新より先に走るので、前のフレームのワールド座標を使うと視点を振ったぶんだけ銃口から外れる。
+			 * カメラはシーンが先に置いているので、今のカメラで直せばこのフレームに描く銃の銃口に重なる。
+			 */
+			Vector3 vMuzzle(avMuzzleCamera_[iIndex].x, avMuzzleCamera_[iIndex].y, avMuzzleCamera_[iIndex].z);
+			MakeCameraRotation().Apply(vMuzzle);
+			vOutPosition = g_camera3D->GetPosition() + vMuzzle;
+			return true;
 		}
 
 

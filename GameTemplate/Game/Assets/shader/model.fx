@@ -116,12 +116,17 @@ cbuffer DirectionLightCb : register(b1)
     float4x4 mLVP; //ライトビュースクリーン
 
     float modelAlpha; //モデルのアルファ値。
-    float3 modelAlphaAlignmentPad;
+    float modelRimStrength; //視線に対するリムライトの強さ(0で無効)。
+    float modelRimPower; //リムライトの絞り(大きいほど縁の細いところだけが光る)。
+    float modelRimPadding;
 
     //屋内ボリューム
     IndoorVolume indoorVolumes[INDOOR_VOLUME_MAX];
     int indoorVolumeCount; //実際に使っている数
     float3 indoorCountPadding;
+
+    float3 modelRimColor; //リムライトの色。
+    float modelRimColorPadding;
 }
 
 ////////////////////////////////////////////////
@@ -321,6 +326,16 @@ SPSOut PSMain(SPSIn psIn, int isShadowReceiver) : SV_Target0
     
     //影のカラーを乗算。
     albedoColor.xyz *= shadow;
+
+    //視線に対するリムライト(カメラから見た輪郭を光らせて、暗い背景から浮かせる)。
+    //上の CalcLimPower は光の向き基準なので、カメラから見た縁は光らない。こちらは視線基準。
+    //黒い物でも縁が光るよう、アルベドには掛けずに足す。強さ0(既定)のモデルは何も変わらない。
+    if (modelRimStrength > 0.0f)
+    {
+        float3 normalInView = SafeNormalize(psIn.normalInView);
+        float rim = pow(1.0f - saturate(-normalInView.z), modelRimPower);
+        albedoColor.rgb += modelRimColor * (rim * modelRimStrength);
+    }
     
     //// ==========================================
     //// フォグの計算(今は無効)

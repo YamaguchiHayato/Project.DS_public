@@ -13,13 +13,18 @@ namespace nsK2EngineLow {
 		{
 			SceneLight light; //!  フレームごとのライトを管理。
 			float modelAlpha = 1.0f; //!  モデルのアルファ値。
-			float alphaPadding[3] = {}; //! 定数バッファ整列用（中身は使わない）。
+			float rimStrength = 0.0f; //! 視線に対するリムライトの強さ(0で無効)。SetRimLight で決める。
+			float rimPower = 2.0f; //! リムライトの絞り(大きいほど縁の細いところだけが光る)。
+			float rimPadding = 0.0f; //! 定数バッファ整列用（中身は使わない）。
 
 			//! 屋内ボリューム(model.fx の定数バッファと同じ並びにすること)。
 			//! 中身は RefreshLight がシーン全体の設定から毎フレーム写すので、ここへ直接書かない。
 			IndoorVolume indoorVolumes[kIndoorVolumeMax];	//! 箱の一覧。
 			int indoorVolumeCount = 0;						//! 実際に使っている数。
 			float indoorCountPadding[3] = {};				//! 定数バッファ整列用（中身は使わない）。
+
+			float rimColor[3] = { 1.0f, 1.0f, 1.0f };		//! リムライトの色。
+			float rimColorPadding = 0.0f;					//! 定数バッファ整列用（中身は使わない）。
 		};
 
 
@@ -186,6 +191,24 @@ namespace nsK2EngineLow {
 		void SetBaseLightScale(float scale)
 		{
 			m_baseLightScale = scale;
+		}
+
+		/// <summary>
+		/// 視線に対するリムライト(カメラから見た輪郭を光らせる)を設定する。
+		/// 暗い背景の前に置いた暗いモデル(タイトルの銃など)を浮かせるのに使う。
+		/// 光の向きに依らず、アルベドにも掛けずに足すので、黒いモデルでも縁が光る。
+		/// 既定は強さ0(無効)で、設定しないモデルの見た目は変わらない。
+		/// </summary>
+		/// <param name="strength">強さ。0で無効。</param>
+		/// <param name="power">絞り。大きいほど縁の細いところだけが光る。</param>
+		/// <param name="color">色。</param>
+		void SetRimLight(float strength, float power, const Vector3& color)
+		{
+			m_expandCB.rimStrength = strength;
+			m_expandCB.rimPower = power;
+			m_expandCB.rimColor[0] = color.x;
+			m_expandCB.rimColor[1] = color.y;
+			m_expandCB.rimColor[2] = color.z;
 		}
 
 

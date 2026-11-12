@@ -53,6 +53,12 @@ namespace nsApp
 			workMuzzlePos_ += workAimDir_ * MUZZLE_FORWARD;
 			workMuzzlePos_.y += MUZZLE_DOWN;
 
+			/*
+			 * 一人称の腕で銃を持っているときは、画面に出している銃の銃口から出す。
+			 * 上の目安の位置は、三人称と、腕を読めず銃だけを浮かせているときに使う。
+			 */
+			pPlayer->GetViewMuzzlePosition(workMuzzleSideSign_ < 0.0f ? 1 : 0, workMuzzlePos_);
+
 			/* 射撃する。弾が無ければ撃てない。*/
 			if (!pPlayer->GetWeaponInventory().Fire(workMuzzlePos_, workAimDir_))
 				return;

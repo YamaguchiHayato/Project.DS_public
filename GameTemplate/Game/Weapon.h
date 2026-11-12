@@ -88,6 +88,7 @@ namespace nsApp
 			float afSight_[3];			//! 覗き込んだとき画面の中心に来る点(照準の上)。
 			float afMagazine_[3];		//! リロードで左手が取りに行く場所(マガジンの差込口)。
 			float fAdsDistance_;		//! 覗き込んだときの目から afSight_ までの距離。
+			float afMuzzle_[3];			//! 銃口(マズルフラッシュと弾の線を出す所)。
 		};
 
 		/**

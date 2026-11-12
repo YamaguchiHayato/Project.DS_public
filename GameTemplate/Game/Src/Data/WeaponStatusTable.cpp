@@ -137,19 +137,20 @@ namespace
 	 * 一人称の腕で持つ場所の既定値。EnWeaponTypeの並び順と一致させること。
 	 * 位置は銃の中心からの [右, 上, 前](handLength の大きさでの cm)。値は weapon.json と同じにしておく。
 	 * Tools/fbx2pmx/gunpose.py で、銃の側面図と一人称の画像を見ながら決めたもの。
+	 * 銃口は、銃のモデルの一番前(前の端から1.5cmまで)にある頂点の真ん中を測ったもの。
 	 */
 	const nsApp::nsWeapon::WeaponViewHold VIEW_HOLD_DEFAULT_TABLE[] =
 	{
-		/*  持ち方                                    右手                   左手                  照準                   マガジン               覗き込みの距離 */
-		{ nsApp::nsWeapon::EnViewHold::Pistol, { 0.0f, -2.5f,  -7.0f }, { 0.0f, -4.0f, -6.0f }, { 0.0f,  7.2f,  -8.5f }, { 0.0f,  -7.0f,  -9.5f }, 30.0f },	/* Handgun */
-		{ nsApp::nsWeapon::EnViewHold::Pistol, { 0.0f, -2.5f,  -8.0f }, { 0.0f, -4.0f, -7.0f }, { 0.0f,  6.8f,  -5.0f }, { 0.0f,   3.0f,  -2.5f }, 32.0f },	/* Magnum */
-		{ nsApp::nsWeapon::EnViewHold::Smg,    { 0.0f, -2.0f, -14.0f }, { 0.0f, -6.0f,  1.0f }, { 0.0f, 11.8f,   0.0f }, { 0.0f, -12.0f,   1.0f }, 34.0f },	/* SMG */
-		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -6.0f, -19.0f }, { 0.0f,  1.0f, 14.0f }, { 0.0f, 14.5f, -20.0f }, { 0.0f,  -6.0f,  -2.0f }, 12.0f },	/* PumpShotgun */
-		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -4.5f, -16.0f }, { 0.0f,  3.5f, 12.0f }, { 0.0f, 14.6f, -12.0f }, { 0.0f,  -7.0f,  -3.0f }, 13.0f },	/* AssaultRifle */
-		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -3.0f, -18.5f }, { 0.0f,  5.5f, 13.0f }, { 0.0f, 12.5f,   4.0f }, { 0.0f,  -6.0f,   3.0f }, 28.0f },	/* AK47 */
-		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -4.5f, -15.5f }, { 0.0f,  2.5f, 14.0f }, { 0.0f, 15.0f, -17.0f }, { 0.0f,  -6.0f,   0.0f }, 11.0f },	/* CombatRifle */
-		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -5.0f, -10.5f }, { 0.0f,  1.5f,  6.0f }, { 0.0f, 18.5f, -24.0f }, { 0.0f,  -8.0f, -22.0f },  9.0f },	/* HuntingRifle */
-		{ nsApp::nsWeapon::EnViewHold::Dual,   { 0.0f, -2.5f,  -7.0f }, { 0.0f, -4.0f, -6.0f }, { 0.0f,  7.2f,  -8.5f }, { 0.0f,  -7.0f,  -9.5f }, 30.0f },	/* DualHandgun */
+		/*  持ち方                                    右手                   左手                  照準                   マガジン               覗き込みの距離  銃口 */
+		{ nsApp::nsWeapon::EnViewHold::Pistol, { 0.0f, -2.5f,  -7.0f }, { 0.0f, -4.0f, -6.0f }, { 0.0f,  7.2f,  -8.5f }, { 0.0f,  -7.0f,  -9.5f }, 30.0f, { 0.0f, 5.5f, 11.0f } },	/* Handgun */
+		{ nsApp::nsWeapon::EnViewHold::Pistol, { 0.0f, -2.5f,  -8.0f }, { 0.0f, -4.0f, -7.0f }, { 0.0f,  6.8f,  -5.0f }, { 0.0f,   3.0f,  -2.5f }, 32.0f, { 0.0f, 4.0f, 13.0f } },	/* Magnum */
+		{ nsApp::nsWeapon::EnViewHold::Smg,    { 0.0f, -2.0f, -14.0f }, { 0.0f, -6.0f,  1.0f }, { 0.0f, 11.8f,   0.0f }, { 0.0f, -12.0f,   1.0f }, 34.0f, { -0.5f, 9.0f, 20.0f } },	/* SMG */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -6.0f, -19.0f }, { 0.0f,  1.0f, 14.0f }, { 0.0f, 14.5f, -20.0f }, { 0.0f,  -6.0f,  -2.0f }, 12.0f, { 0.5f, 5.0f, 47.5f } },	/* PumpShotgun */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -4.5f, -16.0f }, { 0.0f,  3.5f, 12.0f }, { 0.0f, 14.6f, -12.0f }, { 0.0f,  -7.0f,  -3.0f }, 13.0f, { 0.5f, 6.5f, 42.5f } },	/* AssaultRifle */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -3.0f, -18.5f }, { 0.0f,  5.5f, 13.0f }, { 0.0f, 12.5f,   4.0f }, { 0.0f,  -6.0f,   3.0f }, 28.0f, { 1.0f, 6.0f, 43.5f } },	/* AK47 */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -4.5f, -15.5f }, { 0.0f,  2.5f, 14.0f }, { 0.0f, 15.0f, -17.0f }, { 0.0f,  -6.0f,   0.0f }, 11.0f, { -0.5f, 4.5f, 39.0f } },	/* CombatRifle */
+		{ nsApp::nsWeapon::EnViewHold::Rifle,  { 0.0f, -5.0f, -10.5f }, { 0.0f,  1.5f,  6.0f }, { 0.0f, 18.5f, -24.0f }, { 0.0f,  -8.0f, -22.0f },  9.0f, { 0.0f, 4.0f, 47.5f } },	/* HuntingRifle */
+		{ nsApp::nsWeapon::EnViewHold::Dual,   { 0.0f, -2.5f,  -7.0f }, { 0.0f, -4.0f, -6.0f }, { 0.0f,  7.2f,  -8.5f }, { 0.0f,  -7.0f,  -9.5f }, 30.0f, { 0.0f, 5.5f, 11.0f } },	/* DualHandgun */
 	};
 
 	/* 表の行数がEnWeaponType::Numと一致しているかをコンパイル時に検査する。*/
@@ -366,6 +367,7 @@ namespace
 		stFile.GetFloatArray("viewSight", stView.afSight_, 3);
 		stFile.GetFloatArray("viewMagazine", stView.afMagazine_, 3);
 		stView.fAdsDistance_ = stFile.GetFloat("viewAdsDistance", stView.fAdsDistance_);
+		stFile.GetFloatArray("viewMuzzle", stView.afMuzzle_, 3);
 
 		/* リコイルパターンは [上への倍率, 左右への倍率] の並び。書かれていれば丸ごと差し替える。*/
 		std::vector<float> vecPitchList;

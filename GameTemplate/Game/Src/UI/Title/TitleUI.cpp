@@ -7,8 +7,8 @@ namespace
 	/*
 	 * 背景の画像。1枚目と2枚目で同じものを敷く。
 	 * モデルより奥に描くので(BackgroundSprite)、2枚目でもモデルが画像に隠れない。
-	 * @todo Assets/image/title/Title.DDS は画面構成のラフ(2880x2880の正方形)なので、
-	 *       画面いっぱいに伸ばすと縦につぶれて見える。本番の画像(1920x1080)ができたら差し替える。
+	 * 画像(2752x1536)はほぼ16:9なので、画面いっぱいに伸ばしてもつぶれない。
+	 * 左に立ち絵、右寄りにロゴ(その下に交差した2丁の銃)、右下に一人称の銃が描かれている。
 	 */
 	const char* sBackgroundImagePath_ = "Assets/image/title/Title.DDS";	//! 背景の画像のパス。
 	const float fBackgroundWidth_ = 1920.0f;					//! 背景の表示幅(画面いっぱい)。
@@ -16,7 +16,14 @@ namespace
 	const Vector4 vBackgroundTitleColor_ = { 1.0f, 1.0f, 1.0f, 1.0f };	//! 1枚目の背景に掛ける色。画像のまま出す。
 	const Vector4 vBackgroundMenuColor_ = { 0.55f, 0.55f, 0.58f, 1.0f };	//! 2枚目の背景に掛ける色。メニューの文字とモデルが浮くよう少し暗くする。
 
-	const float fPressAnyKeyPositionY_ = -250.0f;				//! PRESS ANY KEY の縦の位置(画面の下寄り)。
+	/*
+	 * PRESS ANY KEY は、ロゴの下(交差した2丁の銃のすぐ下)に置く。
+	 * 画面の真ん中に置くと、背景の立ち絵のスカートと右下の一人称の銃の間に挟まって読みにくい。
+	 * 位置は背景の画像を1920x1080へ伸ばしたときの座標(中心が原点、上が正)で測ったもの。
+	 * 右下の一人称の銃にかからないよう、ロゴの中心(x=260 あたり)より少し左へ寄せている。
+	 */
+	const float fPressAnyKeyCenterX_ = 230.0f;					//! PRESS ANY KEY の横の中心。
+	const float fPressAnyKeyPositionY_ = -215.0f;				//! PRESS ANY KEY の縦の位置(文字の上端)。
 	const float fPressAnyKeyScale_ = 1.1f;						//! PRESS ANY KEY の大きさ。
 	const float fBlinkCycle_ = 1.4f;							//! 点滅の周期(秒)。
 	const float fBlinkMinAlpha_ = 0.25f;						//! 点滅で一番薄くなるときの濃さ。
@@ -129,15 +136,16 @@ namespace
 	}
 
 	/**
-	 * @brief 文字を画面の横中央に置く。
+	 * @brief 文字の横の中心を決めて置く。
 	 * @param stFont 位置を決める文字。文字と大きさを入れてから呼ぶこと。
+	 * @param fCenterX 横の中心。0 なら画面の横中央。
 	 * @param fPositionY 縦の位置。
-	 * @details FontRender の位置は文字の左上なので、実寸の半分だけ左へずらすと中央に来る。
+	 * @details FontRender の位置は文字の左上なので、実寸の半分だけ左へずらすと中心に来る。
 	 */
-	void SetCenterPosition(FontRender& stFont, float fPositionY)
+	void SetCenterPosition(FontRender& stFont, float fCenterX, float fPositionY)
 	{
 		const Vector2 vSize = stFont.MeasureText();
-		stFont.SetPosition({ -vSize.x * 0.5f, fPositionY, 0.0f });
+		stFont.SetPosition({ fCenterX - vSize.x * 0.5f, fPositionY, 0.0f });
 	}
 
 	/**
@@ -167,7 +175,7 @@ namespace nsApp
 			stPressAnyKeyFont_.SetScale(fPressAnyKeyScale_);
 			stPressAnyKeyFont_.SetColor(vWhiteColor_);
 			stPressAnyKeyFont_.SetText(sPressAnyKeyText_);
-			SetCenterPosition(stPressAnyKeyFont_, fPressAnyKeyPositionY_);
+			SetCenterPosition(stPressAnyKeyFont_, fPressAnyKeyCenterX_, fPressAnyKeyPositionY_);
 
 			/* メニューの各行を、左端をそろえて上から行間ぶんずつ下げて並べる。*/
 			for (int iIndex = 0; iIndex < iMenuCount_; iIndex++)
@@ -190,7 +198,7 @@ namespace nsApp
 			stCreditFont_.SetScale(fCornerFontScale_);
 			stCreditFont_.SetColor(vCornerColor_);
 			stCreditFont_.SetText(sCreditText_);
-			SetCenterPosition(stCreditFont_, fCreditPositionY_);
+			SetCenterPosition(stCreditFont_, 0.0f, fCreditPositionY_);
 
 			stVersionFont_.SetScale(fCornerFontScale_);
 			stVersionFont_.SetColor(vCornerColor_);
