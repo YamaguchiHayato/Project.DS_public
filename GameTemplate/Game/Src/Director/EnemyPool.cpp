@@ -208,5 +208,26 @@ namespace nsApp
 
 			return iCount;
 		}
+
+
+		void EnemyPool::DeleteAll()
+		{
+			/* 種類ごとに配列を回して破棄する。ポインタは消して、二重破棄を防ぐ。*/
+			for (int size = 0; size < iPoolSize_; ++size)
+			{
+				DeleteGO(pCommonPoolNum_[size]);
+				pCommonPoolNum_[size] = nullptr;
+			}
+			for (int size = 0; size < iBomberPoolSize_; ++size)
+			{
+				DeleteGO(pBomberPoolNum_[size]);
+				pBomberPoolNum_[size] = nullptr;
+			}
+			for (int size = 0; size < iBitePoolSize_; ++size)
+			{
+				DeleteGO(pBitePoolNum_[size]);
+				pBitePoolNum_[size] = nullptr;
+			}
+		}
 	}
 }

@@ -39,7 +39,6 @@ namespace nsApp
 			/* コンストラクタとデストラクタ。*/
 			EnemyDirector() = default;
 			virtual ~EnemyDirector();
-			virtual ~EnemyDirector();
 
 
 		public:
@@ -60,8 +59,6 @@ namespace nsApp
 			}
 
 
-
-
 		public:
 			/**
 			 * @brief 全スポナーに追跡対象のプレイヤーを渡す。
@@ -70,14 +67,14 @@ namespace nsApp
 			 */
 			void SetTarget(nsActor::Player* pTarget);
 
-
-		public:
 			/**
-			 * @brief 全スポナーに追跡対象のプレイヤーを渡す。
-			 * @details スポナー側で FindGO しないための入口。生成後でも呼び直せる。
-			 * @param pTarget プレイヤー(非所有)。
+			 * @brief プールの敵を全員破棄する。
 			 */
-			void SetTarget(nsActor::Player* pTarget);
+			inline void DeleteAllEnemies()
+			{
+				enemyPool_.DeleteAll();
+			}
+
 
 
 		private:
@@ -85,7 +82,6 @@ namespace nsApp
 			 * @brief 配置表を読み、行ごとにスポナーを置く。
 			 * @brief 配置表を読み、行ごとにスポナーを置く。
 			 */
-			void SpawnFromTable();
 			void SpawnFromTable();
 
 

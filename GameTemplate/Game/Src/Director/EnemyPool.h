@@ -78,6 +78,12 @@ namespace nsApp
 			 */
 			bool HasEnemyNear(const Vector3& vPos, float fClearDistance) const override;
 
+			/**
+			 * @brief プール内に位置する全てのゾンビを削除する。
+			 * @details 特にInGameを抜ける際は操作キャラよりも先に呼ぶ必要がある。
+			 */
+			void DeleteAll();
+
 
 		private:
 			static const int iPoolSize_ = 20; //! プールのサイズ。
