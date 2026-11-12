@@ -74,19 +74,13 @@ namespace nsApp
 			nsEffect::EffectList::SetActiveList(nullptr);
 			stEffectList_.Clear();
 
-			/* 敵の湧き係を破棄する(以降の生成を止める)。*/
+			/* スポナーを破棄する。*/
 			if (pEnemyDirector_ != nullptr)
 			{
+				pEnemyDirector_->DeleteAllEnemies();
 				DeleteGO(pEnemyDirector_);
 				pEnemyDirector_ = nullptr;
 			}
-
-			/*
-			 * 残っている敵を全て破棄する。ヒットスキャンで先に倒された個体は
-			 * FindGOs に含まれないため、二重破棄(ダングリング)にならない。
-			 */
-			for (nsActor::CommonEnemy* pEnemy : FindGOs<nsActor::CommonEnemy>("commonEnemy"))
-				DeleteGO(pEnemy);
 
 			/* 生成したプレイヤーを破棄する。*/
 			if (pPlayer_ != nullptr)
