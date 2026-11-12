@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "ResultBoard.h"
-#include <cmath>
 #include <cstdio>
 
 namespace
@@ -56,8 +55,6 @@ namespace
 	const float fRowCountTime_ = 0.6f;		//! 1行の数を数え上げるのにかける時間。
 	const float fScoreDelay_ = 0.3f;		//! 最後の行を出してから合計を出すまで。
 	const float fScoreCountTime_ = 1.0f;	//! 合計を数え上げるのにかける時間。
-	const float fGuideBlinkSpeed_ = 4.0f;	//! 数え上げ後のガイドが点滅する速さ。
-	const float fGuideBlinkCut_ = -0.3f;	//! sin がこれを下回る間はガイドを消す(消えている時間を短めにする)。
 
 	const int iSecondsPerMinute_ = 60;		//! 分と秒に分けるための値。
 
@@ -205,8 +202,8 @@ namespace nsApp
 				stScoreValueFont_.Draw(rc);
 			}
 
-			/* 数え上げ後のガイドは点滅させる。数え上げ中は飛ばせることを常に出しておく。*/
-			if (!IsTallyFinished() || sinf(fElapsedTime_ * fGuideBlinkSpeed_) > fGuideBlinkCut_)
+			/* 数え上げ中は飛ばせることを出しておく。終わったあとの案内は ResultCommandBar が出す。*/
+			if (!IsTallyFinished())
 				stGuideFont_.Draw(rc);
 		}
 
@@ -289,8 +286,8 @@ namespace nsApp
 			stScoreValueFont_.SetText(wcText);
 			AlignRight(stScoreValueFont_, fPointRightX_, fScoreTopY_);
 
-			/* 操作ガイド。数え上げ中は飛ばせることを、終わったら先へ進めることを出す。中央寄せ。*/
-			stGuideFont_.SetText(IsTallyFinished() ? L"PRESS ENTER TO CONTINUE" : L"PRESS ENTER TO SKIP");
+			/* 操作ガイド(数え上げ中だけ出す)。中央寄せ。*/
+			stGuideFont_.SetText(L"PRESS ENTER TO SKIP");
 			stGuideFont_.SetPosition(Vector3(-stGuideFont_.MeasureText().x * 0.5f, fGuideTopY_, 0.0f));
 		}
 

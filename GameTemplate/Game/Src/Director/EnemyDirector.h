@@ -60,8 +60,6 @@ namespace nsApp
 			}
 
 
-
-
 		public:
 			/**
 			 * @brief 全スポナーに追跡対象のプレイヤーを渡す。
@@ -69,6 +67,15 @@ namespace nsApp
 			 * @param pTarget プレイヤー(非所有)。
 			 */
 			void SetTarget(nsActor::Player* pTarget);
+
+			/**
+			 * @brief プールの敵を全員破棄する。
+			 */
+			inline void DeleteAllEnemies()
+			{
+				enemyPool_.DeleteAll();
+			}
+
 
 
 		public:

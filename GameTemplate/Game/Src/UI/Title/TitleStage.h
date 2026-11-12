@@ -9,6 +9,10 @@
  *         このクラスの Render では描かない。出し入れは描画エンジンへの登録と解除で行う。
  *         カメラはシーンをまたいで共用なので、来たときの値を控えて、抜けるときに戻す。
  *         ライトは触らない。PMX は SceneLight を見ず、自前のシェーディングで描くため。
+ *         手に持たせる拳銃は tkm なので、こちらは通常の ModelRender として Render で描く。
+ *         置き場所は、描画エンジンが求めた右手のボーンの位置から毎フレーム組み立てる。
+ *         左手は、モーションの姿勢を PMXPose へ写したうえで、銃を包む場所へ IK で寄せる。
+ *         モーションは別の体型のモデルで作られているので、そのままだと左手が銃から外れるため。
  */
 
 namespace nsApp
@@ -39,9 +43,9 @@ namespace nsApp
 			/**
 			 * @brief 描画処理。
 			 * @param rc レンダリングコンテキスト。
-			 * @details PMX はエンジンの専用パスが描くので、ここでは何もしない。
+			 * @details PMX はエンジンの専用パスが描くので、ここでは手に持たせた銃だけを描く。
 			 */
-			void Render(RenderContext& rc) override {}
+			void Render(RenderContext& rc) override;
 
 
 		public:
@@ -90,12 +94,43 @@ namespace nsApp
 			 */
 			void UpdateMotion();
 
+			/**
+			 * @brief 手に持たせる拳銃を読み込む。
+			 * @details モデルと大きさ・握る場所は weapon.json のハンドガンの値を使う。
+			 */
+			void LoadGun();
+
+			/**
+			 * @brief モーションの姿勢を PMXPose へ写し、左手を銃へ IK で寄せて、描画に使わせる。
+			 * @details モーションは1フレームだけの静止ポーズなので、読み込み時に一度だけ解く。
+			 *          右腕は触らないので、銃の置き場所(右手基準)は変わらない。
+			 */
+			void BuildSupportHandPose();
+
+			/**
+			 * @brief 拳銃を右手の中へ置く。
+			 * @details 向きは前腕(ひじ→手首)の向き、握る場所は手首と中指の付け根の間に合わせる。
+			 *          ボーンの位置がまだ取れなければ置かず、描かない。
+			 */
+			void PlaceGun();
+
 
 		private:
 			PMXLoader stPmxLoader_;			//! PMXの読み込み。
 			PMXModel stPmxModel_;			//! 読み込んだモデル。
 			PMXRender stPmxRender_;			//! モデルの描画。
 			VMDLoader stVmdLoader_;			//! 待機モーション。
+			ModelRender stGunModel_;		//! 手に持たせる拳銃。
+			PMXPose stPose_;				//! モーションの姿勢に、左手の IK を足したもの。描画はこの姿勢で行う。
+
+			Vector3 vGunRawCenter_ = Vector3::Zero;	//! 拳銃の外接箱の中心(読み込んだままの座標)。原点のズレを打ち消すのに使う。
+			Vector3 vGunGrip_ = Vector3::Zero;		//! 拳銃を握る場所(外接箱の中心からの 右・上・前。MMDの単位)。
+			float fGunScale_ = 1.0f;				//! 拳銃をMMDの単位の実寸へ合わせる倍率。
+			int iRightElbowBone_ = -1;				//! 右ひじのボーン。
+			int iRightWristBone_ = -1;				//! 右手首のボーン。
+			int iRightMiddleBone_ = -1;				//! 右中指の付け根のボーン。
+			bool bIsGunLoaded_ = false;				//! 拳銃を読み込めたか。
+			bool bIsGunPlaced_ = false;				//! このフレーム拳銃を手に置けたか。置けていなければ描かない。
 
 			/*
 			 * モーションは固定のdtを積むのではなく、立たせてからの実経過秒で進める。

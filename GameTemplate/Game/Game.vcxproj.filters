@@ -211,6 +211,12 @@
     <ClCompile Include="Src\UI\Result\ResultBoard.cpp">
       <Filter>Src\UI\Result</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UI\Result\ResultCommandBar.cpp">
+      <Filter>Src\UI\Result</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Scene\WinningLiveScene.cpp">
+      <Filter>Src\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Rule\MatchScore.cpp">
       <Filter>Src\Rule</Filter>
     </ClCompile>
@@ -532,6 +538,12 @@
     </ClInclude>
     <ClInclude Include="Src\UI\Result\ResultBoard.h">
       <Filter>Src\UI\Result</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\UI\Result\ResultCommandBar.h">
+      <Filter>Src\UI\Result</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Scene\WinningLiveScene.h">
+      <Filter>Src\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Src\Rule\MatchScore.h">
       <Filter>Src\Rule</Filter>

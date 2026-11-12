@@ -60,6 +60,7 @@ namespace nsK2EngineLow {
         const DirectX::XMFLOAT4& GetLocalRotation(int bone) const { return m_localRotation[bone]; }
         void SetLocalRotation(int bone, const DirectX::XMFLOAT4& rotation) { m_localRotation[bone] = rotation; }
         const DirectX::XMFLOAT3& GetLocalTranslation(int bone) const { return m_localTranslation[bone]; }
+        void SetLocalTranslation(int bone, const DirectX::XMFLOAT3& translation) { m_localTranslation[bone] = translation; }
 
         /// <summary>
         /// モデル空間でのボーンの向きが rotation になるよう、ローカル回転を決めて姿勢を求め直す。

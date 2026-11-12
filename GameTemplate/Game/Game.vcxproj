@@ -342,6 +342,8 @@
     <ClCompile Include="Src\UI\Title\TitleUI.cpp" />
     <ClCompile Include="Src\UI\Title\TitleStage.cpp" />
     <ClCompile Include="Src\UI\Result\ResultBoard.cpp" />
+    <ClCompile Include="Src\UI\Result\ResultCommandBar.cpp" />
+    <ClCompile Include="Src\Scene\WinningLiveScene.cpp" />
     <ClCompile Include="Src\Rule\MatchScore.cpp" />
     <ClCompile Include="Weapon.cpp" />
     <ClCompile Include="WeaponInventory.cpp" />
@@ -466,6 +468,8 @@
     <ClInclude Include="Src\UI\Title\TitleUI.h" />
     <ClInclude Include="Src\UI\Title\TitleStage.h" />
     <ClInclude Include="Src\UI\Result\ResultBoard.h" />
+    <ClInclude Include="Src\UI\Result\ResultCommandBar.h" />
+    <ClInclude Include="Src\Scene\WinningLiveScene.h" />
     <ClInclude Include="Src\Rule\MatchScore.h" />
     <ClInclude Include="Weapon.h" />
     <ClInclude Include="WeaponInventory.h" />
