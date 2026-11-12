@@ -51,6 +51,15 @@ namespace
 	const Vector3 vGripAdjust_ = { 0.0f, 0.0f, 0.0f };	//! 握る場所の微調整(銃の 右・上・前。MMDの単位)。上を足すほど銃は手の中へ沈む。
 
 	/*
+	 * 銃の輪郭を光らせるリムライト。
+	 * 黒い銃が暗い廃墟の背景に溶けて見えないので、カメラから見た縁を光らせて浮かせる。
+	 * 色は背景の月明かりに寄せた青白。
+	 */
+	const float fGunRimStrength_ = 0.9f;	//! リムライトの強さ。
+	const float fGunRimPower_ = 3.0f;		//! リムライトの絞り。大きいほど縁の細いところだけが光る。
+	const Vector3 vGunRimColor_ = { 0.80f, 0.88f, 1.0f };	//! リムライトの色。
+
+	/*
 	 * 左手(支える手)。
 	 * 左の手のひらの中心を、右手の手のひらの中心から銃の 右・上・前 へこれだけずらした所へ寄せる。
 	 * 手の向きはモーションのまま(包む形の指はそのまま使う)。
@@ -289,6 +298,7 @@ namespace nsApp
 
 			SetUpCamera();
 			LoadGun();
+			PrepareFirstPose();
 			stMotionClock_.Start();
 			return true;
 		}
@@ -329,6 +339,9 @@ namespace nsApp
 
 			/* 銃のモデルは Z 軸が上の書き出しなので、本編と同じく Y 軸を上にして読む。*/
 			stGunModel_.Init(stStatus.pModelPath_, nullptr, 0, enModelUpAxisZ);
+
+			/* 暗い背景に溶けないよう、輪郭を光らせる。*/
+			stGunModel_.SetRimLight(fGunRimStrength_, fGunRimPower_, vGunRimColor_);
 
 			/* 大きさは実寸(handLength)にする。測れなければ持たせない。*/
 			const nsSystem::ModelBounds stBounds = nsSystem::MeasureModelBounds(stGunModel_.GetModel());
@@ -420,6 +433,27 @@ namespace nsApp
 
 			/* 描画をこの姿勢で行わせる。モーションは付けたまま(足のIKの切り替えと揺れものの物理に使われる)。*/
 			stPmxRender_.SetPose(&stPose_);
+			stPmxRender_.ResetPhysics();
+		}
+
+
+		void TitleStage::PrepareFirstPose()
+		{
+			/*
+			 * 描画エンジンは、物理(髪やスカート)を落ち着かせている間は姿勢を求めないまま描く
+			 * (PMXRender::UpdateBoneMatrices。読み込みから12フレームほど)。
+			 * 一度も姿勢を求めていないモデルはそのあいだ素体の T ポーズで出てしまう。
+			 * メニューとオプションは入るたびにこのモデルを作り直すので、入り直すたびに一瞬 T ポーズが見えていた。
+			 *
+			 * 物理を止めて一度だけ姿勢を求めておけば、落ち着かせている間もその姿勢のまま描かれる。
+			 * 求めた姿勢は描画エンジンが最初に描くときに送るので、ここで描画に触ることはない。
+			 */
+			stPmxRender_.SetPhysicsEnabled(false);
+			stPmxRender_.SyncToMusicTime(0.0f);
+			stPmxRender_.UpdateAnimation();
+
+			/* 物理を戻し、この姿勢から髪やスカートを落ち着かせ直す。*/
+			stPmxRender_.SetPhysicsEnabled(true);
 			stPmxRender_.ResetPhysics();
 		}
 
