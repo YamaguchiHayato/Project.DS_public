@@ -16,7 +16,11 @@
 #define BT_QUICK_PROF_H
 
 //To disable built-in profiling, please comment out next line
-//#define BT_NO_PROFILE 1
+//
+// Departed_Soultaker: profiling disabled. This version keeps one global profile tree and is not thread-safe.
+// Updating several PMX models with physics in parallel (winning live) corrupts the tree,
+// CProfileNode::Reset then recurses forever and the game dies with a stack overflow.
+#define BT_NO_PROFILE 1
 #ifndef BT_NO_PROFILE
 #include <stdio.h>//@todo remove this, backwards compatibility
 #include "btScalar.h"

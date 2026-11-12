@@ -1,0 +1,134 @@
+// ライブのステージ照明(StageLightRender)のピクセルシェーダー。テクスチャは使わず、すべて手続きで描く。
+// 光るもの(2〜5)は加算合成で描き、1.0 を超える明るさはブルームで光ってにじむ。
+// メインの描き込み先は MRT(色＋速度)なので2つ出す。速度は出さない(モーションブラーの対象外)。
+
+cbuffer StageLightGlobal : register(b0)
+{
+    float4x4 g_viewProj;
+    float4   g_camPos;      // xyz: カメラの位置, w: 時間(秒)
+    float4   g_camRight;
+    float4   g_camUp;
+    float4   g_mode;        // x: 描くもの
+    float4   g_floorRect;   // 床の範囲 x0, z0, x1, z1
+    float4   g_floorParams; // x: 床の高さ, y: 前の縁の光の幅, z: 光の輪の明るさ, w: もやの濃さ
+    float4   g_colorA;
+    float4   g_colorB;
+    float4   g_wallRect;
+    float4   g_wallParams;  // x: 奥行き(z), y: 明るさ, z: 流れる速さ, w: 1マスの大きさ
+};
+
+struct PSInput
+{
+    float4 pos      : SV_POSITION;
+    float2 uv       : TEXCOORD0;
+    float3 worldPos : TEXCOORD1;
+    float3 normal   : TEXCOORD2;
+    float4 color    : TEXCOORD3;
+    float4 extra    : TEXCOORD4;
+};
+
+struct PSOutput
+{
+    float4 color    : SV_TARGET0;
+    float4 velocity : SV_TARGET1;
+};
+
+// もやの揺らぎ(なめらかな手続きの揺らぎ。0..1)
+float Haze(float3 p, float t)
+{
+    float n = sin(p.x * 0.11f + t * 0.31f) * sin(p.y * 0.13f - t * 0.23f) * sin(p.z * 0.09f + t * 0.17f);
+    n += 0.5f * sin(p.x * 0.27f - t * 0.41f + p.z * 0.19f) * sin(p.y * 0.23f + t * 0.29f);
+    return saturate(0.5f + 0.5f * n / 1.5f);
+}
+
+PSOutput PSMain(PSInput pin)
+{
+    PSOutput o;
+    o.velocity = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    const int mode = (int)g_mode.x;
+    const float time = g_camPos.w;
+
+    if (mode == 0)
+    {
+        // 背景: 上から下へのグラデーションに、周りを少し落とす。
+        float3 c = lerp(g_colorA.rgb, g_colorB.rgb, pin.uv.y);
+        float2 d = pin.uv - float2(0.5f, 0.55f);
+        c *= saturate(1.15f - dot(d, d) * 1.6f);
+        o.color = float4(c, 1.0f);
+        return o;
+    }
+
+    if (mode == 1)
+    {
+        // 床: 暗い板に、うっすら継ぎ目。前の縁は光らせてステージの輪郭を見せる。
+        float3 c = g_colorA.rgb;
+        float2 panel = abs(frac(pin.worldPos.xz / 8.0f) - 0.5f);
+        float seam = smoothstep(0.47f, 0.5f, max(panel.x, panel.y));
+        c *= 1.0f - seam * 0.35f;
+        float fromFront = pin.worldPos.z - g_floorRect.y;
+        float edge = saturate(1.0f - fromFront / max(0.01f, g_floorParams.y));
+        c += g_colorB.rgb * g_colorB.a * edge * edge;
+        o.color = float4(c, 1.0f);
+        return o;
+    }
+
+    if (mode == 2)
+    {
+        // 床の光の輪: 中心が明るく、外へなめらかに消える。
+        float d = length(pin.uv * 2.0f - 1.0f);
+        float fall = saturate(1.0f - d);
+        fall = fall * fall * (3.0f - 2.0f * fall);
+        float k = fall * pin.color.a * pin.extra.x * g_floorParams.z * 1.5f;
+        o.color = float4(pin.color.rgb * k, k);
+        return o;
+    }
+
+    if (mode == 3)
+    {
+        // ビーム: 正面から見ている所ほど濃く、縁(視線に平行な面)ほど薄くして、柔らかい光の柱にする。
+        float3 N = normalize(pin.normal);
+        float3 V = normalize(g_camPos.xyz - pin.worldPos);
+        float facing = pow(abs(dot(N, V)), 1.3f);
+        float along = pin.extra.x;
+        float lengthFade = pow(saturate(1.0f - along), 1.7f) * smoothstep(0.0f, 0.04f, along);
+        float core = exp(-along * 18.0f) * 0.8f;
+        float haze = lerp(1.0f, Haze(pin.worldPos, time), g_floorParams.w);
+        float k = pin.color.a * (facing * lengthFade * haze + core * facing) * 0.5f;
+        o.color = float4(pin.color.rgb * k, k);
+        return o;
+    }
+
+    if (mode == 4)
+    {
+        // 灯体の光の玉: 芯はとても明るく(ブルームでにじむ)、周りはふんわり。芯は白へ寄せる。
+        float2 q = pin.uv * 2.0f - 1.0f;
+        float r2 = dot(q, q);
+        float core = exp(-r2 * 22.0f) * 3.0f;
+        float halo = exp(-r2 * 4.0f) * 0.5f;
+        float facing = 0.25f + 0.75f * pin.extra.x * pin.extra.x;
+        float k = (core + halo) * pin.color.a * facing;
+        float3 c = lerp(pin.color.rgb, float3(1.0f, 1.0f, 1.0f), saturate(core * 0.25f));
+        o.color = float4(c * k, k);
+        return o;
+    }
+
+    // mode 5: LED ウォール。粒の並びに、色の波を流す。
+    {
+        float cell = max(0.1f, g_wallParams.w);
+        float2 grid = pin.worldPos.xy / cell;
+        float2 id = floor(grid);
+        float2 local = frac(grid) - 0.5f;
+        float dotMask = smoothstep(0.42f, 0.28f, length(local));
+        float speed = g_wallParams.z;
+        float wave = sin(id.x * 0.33f + time * speed) * sin(id.y * 0.21f - time * speed * 0.7f);
+        float sweep = sin((id.x + id.y) * 0.12f - time * speed * 1.6f);
+        float mixRate = saturate(0.5f + 0.5f * wave);
+        float3 c = lerp(g_colorA.rgb, g_colorB.rgb, mixRate);
+        float bright = g_wallParams.y * (0.25f + 0.75f * saturate(0.5f + 0.5f * sweep)) * dotMask;
+        // 縁へ向かって少し暗くして、四角い板に見えすぎないようにする
+        float2 e = abs(pin.worldPos.xy - float2((g_wallRect.x + g_wallRect.z) * 0.5f, (g_wallRect.y + g_wallRect.w) * 0.5f)) / (0.5f * abs(g_wallRect.zw - g_wallRect.xy));
+        bright *= saturate(1.2f - max(e.x, e.y) * 0.4f);
+        o.color = float4(c * bright, bright);
+        return o;
+    }
+}

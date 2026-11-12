@@ -307,6 +307,10 @@
     <ClCompile Include="Src\Data\ParameterFile.cpp" />
     <ClCompile Include="Src\Data\PlayerStatusTable.cpp" />
     <ClCompile Include="Src\Data\ViewModelTable.cpp" />
+    <ClCompile Include="Src\Data\WinningLiveTable.cpp" />
+    <ClCompile Include="Src\Scene\Live\LiveDancerLineup.cpp" />
+    <ClCompile Include="Src\Data\LiveLightTable.cpp" />
+    <ClCompile Include="Src\Scene\Live\LiveLightShow.cpp" />
     <ClCompile Include="Src\Data\WeaponStatusTable.cpp" />
     <ClCompile Include="Src\Effect\EffectList.cpp" />
     <ClCompile Include="Src\Effect\EffectListener.cpp" />
@@ -433,6 +437,10 @@
     <ClInclude Include="Src\Data\ParameterFile.h" />
     <ClInclude Include="Src\Data\PlayerStatusTable.h" />
     <ClInclude Include="Src\Data\ViewModelTable.h" />
+    <ClInclude Include="Src\Data\WinningLiveTable.h" />
+    <ClInclude Include="Src\Scene\Live\LiveDancerLineup.h" />
+    <ClInclude Include="Src\Data\LiveLightTable.h" />
+    <ClInclude Include="Src\Scene\Live\LiveLightShow.h" />
     <ClInclude Include="Src\Data\WeaponStatusTable.h" />
     <ClInclude Include="Src\Effect\EffectList.h" />
     <ClInclude Include="Src\Effect\EffectListener.h" />
@@ -516,6 +524,28 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Preview|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Assets\shader\Penlight_VS.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Preview|x64'">VSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Preview|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Preview|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Assets\shader\StageLight_PS.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">PSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">PSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Preview|x64'">PSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Preview|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Preview|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Assets\shader\StageLight_VS.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>

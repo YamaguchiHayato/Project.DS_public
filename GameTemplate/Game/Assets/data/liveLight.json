@@ -1,0 +1,85 @@
+/**
+ * @file   liveLight.json
+ * @brief  ウイニングライブの照明。ステージの見た目、灯体の置き場所、きっかけ(いつ・どう動かすか)。
+ *         シーンに入るたびに読み直すので、書き換えて保存し、ライブへ入り直せば反映される(起動し直さなくてよい)。
+ *         項目が無い/型が違う場合は、その値だけ LiveLightTable.h の既定値が使われる。
+ * @author Izumida Kiryu
+ * @date   2026/11/12
+ * @note   色は "#rrggbb" を空白で区切って並べる(例 "#ff4fa0 #4fc3ff")。並べた色を灯体に順に割り当てる。
+ *         灯体の位置は踊り手の並びに対する割合で書く。人数や並びを変えても照明がついてくる。
+ *           x: 並びの中心から横幅の半分を1とした割合(-1 が左端の人、1 が右端の人)
+ *           y: 高さ(MMD の単位。踊り手の背丈がおよそ20)
+ *           z: 前の列を0、後ろの列を1とした割合
+ */
+{
+	/* 拍。自動の演出の切り替えと、拍に合わせた明滅・色送り・ストロボ・追いかけに使う。*/
+	"bpm": 128.0,                                               //! 曲の速さ(1分あたりの拍の数)。
+	"beatOffset": 0.0,                                          //! 最初の拍の時刻(秒)。曲の頭に無音があるときに合わせる。
+
+	/* ステージ。色は [r, g, b]。*/
+	"stage": {
+		"backdropTop": [ 0.02, 0.02, 0.07 ],                    //! 背景の上の色。
+		"backdropBottom": [ 0.0, 0.0, 0.0 ],                    //! 背景の下の色。
+		"floorColor": [ 0.025, 0.025, 0.035 ],                  //! 床の色。
+		"edgeColor": [ 0.4, 0.6, 1.0, 1.5 ],                    //! 床の前の縁の光 [r, g, b, 明るさ]。
+		"floorMargin": 18.0,                                    //! 踊り手の並びの横と後ろに広げる床の幅。
+		"frontMargin": 8.0,                                     //! 前の列から床の前の縁までの距離。
+		"haze": 0.6,                                            //! ビームのもやの揺らぎ(0 で均一、1 で強く揺らぐ)。
+		"poolIntensity": 0.8,                                   //! 床に落ちる光の輪の明るさ。
+		"wall": {
+			"enabled": true,                                    //! 奥の LED ウォールを出すか。
+			"height": 40.0,                                     //! 高さ。
+			"intensity": 0.3,                                   //! 明るさ。色は今のきっかけの色の並びの1つめと2つめ。
+			"speed": 1.0,                                       //! 模様の流れる速さ。
+			"cellSize": 1.2                                     //! 粒の間隔。
+		}
+	},
+
+	/* 踊り手に当てる光。左右と後ろから今のきっかけの色を、正面から白を当てる。*/
+	"keyLight": {
+		"enabled": true,                                        //! 当てるか。false なら踊り手は照明の色を受けない。
+		"intensity": 1.0,                                       //! 明るさ。
+		"ambient": 0.12                                         //! ライブ中の環境光。暗いほど照明の色が目立つ。
+	},
+
+	/* 客席のペンライト。ステージより低い、手前の客席に並べる。*/
+	"audience": {
+		"count": 300,                                           //! 本数。0 で出さない。
+		"y": -3.0,                                              //! 客席の高さ。ペンライトの先が床の高さを少し越えるくらい。
+		"colors": "#ff4fa0 #4fc3ff #ffffff #ffe14f #9c6bff"     //! 色(1本ずつこの中から選ぶ)。
+	},
+
+	/*
+	 * 灯体のまとまり。from から to へ count 台を等間隔に並べ、aim を照らす向きを基準に動かす。
+	 * 書ける項目:
+	 *   "name"       名前(cues の groups で指す。頭が一致すれば効く: "side" は "sideL" と "sideR" に効く)
+	 *   "count"      台数    "from" / "to" / "aim"  位置(上の割合の書き方)
+	 *   "aimSpread"  照らす所を灯体の横の位置に合わせて散らす割合(0 で全員1点に集まる)
+	 *   "beamAngle"  ビームの広がり(全角・度)    "length" ビームの長さ    "width" 根元の太さ
+	 *   "headSize"   灯体の光の玉の大きさ        "intensity" 明るさの倍率  "swing" 動きの大きさの倍率(0 で動かない)
+	 */
+	"rigs": [
+		{ "name": "truss", "count": 12, "from": [ -1.2, 45.0, 1.2 ], "to": [ 1.2, 45.0, 1.2 ], "aim": [ 0.0, 0.0, 0.3 ], "aimSpread": 0.6, "beamAngle": 10.0, "length": 140.0, "width": 0.6, "headSize": 3.0, "intensity": 1.0, "swing": 1.0 },	//! 奥の高いトラス。全員の上から床へ向けて振る。
+		{ "name": "sideL", "count": 4, "from": [ -1.75, 6.0, 0.3 ], "to": [ -1.75, 34.0, 0.3 ], "aim": [ 0.0, 10.0, 0.4 ], "aimSpread": 0.0, "beamAngle": 8.0, "length": 140.0, "width": 0.6, "headSize": 3.0, "intensity": 1.0, "swing": 0.7 },	//! 左のタワー。横から中央へ向ける。
+		{ "name": "sideR", "count": 4, "from": [ 1.75, 6.0, 0.3 ], "to": [ 1.75, 34.0, 0.3 ], "aim": [ 0.0, 10.0, 0.4 ], "aimSpread": 0.0, "beamAngle": 8.0, "length": 140.0, "width": 0.6, "headSize": 3.0, "intensity": 1.0, "swing": 0.7 },	//! 右のタワー。
+		{ "name": "front", "count": 8, "from": [ -1.1, 0.6, -0.2 ], "to": [ 1.1, 0.6, -0.2 ], "aim": [ 0.0, 70.0, 1.6 ], "aimSpread": 0.9, "beamAngle": 6.0, "length": 110.0, "width": 0.4, "headSize": 2.0, "intensity": 0.6, "swing": 0.5 }	//! 床の前の縁。下から奥の上へ突き上げる。
+	],
+
+	/*
+	 * きっかけ。時刻(曲の頭からの秒)になったら、その動き方・色に fade 秒かけて切り替える。
+	 * 空のままなら、bpm から8小節ごとに動き方と色を変える自動の演出になる。
+	 * 書ける項目:
+	 *   "time"       始まる時刻(秒)
+	 *   "pattern"    動き方: still(止める) sweep(そろって左右) fan(扇) cross(交差) wave(波) circle(円)
+	 *                        strobe(拍で短く光る) chase(拍ごとに隣へ移る) blackout(消す)
+	 *   "colors"     色の並び     "speed" 速さ(1 で1小節に1往復)     "intensity" 明るさ
+	 *   "fade"       切り替えにかける秒数     "beatFlash" 拍ごとにパッと明るく     "colorChase" 拍ごとに色を隣へ送る
+	 *   "groups"     効かせる灯体のまとまりを空白で区切って(省略で全部)。例 "truss front"
+	 * 例:
+	 *   { "time": 0.0,  "pattern": "still", "colors": "#ffffff", "intensity": 0.5, "fade": 2.0 },
+	 *   { "time": 15.0, "pattern": "sweep", "colors": "#4fc3ff #ff4fa0", "speed": 0.5, "beatFlash": true },
+	 *   { "time": 30.0, "pattern": "strobe", "colors": "#ffffff", "groups": "front" }
+	 */
+	"cues": [
+	]
+}
