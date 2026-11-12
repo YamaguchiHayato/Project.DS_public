@@ -1,0 +1,253 @@
+#include "stdafx.h"
+#include "LiveLightTable.h"
+#include "ParameterFile.h"
+#include <algorithm>
+#include <sstream>
+
+namespace
+{
+	const char* sLiveLightFilePath_ = "Assets/data/liveLight.json";	//! 設定のファイル。
+	const char* sStageNodeName_ = "stage";			//! ステージの見た目。
+	const char* sWallNodeName_ = "wall";			//! 奥の LED ウォール(stage の中)。
+	const char* sKeyLightNodeName_ = "keyLight";	//! 踊り手に当てる光。
+	const char* sAudienceNodeName_ = "audience";	//! 客席のペンライト。
+	const char* sRigsNodeName_ = "rigs";			//! 灯体のまとまりの配列。
+	const char* sCuesNodeName_ = "cues";			//! きっかけの配列。
+	const char* sDefaultAudienceColors_ = "#ff4fa0 #4fc3ff #ffffff #ffe14f #9c6bff";	//! ペンライトの既定の色。
+	const char* sDefaultCueColors_ = "#ffffff";		//! きっかけに色が書かれていないときの色。
+
+	/* 動き方の名前。EnLightPattern の並びと同じ順にすること。*/
+	const char* sPatternNameList_[] = { "still", "sweep", "fan", "cross", "wave", "circle", "strobe", "chase", "blackout" };
+	static_assert(sizeof(sPatternNameList_) / sizeof(sPatternNameList_[0]) == static_cast<size_t>(nsApp::nsData::EnLightPattern::Num), "動き方の名前の数を EnLightPattern に合わせること。");
+
+	/**
+	 * @brief 空白で区切った語に分ける。
+	 * @param sText 分ける文字列。
+	 * @return 語の並び。
+	 */
+	std::vector<std::string> SplitWords(const std::string& sText)
+	{
+		std::vector<std::string> vecWord;
+		std::istringstream stStream(sText);
+		std::string sWord;
+		while (stStream >> sWord)
+			vecWord.push_back(sWord);
+
+		return vecWord;
+	}
+
+	/**
+	 * @brief 既定の灯体(奥のトラス・左右のタワー・床の前)を作る。
+	 * @return 灯体のまとまりの並び。
+	 */
+	std::vector<nsApp::nsData::LiveLightRig> MakeDefaultRigs()
+	{
+		std::vector<nsApp::nsData::LiveLightRig> vecRig(4);
+
+		/* 奥の高いトラス。全員の上から床へ向けて振る。*/
+		nsApp::nsData::LiveLightRig& stTruss = vecRig[0];
+		stTruss.sName_ = "truss";
+		stTruss.iCount_ = 12;
+
+		/* 左右のタワー。横から中央へ向ける。*/
+		nsApp::nsData::LiveLightRig& stLeft = vecRig[1];
+		stLeft.sName_ = "sideL";
+		stLeft.iCount_ = 4;
+		stLeft.afFrom_[0] = -1.75f; stLeft.afFrom_[1] = 6.0f; stLeft.afFrom_[2] = 0.3f;
+		stLeft.afTo_[0] = -1.75f; stLeft.afTo_[1] = 34.0f; stLeft.afTo_[2] = 0.3f;
+		stLeft.afAim_[0] = 0.0f; stLeft.afAim_[1] = 10.0f; stLeft.afAim_[2] = 0.4f;
+		stLeft.fAimSpread_ = 0.0f;
+		stLeft.fBeamAngle_ = 8.0f;
+		stLeft.fSwing_ = 0.7f;
+
+		nsApp::nsData::LiveLightRig& stRight = vecRig[2];
+		stRight = stLeft;
+		stRight.sName_ = "sideR";
+		stRight.afFrom_[0] = 1.75f;
+		stRight.afTo_[0] = 1.75f;
+
+		/* 床の前の縁。下から奥の上へ突き上げる。*/
+		nsApp::nsData::LiveLightRig& stFront = vecRig[3];
+		stFront.sName_ = "front";
+		stFront.iCount_ = 8;
+		stFront.afFrom_[0] = -1.1f; stFront.afFrom_[1] = 0.6f; stFront.afFrom_[2] = -0.2f;
+		stFront.afTo_[0] = 1.1f; stFront.afTo_[1] = 0.6f; stFront.afTo_[2] = -0.2f;
+		stFront.afAim_[0] = 0.0f; stFront.afAim_[1] = 70.0f; stFront.afAim_[2] = 1.6f;
+		stFront.fAimSpread_ = 0.9f;
+		stFront.fBeamAngle_ = 6.0f;
+		stFront.fLength_ = 110.0f;
+		stFront.fWidth_ = 0.4f;
+		stFront.fHeadSize_ = 2.0f;
+		stFront.fSwing_ = 0.5f;
+		stFront.fIntensity_ = 0.6f;
+		return vecRig;
+	}
+
+	/**
+	 * @brief 灯体のまとまり1つを読む。書かれていない項目は stOutRig の値のまま。
+	 */
+	void ReadRig(const nsApp::nsData::ParameterFile& stFile, nsApp::nsData::LiveLightRig& stOutRig)
+	{
+		stOutRig.sName_ = stFile.GetString("name", stOutRig.sName_.c_str());
+		stOutRig.iCount_ = (std::max)(1, stFile.GetInt("count", stOutRig.iCount_));
+		stFile.GetFloatArray("from", stOutRig.afFrom_, 3);
+		stFile.GetFloatArray("to", stOutRig.afTo_, 3);
+		stFile.GetFloatArray("aim", stOutRig.afAim_, 3);
+		stOutRig.fAimSpread_ = stFile.GetFloat("aimSpread", stOutRig.fAimSpread_);
+		stOutRig.fBeamAngle_ = stFile.GetFloat("beamAngle", stOutRig.fBeamAngle_);
+		stOutRig.fLength_ = stFile.GetFloat("length", stOutRig.fLength_);
+		stOutRig.fWidth_ = stFile.GetFloat("width", stOutRig.fWidth_);
+		stOutRig.fHeadSize_ = stFile.GetFloat("headSize", stOutRig.fHeadSize_);
+		stOutRig.fIntensity_ = stFile.GetFloat("intensity", stOutRig.fIntensity_);
+		stOutRig.fSwing_ = stFile.GetFloat("swing", stOutRig.fSwing_);
+	}
+
+	/**
+	 * @brief きっかけ1つを読む。
+	 */
+	void ReadCue(const nsApp::nsData::ParameterFile& stFile, nsApp::nsData::LiveLightCue& stOutCue)
+	{
+		stOutCue.fTime_ = stFile.GetFloat("time", stOutCue.fTime_);
+
+		/* 動き方は名前で書く。一覧に無い名前なら止めておく。*/
+		const std::string sPattern = stFile.GetString("pattern", sPatternNameList_[0]);
+		for (int i = 0; i < static_cast<int>(nsApp::nsData::EnLightPattern::Num); i++)
+		{
+			if (sPattern == sPatternNameList_[i])
+				stOutCue.enPattern_ = static_cast<nsApp::nsData::EnLightPattern>(i);
+		}
+
+		stOutCue.vecColors_ = nsApp::nsData::LiveLightTable::ParseColors(stFile.GetString("colors", sDefaultCueColors_));
+		stOutCue.fSpeed_ = stFile.GetFloat("speed", stOutCue.fSpeed_);
+		stOutCue.fIntensity_ = stFile.GetFloat("intensity", stOutCue.fIntensity_);
+		stOutCue.fFade_ = stFile.GetFloat("fade", stOutCue.fFade_);
+		stOutCue.bBeatFlash_ = stFile.GetBool("beatFlash", stOutCue.bBeatFlash_);
+		stOutCue.bColorChase_ = stFile.GetBool("colorChase", stOutCue.bColorChase_);
+		stOutCue.vecGroups_ = SplitWords(stFile.GetString("groups", ""));
+	}
+}
+
+
+namespace nsApp
+{
+	namespace nsData
+	{
+		std::vector<float> LiveLightTable::ParseColors(const std::string& sText)
+		{
+			/* #rrggbb を 0〜1 の r, g, b にする。形の違う語は飛ばす。*/
+			std::vector<float> vecColor;
+			for (const std::string& sWord : SplitWords(sText))
+			{
+				if (sWord.size() != 7 || sWord[0] != '#')
+					continue;
+
+				char* pEnd = nullptr;
+				const unsigned long uValue = strtoul(sWord.c_str() + 1, &pEnd, 16);
+				if (pEnd == nullptr || *pEnd != '\0')
+					continue;
+
+				vecColor.push_back(static_cast<float>((uValue >> 16) & 0xff) / 255.0f);
+				vecColor.push_back(static_cast<float>((uValue >> 8) & 0xff) / 255.0f);
+				vecColor.push_back(static_cast<float>(uValue & 0xff) / 255.0f);
+			}
+
+			return vecColor;
+		}
+
+
+		LiveLightStatus LiveLightTable::Load()
+		{
+			/* まず既定値で埋める。ファイルが無くても、既定の灯体と自動のきっかけで照らす。*/
+			LiveLightStatus stStatus;
+			stStatus.vecAudienceColors_ = ParseColors(sDefaultAudienceColors_);
+			stStatus.vecRigs_ = MakeDefaultRigs();
+
+			ParameterFile stFile;
+			if (!stFile.Load(sLiveLightFilePath_))
+			{
+				DebugPrintW(L"[LiveLightTable] liveLight.json を読めないので既定値を使います。\n");
+				return stStatus;
+			}
+
+			/* 拍。*/
+			stStatus.fBpm_ = (std::max)(1.0f, stFile.GetFloat("bpm", stStatus.fBpm_));
+			stStatus.fBeatOffset_ = stFile.GetFloat("beatOffset", stStatus.fBeatOffset_);
+
+			/* ステージ。*/
+			if (stFile.Enter(sStageNodeName_))
+			{
+				stFile.GetFloatArray("backdropTop", stStatus.afBackdropTop_, 3);
+				stFile.GetFloatArray("backdropBottom", stStatus.afBackdropBottom_, 3);
+				stFile.GetFloatArray("floorColor", stStatus.afFloorColor_, 3);
+				stFile.GetFloatArray("edgeColor", stStatus.afEdgeColor_, 4);
+				stStatus.fFloorMargin_ = stFile.GetFloat("floorMargin", stStatus.fFloorMargin_);
+				stStatus.fFrontMargin_ = stFile.GetFloat("frontMargin", stStatus.fFrontMargin_);
+				stStatus.fHaze_ = stFile.GetFloat("haze", stStatus.fHaze_);
+				stStatus.fPoolIntensity_ = stFile.GetFloat("poolIntensity", stStatus.fPoolIntensity_);
+				if (stFile.Enter(sWallNodeName_))
+				{
+					stStatus.bIsWallEnabled_ = stFile.GetBool("enabled", stStatus.bIsWallEnabled_);
+					stStatus.fWallHeight_ = stFile.GetFloat("height", stStatus.fWallHeight_);
+					stStatus.fWallIntensity_ = stFile.GetFloat("intensity", stStatus.fWallIntensity_);
+					stStatus.fWallSpeed_ = stFile.GetFloat("speed", stStatus.fWallSpeed_);
+					stStatus.fWallCellSize_ = stFile.GetFloat("cellSize", stStatus.fWallCellSize_);
+					stFile.Leave();
+				}
+				stFile.Leave();
+			}
+
+			/* 踊り手に当てる光。*/
+			if (stFile.Enter(sKeyLightNodeName_))
+			{
+				stStatus.bIsKeyLightEnabled_ = stFile.GetBool("enabled", stStatus.bIsKeyLightEnabled_);
+				stStatus.fKeyIntensity_ = stFile.GetFloat("intensity", stStatus.fKeyIntensity_);
+				stStatus.fAmbient_ = stFile.GetFloat("ambient", stStatus.fAmbient_);
+				stFile.Leave();
+			}
+
+			/* 客席のペンライト。*/
+			if (stFile.Enter(sAudienceNodeName_))
+			{
+				stStatus.iAudienceCount_ = (std::max)(0, stFile.GetInt("count", stStatus.iAudienceCount_));
+				stStatus.fAudienceY_ = stFile.GetFloat("y", stStatus.fAudienceY_);
+				const std::vector<float> vecColor = ParseColors(stFile.GetString("colors", sDefaultAudienceColors_));
+				if (!vecColor.empty())
+					stStatus.vecAudienceColors_ = vecColor;
+				stFile.Leave();
+			}
+
+			/* 灯体。書かれていれば既定の灯体を丸ごと置き換える。*/
+			const int iRigCount = stFile.GetArraySize(sRigsNodeName_);
+			if (iRigCount > 0)
+			{
+				stStatus.vecRigs_.clear();
+				for (int i = 0; i < iRigCount; i++)
+				{
+					LiveLightRig stRig;
+					if (!stFile.EnterArrayElement(sRigsNodeName_, i))
+						continue;
+
+					ReadRig(stFile, stRig);
+					stFile.Leave();
+					stStatus.vecRigs_.push_back(stRig);
+				}
+			}
+
+			/* きっかけ。時刻の順に並べ直しておく。*/
+			const int iCueCount = stFile.GetArraySize(sCuesNodeName_);
+			for (int i = 0; i < iCueCount; i++)
+			{
+				LiveLightCue stCue;
+				if (!stFile.EnterArrayElement(sCuesNodeName_, i))
+					continue;
+
+				ReadCue(stFile, stCue);
+				stFile.Leave();
+				stStatus.vecCues_.push_back(stCue);
+			}
+			std::stable_sort(stStatus.vecCues_.begin(), stStatus.vecCues_.end(), [](const LiveLightCue& a, const LiveLightCue& b) { return a.fTime_ < b.fTime_; });
+
+			return stStatus;
+		}
+	}
+}
