@@ -8,7 +8,6 @@
 namespace nsK2EngineLow {
     struct PMXModel;
 
-    class RenderContext; // ★前方宣言を追加
     class PMXPhysics
     {
     public:
@@ -25,9 +24,6 @@ namespace nsK2EngineLow {
         // deltaT: 経過時間（秒）
         // ★修正: NodeManager ではなく、計算中の行列配列(globals)を受け取るように変更
         void Update(float deltaT, std::vector<DirectX::XMMATRIX>& bonesMatrices);
-
-        // ★修正: RenderContextを受け取って描画する
-        void DebugDraw(RenderContext& rc);
 
         // ★追加：ワールド取得（デバッグ描画などで使う）
         btDiscreteDynamicsWorld* GetDynamicsWorld() const { return m_dynamicsWorld.get(); }
@@ -48,9 +44,6 @@ namespace nsK2EngineLow {
         std::unique_ptr<btCollisionDispatcher> m_dispatcher;
         std::unique_ptr<btSequentialImpulseConstraintSolver> m_solver;
         std::unique_ptr<btDiscreteDynamicsWorld> m_dynamicsWorld;
-
-        // ★変更: エンジンのデバッグ描画クラスを直接持つ
-        DebugWireframe m_debugWireFrame;
 
         // 管理用構造体
         struct RigidBodyInfo {
