@@ -11,7 +11,7 @@ namespace nsApp
 	{
 		/**
 		 * @file   WinningLiveScene.h
-		 * @brief  ウイニングライブ。クリアしたあと、リザルトから進んで最大50人を踊らせる。
+		 * @brief  ウイニングライブ。クリアしたあと、リザルトから進んで最大90人を踊らせる。
 		 *         曲(または、いちばん長い踊り)を最後まで流すか Enter でタイトルへ戻る。
 		 * @author Izumida Kiryu
 		 * @date   2026/11/10
