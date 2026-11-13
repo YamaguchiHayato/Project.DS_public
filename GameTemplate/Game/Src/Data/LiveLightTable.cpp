@@ -13,6 +13,16 @@ namespace
 	const char* sAudienceNodeName_ = "audience";	//! 客席のペンライト。
 	const char* sRigsNodeName_ = "rigs";			//! 灯体のまとまりの配列。
 	const char* sCuesNodeName_ = "cues";			//! きっかけの配列。
+	const char* sBeamSpotNodeName_ = "beamSpot";	//! ビームに合わせて動くスポット(keyLight の中)。
+	const char* sFollowSpotNodeName_ = "followSpot";	//! フォロースポット(keyLight の中)。
+	const char* sFootLightNodeName_ = "footLight";	//! 足元の光(keyLight の中)。
+	const char* sEffectsNodeName_ = "effects";		//! 特効。
+	const char* sLaserTypeName_ = "laser";			//! 灯体の type でレーザーを表す名前。
+	const int iMaxFollowSpotCount_ = 3;				//! フォロースポットの最大数(シーンのスポットライトの空きの数)。
+
+	/* 特効の種類の名前。EnLiveEffect の並びと同じ順にすること。*/
+	const char* sEffectNameList_[] = { "confetti", "tape", "sparks" };
+	static_assert(sizeof(sEffectNameList_) / sizeof(sEffectNameList_[0]) == static_cast<size_t>(nsApp::nsData::EnLiveEffect::Num), "特効の名前の数を EnLiveEffect に合わせること。");
 	const char* sDefaultAudienceColors_ = "#ff4fa0 #4fc3ff #ffffff #ffe14f #9c6bff";	//! ペンライトの既定の色。
 	const char* sDefaultCueColors_ = "#ffffff";		//! きっかけに色が書かれていないときの色。
 
@@ -100,6 +110,30 @@ namespace
 		stOutRig.fHeadSize_ = stFile.GetFloat("headSize", stOutRig.fHeadSize_);
 		stOutRig.fIntensity_ = stFile.GetFloat("intensity", stOutRig.fIntensity_);
 		stOutRig.fSwing_ = stFile.GetFloat("swing", stOutRig.fSwing_);
+		stOutRig.fFanAngle_ = stFile.GetFloat("fanAngle", stOutRig.fFanAngle_);
+		stOutRig.bIsLaser_ = stFile.GetString("type", stOutRig.bIsLaser_ ? sLaserTypeName_ : "beam") == sLaserTypeName_;
+	}
+
+	/**
+	 * @brief 特効のきっかけ1つを読む。
+	 */
+	void ReadEffect(const nsApp::nsData::ParameterFile& stFile, nsApp::nsData::LiveEffectCue& stOutEffect)
+	{
+		stOutEffect.fTime_ = stFile.GetFloat("time", stOutEffect.fTime_);
+
+		/* 種類は名前で書く。一覧に無い名前なら紙吹雪にする。*/
+		const std::string sType = stFile.GetString("type", sEffectNameList_[0]);
+		for (int i = 0; i < static_cast<int>(nsApp::nsData::EnLiveEffect::Num); i++)
+		{
+			if (sType == sEffectNameList_[i])
+				stOutEffect.enType_ = static_cast<nsApp::nsData::EnLiveEffect>(i);
+		}
+
+		stOutEffect.fDuration_ = stFile.GetFloat("duration", stOutEffect.fDuration_);
+		stOutEffect.bIsBack_ = stFile.GetString("place", "front") == "back";
+		stOutEffect.iCount_ = (std::max)(0, stFile.GetInt("count", stOutEffect.iCount_));
+		stOutEffect.fPower_ = stFile.GetFloat("power", stOutEffect.fPower_);
+		stOutEffect.vecColors_ = nsApp::nsData::LiveLightTable::ParseColors(stFile.GetString("colors", ""));
 	}
 
 	/**
@@ -202,6 +236,49 @@ namespace nsApp
 				stStatus.bIsKeyLightEnabled_ = stFile.GetBool("enabled", stStatus.bIsKeyLightEnabled_);
 				stStatus.fKeyIntensity_ = stFile.GetFloat("intensity", stStatus.fKeyIntensity_);
 				stStatus.fAmbient_ = stFile.GetFloat("ambient", stStatus.fAmbient_);
+				if (stFile.Enter(sBeamSpotNodeName_))
+				{
+					stStatus.bIsBeamSpotEnabled_ = stFile.GetBool("enabled", stStatus.bIsBeamSpotEnabled_);
+					stStatus.fBeamSpotIntensity_ = stFile.GetFloat("intensity", stStatus.fBeamSpotIntensity_);
+					stFile.Leave();
+				}
+				if (stFile.Enter(sFollowSpotNodeName_))
+				{
+					stStatus.iFollowSpotCount_ = (std::clamp)(stFile.GetInt("count", stStatus.iFollowSpotCount_), 0, iMaxFollowSpotCount_);
+					stStatus.fFollowSpotIntensity_ = stFile.GetFloat("intensity", stStatus.fFollowSpotIntensity_);
+					const std::vector<float> vecColor = ParseColors(stFile.GetString("color", ""));
+					if (vecColor.size() >= 3)
+					{
+						for (int i = 0; i < 3; i++)
+							stStatus.afFollowSpotColor_[i] = vecColor[i];
+					}
+					stFile.Leave();
+				}
+				if (stFile.Enter(sFootLightNodeName_))
+				{
+					stStatus.bIsFootLightEnabled_ = stFile.GetBool("enabled", stStatus.bIsFootLightEnabled_);
+					stStatus.fFootLightIntensity_ = stFile.GetFloat("intensity", stStatus.fFootLightIntensity_);
+					stFile.Leave();
+				}
+				stFile.Leave();
+			}
+
+			/* 特効。*/
+			if (stFile.Enter(sEffectsNodeName_))
+			{
+				stStatus.bIsEffectEnabled_ = stFile.GetBool("enabled", stStatus.bIsEffectEnabled_);
+				stStatus.fEffectIntensity_ = stFile.GetFloat("intensity", stStatus.fEffectIntensity_);
+				const int iEffectCount = stFile.GetArraySize(sCuesNodeName_);
+				for (int i = 0; i < iEffectCount; i++)
+				{
+					LiveEffectCue stEffect;
+					if (!stFile.EnterArrayElement(sCuesNodeName_, i))
+						continue;
+
+					ReadEffect(stFile, stEffect);
+					stFile.Leave();
+					stStatus.vecEffects_.push_back(stEffect);
+				}
 				stFile.Leave();
 			}
 

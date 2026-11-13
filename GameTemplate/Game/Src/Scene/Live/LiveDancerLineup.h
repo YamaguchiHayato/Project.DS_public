@@ -103,6 +103,14 @@ namespace nsApp
 			 */
 			void SetSceneLighting(bool bIsEnabled, float fBoost);
 
+			/**
+			 * @brief 並びの先頭の何人か(センター)の、今の胸のあたりの位置。フォロースポットで追うのに使う。
+			 * @param iMax         何人ぶん求めるか。
+			 * @param vecOutPositions 位置(描画エンジンへ登録した人だけ、並びの順に)。
+			 * @details 踊りで動いた位置を「センター」ボーンから求める(1フレーム遅れ)。ボーンが無ければ立つ位置と背丈から求める。
+			 */
+			void GetLeadPositions(int iMax, std::vector<Vector3>& vecOutPositions);
+
 
 		private:
 			/**
@@ -144,6 +152,7 @@ namespace nsApp
 				float fMotionEndSecond_ = 0.0f;	//! 踊りの終わり(秒)。
 				bool bIsInited_ = false;		//! 描画の初期化を終えたか。
 				bool bIsRegistered_ = false;	//! 描画エンジンに登録したか。
+				int iCenterBone_ = -2;			//! 「センター」ボーンの番号(-2: まだ探していない, -1: 無い)。
 			};
 
 			/**

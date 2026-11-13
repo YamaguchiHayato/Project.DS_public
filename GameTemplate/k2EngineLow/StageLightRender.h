@@ -14,13 +14,19 @@ namespace nsK2EngineLow {
     class PipelineState;
 
     // ライブのステージ照明を描くクラス。
-    // 暗い背景・床・奥の LED ウォールと、ムービングライトのビーム・床に落ちる光の輪・灯体の光の玉を描く。
-    // ビームは毎フレーム一覧を渡し直す（向き・色・明るさを曲に合わせて動かすため）。
-    // ビーム・光の輪・光の玉は同じ一覧から GPU インスタンシングで描くので、本数が増えてもドローコールは増えない。
+    // 暗い背景・床・奥の LED ウォールと、ムービングライトのビーム・レーザー・床に落ちる光の輪・灯体の光の玉、
+    // 特効（紙吹雪・金テープ・火花）を描く。
+    // ビームと特効は毎フレーム一覧を渡し直す（向き・色・明るさを曲に合わせて動かすため）。
+    // ビーム・レーザー・光の輪・光の玉は同じ一覧から、特効の粒は発生源の一覧から GPU インスタンシングで描くので、
+    // 本数・粒の数が増えてもドローコールは増えない。粒の動きは時刻から頂点シェーダーで求める（CPU で粒を持たない）。
     // RenderingEngine::SetStageLightObject で登録すると、PMX の直後・ブルームの前に描かれる（光がブルームでにじむ）。
     class StageLightRender
     {
     public:
+        // ビームの種類（Beam::params.w）
+        static constexpr float BEAM_KIND_CONE = 0.0f;   // 円錐の光の柱（ムービングライト）
+        static constexpr float BEAM_KIND_LASER = 1.0f;  // 細い光の線（レーザー。画面上で数ピクセルの太さを保つ）
+
         // ビーム1本ぶん（シェーダーの Beam と同じ並び。64バイト）
         struct Beam
         {
@@ -29,7 +35,27 @@ namespace nsK2EngineLow {
             DirectX::XMFLOAT3 direction = { 0.0f, -1.0f, 0.0f };    // 向き（長さ1）
             float             tanHalfAngle = 0.08f;                 // 広がり（半角の tan）
             DirectX::XMFLOAT4 color = { 1.0f, 1.0f, 1.0f, 1.0f };   // rgb: 色, a: 明るさ
-            DirectX::XMFLOAT4 params = { 0.4f, 3.0f, 1.0f, 0.0f };  // x: 根元の太さ, y: 光の玉の大きさ, z: 光の輪の明るさの倍率, w: 未使用
+            DirectX::XMFLOAT4 params = { 0.4f, 3.0f, 1.0f, 0.0f };  // x: 根元の太さ, y: 光の玉の大きさ, z: 光の輪の明るさの倍率, w: 種類（BEAM_KIND_*）
+        };
+
+        // 特効の種類（Emitter::params.x）
+        static constexpr float EFFECT_CONFETTI = 0.0f;  // 紙吹雪（打ち上げて、ひらひら落ちる）
+        static constexpr float EFFECT_TAPE = 1.0f;      // 金テープ（細長く、ゆっくり回りながら落ちる）
+        static constexpr float EFFECT_SPARK = 2.0f;     // 火花（噴き上げて、重力で落ちる。出し続ける）
+        static constexpr int PARTICLES_PER_EMITTER = 1024;  // 発生源1つあたりの粒の最大数
+        static constexpr int MAX_EMITTERS = 32;             // 一度に出せる発生源の数
+
+        // 特効の発生源1つぶん（シェーダーの Emitter と同じ並び。80バイト）
+        struct Emitter
+        {
+            DirectX::XMFLOAT3 position = { 0.0f, 0.0f, 0.0f };     // 発生源の中心
+            float             startTime = 0.0f;                     // 始まる時刻（SetTime と同じ時計の秒）
+            DirectX::XMFLOAT3 extent = { 1.0f, 0.0f, 1.0f };       // 発生源の広がり（半分の大きさ）
+            float             duration = 1.0f;                      // 出し続ける秒数（紙吹雪は打ち出す時間の幅）
+            DirectX::XMFLOAT4 colorA = { 1.0f, 1.0f, 1.0f, 1.0f }; // rgb: 色1, a: 明るさ
+            DirectX::XMFLOAT4 colorB = { 1.0f, 1.0f, 1.0f, 0.0f }; // rgb: 色2, a: 乱数の種
+            DirectX::XMFLOAT4 params = { 0.0f, 512.0f, 60.0f, 0.6f };  // x: 種類（EFFECT_*）, y: 粒の数, z: 打ち出す速さ, w: 粒の大きさ
+            DirectX::XMFLOAT4 launch = { 0.0f, 1.0f, 0.0f, 0.3f }; // xyz: 打ち出す向き（長さ1）, w: 向きのばらつき
         };
 
         // ステージ全体の見た目
@@ -61,6 +87,8 @@ namespace nsK2EngineLow {
         bool Init(int maxBeams, DXGI_FORMAT rtvFmt, DXGI_FORMAT dsvFmt);
         // このフレームのビームを渡す（最大本数を超えたぶんは捨てる）
         void SetBeams(const std::vector<Beam>& beams);
+        // このフレームに出ている特効の発生源を渡す（MAX_EMITTERS を超えたぶんは捨てる）
+        void SetEmitters(const std::vector<Emitter>& emitters);
         // 見た目の設定（毎フレーム書き換えてよい）
         Settings& GetSettings() { return m_settings; }
         // もやと LED ウォールを動かす時間（秒）
@@ -72,7 +100,7 @@ namespace nsK2EngineLow {
 
     private:
         // 描くもの（シェーダーの g_mode.x と一致）
-        enum EnDraw { DRAW_BACKDROP, DRAW_FLOOR, DRAW_POOL, DRAW_BEAM, DRAW_HEAD, DRAW_WALL, DRAW_NUM };
+        enum EnDraw { DRAW_BACKDROP, DRAW_FLOOR, DRAW_POOL, DRAW_BEAM, DRAW_HEAD, DRAW_WALL, DRAW_LASER, DRAW_PARTICLE, DRAW_NUM };
 
         // b0 定数（シェーダーの StageLightGlobal と一致）
         struct GlobalCB
@@ -109,6 +137,9 @@ namespace nsK2EngineLow {
         std::unique_ptr<StructuredBuffer> m_beamSB;
         std::vector<Beam> m_beams;                // 最大本数ぶん（使わない所は明るさ0）
         int m_beamCount = 0;
+        std::unique_ptr<StructuredBuffer> m_emitterSB;
+        std::vector<Emitter> m_emitters;          // MAX_EMITTERS ぶん（使う発生源を前に詰める）
+        int m_emitterCount = 0;
         Settings m_settings;
         float m_time = 0.0f;
     };
