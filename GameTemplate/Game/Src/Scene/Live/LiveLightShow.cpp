@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <sstream>
 
 namespace
 {
@@ -49,10 +50,13 @@ namespace
 	const float fWallColorRate_ = 0.8f;				//! LED ウォールに使う色の濃さ。
 
 	/**
-	 * @brief 自動の演出の1区切り。
+	 * @brief 自動の演出の1区切りの中の、灯体のまとまり1つぶんの動き。
+	 *        同じ区切りの中では後に書いたものが勝つ(groups が空の1つめで全部を動かし、続けて一部だけ上書きする)。
 	 */
-	struct AutoCue
+	struct AutoLayer
 	{
+		int iSegment;								//! 何番目の区切りか(aAutoSegment_ の番号)。
+		const char* pGroups;						//! 効かせるまとまり(空白区切り・頭が一致すれば効く)。"" なら全部。
 		nsApp::nsData::EnLightPattern enPattern;	//! 動き方。
 		const char* pColors;						//! 色。
 		float fSpeed;								//! 速さ。
@@ -61,24 +65,130 @@ namespace
 		bool bColorChase;							//! 拍で色を送るか。
 	};
 
-	/*
-	 * 自動の演出。1つめは曲の頭だけ(静かに始める)、2つめから先を8小節ごとに繰り返す。
-	 * 最後の1つは盛り上がり(速く・明滅・色送り)。
+	/**
+	 * @brief 自動の演出の1区切りで出す特効。
 	 */
-	const AutoCue aAutoCue_[] =
+	struct AutoSegment
 	{
-		{ nsApp::nsData::EnLightPattern::Still,  "#ffffff #ffd9a0",         1.0f, 0.6f, false, false },
-		{ nsApp::nsData::EnLightPattern::Sweep,  "#4fc3ff #ffffff",         0.5f, 1.0f, false, false },
-		{ nsApp::nsData::EnLightPattern::Fan,    "#ff4fa0 #9c6bff",         0.5f, 1.0f, true,  false },
-		{ nsApp::nsData::EnLightPattern::Wave,   "#4fc3ff #9c6bff #ff4fa0", 1.0f, 1.0f, false, true  },
-		{ nsApp::nsData::EnLightPattern::Cross,  "#ffe14f #ff4fa0",         1.0f, 1.0f, true,  false },
-		{ nsApp::nsData::EnLightPattern::Circle, "#9c6bff #4fc3ff",         0.5f, 1.0f, false, false },
-		{ nsApp::nsData::EnLightPattern::Chase,  "#ffffff #4fc3ff",         1.0f, 1.0f, false, false },
-		{ nsApp::nsData::EnLightPattern::Sweep,  "#ff4fa0 #ffe14f #4fc3ff", 2.0f, 1.0f, true,  true  },
+		bool bSparksFront;							//! 前の縁から火花。
+		bool bSparksBack;							//! 奥の縁から火花。
+		bool bConfetti;								//! 紙吹雪と金テープ。
+	};
+
+	/*
+	 * 自動の演出。0番は曲の頭だけ(静かに始める)、1番から先を8小節ごとに繰り返す。
+	 * 4番は火花、最後(7番)は盛り上がり(速く・明滅・色送り・レーザー全開・火花・紙吹雪)。
+	 * 灯体のまとまりの名前は liveLight.json の rigs に合わせてある(truss* / side* / floor* / laser*)。
+	 */
+	using EnPattern = nsApp::nsData::EnLightPattern;
+	const AutoLayer aAutoLayer_[] =
+	{
+		/* 0: 静かな頭。白と暖色で止めておき、奥の床から背中を照らす。*/
+		{ 0, "",           EnPattern::Still,    "#ffffff #ffd9a0",                 1.0f, 0.6f, false, false },
+		{ 0, "floorFront", EnPattern::Blackout, "#ffffff",                         1.0f, 0.0f, false, false },
+		{ 0, "floorBack",  EnPattern::Still,    "#ffd9a0",                         1.0f, 0.5f, false, false },
+		{ 0, "laser",      EnPattern::Blackout, "#ffffff",                         1.0f, 0.0f, false, false },
+
+		/* 1: 青でゆっくり振る。*/
+		{ 1, "",           EnPattern::Sweep,    "#4fc3ff #ffffff",                 0.5f, 1.0f, false, false },
+		{ 1, "side",       EnPattern::Fan,      "#4fc3ff",                         0.5f, 0.8f, false, false },
+		{ 1, "floor",      EnPattern::Wave,     "#4fc3ff #9c6bff",                 0.5f, 0.7f, false, false },
+		{ 1, "laser",      EnPattern::Blackout, "#ffffff",                         1.0f, 0.0f, false, false },
+
+		/* 2: 桃と紫の扇。拍で明滅。*/
+		{ 2, "",           EnPattern::Fan,      "#ff4fa0 #9c6bff",                 0.5f, 1.0f, true,  false },
+		{ 2, "floorBack",  EnPattern::Fan,      "#ff4fa0",                         1.0f, 1.0f, true,  false },
+		{ 2, "laser",      EnPattern::Blackout, "#ffffff",                         1.0f, 0.0f, false, false },
+
+		/* 3: 3色の波。真ん中のレーザーだけ出す。*/
+		{ 3, "",           EnPattern::Wave,     "#4fc3ff #9c6bff #ff4fa0",         1.0f, 1.0f, false, true  },
+		{ 3, "laser",      EnPattern::Blackout, "#ffffff",                         1.0f, 0.0f, false, false },
+		{ 3, "laserC",     EnPattern::Fan,      "#4fffb0 #4fc3ff",                 0.5f, 1.0f, false, false },
+
+		/* 4: 黄と桃の交差。前の床はストロボ、レーザーも交差。火花。*/
+		{ 4, "",           EnPattern::Cross,    "#ffe14f #ff4fa0",                 1.0f, 1.0f, true,  false },
+		{ 4, "floorFront", EnPattern::Strobe,   "#ffffff",                         1.0f, 1.0f, false, false },
+		{ 4, "laser",      EnPattern::Cross,    "#ff4fa0 #ffe14f",                 1.0f, 1.0f, false, false },
+
+		/* 5: 落ち着く所。紫と青で円、床と手前のトラスは消す。*/
+		{ 5, "",           EnPattern::Circle,   "#9c6bff #4fc3ff",                 0.5f, 0.8f, false, false },
+		{ 5, "trussFront", EnPattern::Blackout, "#ffffff",                         1.0f, 0.0f, false, false },
+		{ 5, "floor",      EnPattern::Blackout, "#ffffff",                         1.0f, 0.0f, false, false },
+		{ 5, "laser",      EnPattern::Wave,     "#9c6bff #4fc3ff",                 0.5f, 0.8f, false, false },
+
+		/* 6: 盛り上がりの前。追いかけと、横のストロボで煽る。*/
+		{ 6, "",           EnPattern::Chase,    "#ffffff #4fc3ff",                 1.0f, 1.0f, false, false },
+		{ 6, "side",       EnPattern::Strobe,   "#ffffff",                         1.0f, 1.0f, false, false },
+		{ 6, "laser",      EnPattern::Blackout, "#ffffff",                         1.0f, 0.0f, false, false },
+
+		/* 7: 盛り上がり。全部速く振り、レーザー全開。火花と紙吹雪。*/
+		{ 7, "",           EnPattern::Sweep,    "#ff4fa0 #ffe14f #4fc3ff",         2.0f, 1.0f, true,  true  },
+		{ 7, "floorBack",  EnPattern::Fan,      "#ff4fa0 #ffe14f #4fc3ff",         2.0f, 1.0f, true,  true  },
+		{ 7, "floorFront", EnPattern::Strobe,   "#ffffff",                         1.0f, 1.0f, false, false },
+		{ 7, "laser",      EnPattern::Fan,      "#ff4fa0 #4fc3ff #ffe14f #4fffb0", 2.0f, 1.2f, false, true  },
+	};
+	const AutoSegment aAutoSegment_[] =
+	{
+		{ false, false, false },	// 0
+		{ false, false, false },	// 1
+		{ false, false, false },	// 2
+		{ false, false, false },	// 3
+		{ true,  false, false },	// 4
+		{ false, false, false },	// 5
+		{ false, false, false },	// 6
+		{ true,  true,  true  },	// 7
 	};
 	const float fAutoCueBars_ = 8.0f;				//! 自動の演出を切り替える小節の数。
 	const float fAutoCueFade_ = 1.5f;				//! 自動の演出の切り替えにかける秒数。
 	const float fAutoCueMinSecond_ = 180.0f;		//! ライブの長さが分からないときに組んでおく長さ(秒)。
+	const float fAutoFinaleLeadSecond_ = 15.0f;		//! ライブの終わりの何秒前に、締めの紙吹雪を打つか。
+	const float fAutoFinaleMinSecond_ = 45.0f;		//! ライブがこれより短ければ締めの紙吹雪は打たない。
+
+	/* 特効。種類ごとの既定(liveLight.json の effects で書かなかった項目)。*/
+	struct EffectDefault
+	{
+		int iEmitterCount;		//! 発生源の数。
+		float fDuration;		//! 出し続ける秒数(紙吹雪・金テープは打ち出す時間の幅)。
+		float fPower;			//! 打ち出す速さ。
+		float fSize;			//! 粒の大きさ。
+		int iParticleCount;		//! 発生源1つあたりの粒の数。
+		float fSpread;			//! 打ち出す向きのばらつき。
+		float fIntensity;		//! 明るさ。
+		float fTailSecond;		//! 出し終えてから粒が消えるまでの秒数(シェーダーの寿命に合わせる)。
+		const char* pColors;	//! 色。
+	};
+	const EffectDefault aEffectDefault_[] =
+	{
+		/* 紙吹雪。発生源ごとに色を2つずつ順に使う。*/
+		{ 4, 0.6f, 55.0f, 0.7f,  1024, 0.45f, 1.0f, 21.0f, "#ff4fa0 #ffffff #4fc3ff #ffe14f #9c6bff #ffffff #ffd166 #ff4fa0" },
+		/* 金テープ。*/
+		{ 3, 0.4f, 60.0f, 0.6f,  110,  0.30f, 1.2f, 21.0f, "#ffd27a #e8e8f0" },
+		/* 火花。1つめが熱い色、2つめが冷めた色。*/
+		{ 6, 3.0f, 55.0f, 0.18f, 600,  0.08f, 2.2f, 1.6f,  "#fff4d0 #ff7a1a" },
+	};
+	const float fEffectLaunchTilt_ = 0.35f;			//! 紙吹雪・金テープを、ステージの奥(または手前)へ傾けて打ち出す割合。
+	const float fEffectEdgeInset_ = 1.0f;			//! 発生源を、床の縁から内側へ入れる距離。
+	const float fEffectFloorLift_ = 0.6f;			//! 発生源の高さ(床より少し上。紙吹雪の打ち出す位置のばらつきが床に潜らないように)。
+	const float fEffectWidthRate_ = 0.6f;			//! 発生源を並べる横幅(床の横の余白のうち、使う割合)。
+	const unsigned int uEffectSeedBase_ = 1009u;	//! 特効の乱数の種の始まり。
+
+	/* 踊り手に当てる、そのほかの光。*/
+	const int iFollowSlotBegin_ = 4;				//! フォロースポットに使う最初のスポットライトの番号。
+	const int iFollowSlotCount_ = 3;				//! フォロースポットに使うスポットライトの数(4〜6番)。
+	const int aiBeamSpotSlot_[2] = { 7, 8 };		//! ビームに合わせて動かすスポットライトの番号。
+	const int iUnusedSpotSlot_ = 9;					//! ライブ中は消しておくスポットライトの番号(懐中電灯)。
+	const int iSceneLightCount_ = 10;				//! シーンの点光源・スポットライトの数。
+	const float fFollowHeightRate_ = 2.6f;			//! フォロースポットの高さ(いちばん高い背丈に対する倍率)。
+	const float fFollowBackDistance_ = 45.0f;		//! フォロースポットを、前の列からどれだけ手前に置くか。
+	const float fFollowRadiusRate_ = 0.4f;			//! フォロースポットの光の輪の半径(背丈に対する倍率)。
+	const float fFollowRangeRate_ = 1.6f;			//! フォロースポットの届く距離(人までの距離に対する倍率)。
+	const float fFollowBlackoutRate_ = 1.2f;		//! 暗転中のフォロースポットの明るさの倍率(暗い中でセンターだけ浮かせる)。
+	const float fBeamSpotAngleRate_ = 1.8f;			//! ビームに合わせたスポットの広がり(ビームの広がりに対する倍率)。床の輪より少し広く色づける。
+	const float fBeamSpotMinAngle_ = 0.1f;			//! そのスポットの広がりの最小(ラジアン)。
+	const float fFootLightY_ = 2.0f;				//! 足元の光の高さ。
+	const float fFootRangeRate_ = 2.6f;				//! 足元の光の届く距離(並べた間隔に対する倍率)。
+	const float fFootMinRangeRate_ = 1.6f;			//! 足元の光の届く距離の最小(背丈に対する倍率)。顔まで届くように。
+	const Vector3 vSparkGlowColor_ = { 1.0f, 0.5f, 0.15f };	//! 火花が出ている間に足元の光へ足す色。
 
 	/**
 	 * @brief 小数部分(0〜1)。
@@ -89,23 +199,28 @@ namespace
 	}
 
 	/**
-	 * @brief 向きを、世界の上の軸まわり(左右)と、横の軸まわり(上下)に回す。
+	 * @brief 向きを、左右と上下に振る。
 	 * @param vDirection 回す向き。
-	 * @param fPanRadian 左右に回す角度。
-	 * @param fTiltRadian 上下に回す角度。
+	 * @param fPanRadian 左右に振る角度。
+	 * @param fTiltRadian 上下(前後)に振る角度。
 	 * @return 回した向き。
+	 * @details 左右に振る軸は、横向きの光なら世界の上の軸、真上・真下を向いた光なら前後の軸にし、その間はなめらかに混ぜる。
+	 *          世界の上の軸だけだと、真上・真下を向いた光(真上のトラス・床から突き上げる光)は回しても向きが変わらないため。
+	 *          上下は、振る軸と向きの両方に直交する軸まわりに回す。
 	 */
 	Vector3 RotateDirection(const Vector3& vDirection, float fPanRadian, float fTiltRadian)
 	{
 		using namespace DirectX;
-		XMVECTOR v = XMVectorSet(vDirection.x, vDirection.y, vDirection.z, 0.0f);
+		const XMVECTOR vBase = XMVector3Normalize(XMVectorSet(vDirection.x, vDirection.y, vDirection.z, 0.0f));
+		const float fVertical = fabsf(XMVectorGetY(vBase));
+		const XMVECTOR vPanAxis = XMVector3Normalize(XMVectorSet(0.0f, 1.0f - fVertical, fVertical, 0.0f));
+		XMVECTOR v = vBase;
 
-		/* 上下は、向きと世界の上に直交する横の軸まわりに回す。真上・真下を向いているときは回さない。*/
-		const XMVECTOR vSide = XMVector3Cross(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), v);
-		if (XMVectorGetX(XMVector3LengthSq(vSide)) > 1.0e-6f)
-			v = XMVector3Rotate(v, XMQuaternionRotationAxis(XMVector3Normalize(vSide), fTiltRadian));
+		const XMVECTOR vTiltAxis = XMVector3Cross(vPanAxis, v);
+		if (XMVectorGetX(XMVector3LengthSq(vTiltAxis)) > 1.0e-6f)
+			v = XMVector3Rotate(v, XMQuaternionRotationAxis(XMVector3Normalize(vTiltAxis), fTiltRadian));
 
-		v = XMVector3Rotate(v, XMQuaternionRotationAxis(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), fPanRadian));
+		v = XMVector3Rotate(v, XMQuaternionRotationAxis(vPanAxis, fPanRadian));
 		v = XMVector3Normalize(v);
 		return Vector3(XMVectorGetX(v), XMVectorGetY(v), XMVectorGetZ(v));
 	}
@@ -187,14 +302,18 @@ namespace nsApp
 			g_renderingEngine->SetDirectionalLight(vLightDirection, Vector3(fAmbient, fAmbient, fAmbient));
 			g_renderingEngine->SetAmbientLight(Vector3(fAmbient, fAmbient, fAmbient * 1.2f));
 			g_renderingEngine->SetHemLight(Vector3::Zero, Vector3(fAmbient * 0.3f, fAmbient * 0.3f, fAmbient * 0.6f), Vector3::AxisY);
-			for (int i = 0; i < 10; i++)
+			for (int i = 0; i < iSceneLightCount_; i++)
+			{
 				g_renderingEngine->SetPointLight(i, Vector3::Zero, Vector3::Zero, 0.0f);
+				g_renderingEngine->SetSpotLight(i, Vector3::Zero, Vector3::Zero, 0.0f, Vector3(0.0f, -1.0f, 0.0f), 0.0f);
+			}
 
 			/* ステージ・灯体・客席を組み立てる。きっかけが無ければ自動の演出を組む。*/
 			BuildStage();
 			BuildFixtures();
 			if (stStatus_.vecCues_.empty())
 				BuildAutoCues(fLiveSecond);
+			BuildEffects();
 
 			RenderTarget& stMainRenderTarget = g_renderingEngine->GetMainRenderTarget();
 			if (stStageRender_.Init(static_cast<int>((std::max)(static_cast<size_t>(1), vecFixtures_.size())), stMainRenderTarget.GetColorBufferFormat(), stMainRenderTarget.GetDepthBufferFormat()))
@@ -242,21 +361,25 @@ namespace nsApp
 					}
 				}
 
+				/* レーザーは広がらない細い線にし、床に光の輪を落とさない。*/
 				StageLightRender::Beam& stBeam = vecBeams_[i];
 				stBeam.origin = { stFixture.vOrigin_.x, stFixture.vOrigin_.y, stFixture.vOrigin_.z };
 				stBeam.direction = { stLook.vDirection_.x, stLook.vDirection_.y, stLook.vDirection_.z };
 				stBeam.length = stRig.fLength_;
-				stBeam.tanHalfAngle = tanf(Math::DegToRad(stRig.fBeamAngle_ * 0.5f));
+				stBeam.tanHalfAngle = stRig.bIsLaser_ ? 0.0f : tanf(Math::DegToRad(stRig.fBeamAngle_ * 0.5f));
 				stBeam.color = { stLook.vColor_.x, stLook.vColor_.y, stLook.vColor_.z, stLook.fIntensity_ * fBeamBrightness_ };
-				stBeam.params = { stRig.fWidth_, stRig.fHeadSize_, 1.0f, 0.0f };
+				stBeam.params = { stRig.fWidth_, stRig.fHeadSize_, stRig.bIsLaser_ ? 0.0f : 1.0f, stRig.bIsLaser_ ? StageLightRender::BEAM_KIND_LASER : StageLightRender::BEAM_KIND_CONE };
 			}
 
 			stStageRender_.SetBeams(vecBeams_);
 			stStageRender_.SetTime(fSecond);
 
+			/* 特効。火花が噴いている間は足元の光を橙に揺らす。*/
+			const float fSparkGlow = UpdateEffects(fSecond);
+
 			/* 踊り手に当てる光と LED ウォールは、いちばん目立つまとまり(1つめ)の今のきっかけに合わせる。*/
 			const nsData::LiveLightCue* pPrev = nullptr;
-			UpdateKeyLights(stStatus_.vecRigs_.empty() ? nullptr : FindCue(0, fSecond, pPrev), fBeat);
+			UpdateKeyLights(stStatus_.vecRigs_.empty() ? nullptr : FindCue(0, fSecond, pPrev), fBeat, fSparkGlow, fSecond);
 
 			/* ペンライトを揺らす。*/
 			if (bIsPenlightRegistered_)
@@ -321,9 +444,33 @@ namespace nsApp
 					if (vDirection.LengthSq() < 1.0e-6f)
 						vDirection = Vector3(0.0f, -1.0f, 0.0f);
 					vDirection.Normalize();
-					stFixture.vBaseDirection_ = vDirection;
+
+					/* 扇に開く。1台目が左端、最後が右端(同じ場所に並べたレーザーが放射状に広がる)。*/
+					const float fFanSide = (stRig.iCount_ > 1) ? fRate * 2.0f - 1.0f : 0.0f;
+					stFixture.vBaseDirection_ = RotateDirection(vDirection, Math::DegToRad(stRig.fFanAngle_ * 0.5f) * fFanSide, 0.0f);
 					vecFixtures_.push_back(stFixture);
 				}
+			}
+
+			/*
+			 * 踊り手を照らすスポットを合わせて動かす灯体。レーザーでない最初のまとまりの、
+			 * 左寄り(1/4)と右寄り(3/4)の2台にする(ビームが当たって見える所を、実際に色づける)。
+			 */
+			aiBeamSpotFixture_[0] = -1;
+			aiBeamSpotFixture_[1] = -1;
+			int iFirst = 0;
+			for (int iRig = 0; iRig < static_cast<int>(stStatus_.vecRigs_.size()); iRig++)
+			{
+				const nsData::LiveLightRig& stRig = stStatus_.vecRigs_[iRig];
+				if (!stRig.bIsLaser_)
+				{
+					aiBeamSpotFixture_[0] = iFirst + stRig.iCount_ / 4;
+					aiBeamSpotFixture_[1] = iFirst + (stRig.iCount_ * 3) / 4;
+					if (aiBeamSpotFixture_[1] >= iFirst + stRig.iCount_)
+						aiBeamSpotFixture_[1] = iFirst + stRig.iCount_ - 1;
+					break;
+				}
+				iFirst += stRig.iCount_;
 			}
 		}
 
@@ -369,27 +516,158 @@ namespace nsApp
 
 		void LiveLightShow::BuildAutoCues(float fLiveSecond)
 		{
-			/* 8小節ごとに区切り、1つめは曲の頭だけ、2つめから先を繰り返す。*/
+			/* 特効のきっかけが書かれていなければ、照明の盛り上がりに合わせて特効も組む。*/
+			const bool bIsAutoEffect = stStatus_.vecEffects_.empty();
+			auto AddEffect = [this](float fTime, nsData::EnLiveEffect enType, bool bIsBack)
+				{
+					nsData::LiveEffectCue stEffect;
+					stEffect.fTime_ = fTime;
+					stEffect.enType_ = enType;
+					stEffect.bIsBack_ = bIsBack;
+					stStatus_.vecEffects_.push_back(stEffect);
+				};
+
+			/* 8小節ごとに区切り、0番は曲の頭だけ、1番から先を繰り返す。*/
 			const float fSegmentSecond = fAutoCueBars_ * fBeatsPerBar_ * 60.0f / stStatus_.fBpm_;
 			const float fEndSecond = (fLiveSecond > 0.0f) ? fLiveSecond : fAutoCueMinSecond_;
-			const int iCueKind = static_cast<int>(sizeof(aAutoCue_) / sizeof(aAutoCue_[0]));
-			int iIndex = 0;
+			const int iSegmentKind = static_cast<int>(sizeof(aAutoSegment_) / sizeof(aAutoSegment_[0]));
+			int iSegment = 0;
 			for (float fTime = 0.0f; fTime < fEndSecond; fTime += fSegmentSecond)
 			{
-				const AutoCue& stAuto = aAutoCue_[iIndex];
-				nsData::LiveLightCue stCue;
-				stCue.fTime_ = stStatus_.fBeatOffset_ + fTime;
-				stCue.enPattern_ = stAuto.enPattern;
-				stCue.vecColors_ = nsData::LiveLightTable::ParseColors(stAuto.pColors);
-				stCue.fSpeed_ = stAuto.fSpeed;
-				stCue.fIntensity_ = stAuto.fIntensity;
-				stCue.fFade_ = fAutoCueFade_;
-				stCue.bBeatFlash_ = stAuto.bBeatFlash;
-				stCue.bColorChase_ = stAuto.bColorChase;
-				stStatus_.vecCues_.push_back(stCue);
+				/* 同じ時刻に並べると、後に置いたものがそのまとまりの今のきっかけになる(FindCue)。*/
+				const float fCueTime = stStatus_.fBeatOffset_ + fTime;
+				for (const AutoLayer& stLayer : aAutoLayer_)
+				{
+					if (stLayer.iSegment != iSegment)
+						continue;
 
-				iIndex = (iIndex + 1 < iCueKind) ? iIndex + 1 : 1;
+					nsData::LiveLightCue stCue;
+					stCue.fTime_ = fCueTime;
+					stCue.enPattern_ = stLayer.enPattern;
+					stCue.vecColors_ = nsData::LiveLightTable::ParseColors(stLayer.pColors);
+					stCue.fSpeed_ = stLayer.fSpeed;
+					stCue.fIntensity_ = stLayer.fIntensity;
+					stCue.fFade_ = fAutoCueFade_;
+					stCue.bBeatFlash_ = stLayer.bBeatFlash;
+					stCue.bColorChase_ = stLayer.bColorChase;
+					std::istringstream stGroups(stLayer.pGroups);
+					std::string sGroup;
+					while (stGroups >> sGroup)
+						stCue.vecGroups_.push_back(sGroup);
+					stStatus_.vecCues_.push_back(stCue);
+				}
+
+				if (bIsAutoEffect)
+				{
+					const AutoSegment& stSegment = aAutoSegment_[iSegment];
+					if (stSegment.bSparksFront)
+						AddEffect(fCueTime, nsData::EnLiveEffect::Sparks, false);
+					if (stSegment.bSparksBack)
+						AddEffect(fCueTime, nsData::EnLiveEffect::Sparks, true);
+					if (stSegment.bConfetti)
+					{
+						AddEffect(fCueTime, nsData::EnLiveEffect::Confetti, false);
+						AddEffect(fCueTime, nsData::EnLiveEffect::Tape, false);
+					}
+				}
+
+				iSegment = (iSegment + 1 < iSegmentKind) ? iSegment + 1 : 1;
 			}
+
+			/* 長さが分かっていれば、終わりの少し前に締めの紙吹雪と火花を打つ。*/
+			if (bIsAutoEffect && fLiveSecond >= fAutoFinaleMinSecond_)
+			{
+				const float fFinale = fLiveSecond - fAutoFinaleLeadSecond_;
+				AddEffect(fFinale, nsData::EnLiveEffect::Confetti, false);
+				AddEffect(fFinale, nsData::EnLiveEffect::Confetti, true);
+				AddEffect(fFinale, nsData::EnLiveEffect::Tape, false);
+				AddEffect(fFinale, nsData::EnLiveEffect::Sparks, false);
+				AddEffect(fFinale, nsData::EnLiveEffect::Sparks, true);
+			}
+		}
+
+
+		void LiveLightShow::BuildEffects()
+		{
+			vecEmitterPlan_.clear();
+			if (!stStatus_.bIsEffectEnabled_)
+				return;
+
+			/* 発生源は床の前(または奥)の縁に、横へ等間隔に並べる。*/
+			const nsData::LiveLightStatus& s = stStatus_;
+			const float fHalfRowWidth = fHalfWidth_ + s.fFloorMargin_ * fEffectWidthRate_;
+			const float fFrontEdgeZ = fFrontZ_ - s.fFrontMargin_ + fEffectEdgeInset_;
+			const float fBackEdgeZ = fFrontZ_ + fDepth_ + s.fFloorMargin_ * 0.5f;
+			unsigned int uSeed = uEffectSeedBase_;
+			for (const nsData::LiveEffectCue& stEffect : s.vecEffects_)
+			{
+				const EffectDefault& stDefault = aEffectDefault_[static_cast<int>(stEffect.enType_)];
+				const int iCount = (stEffect.iCount_ > 0) ? stEffect.iCount_ : stDefault.iEmitterCount;
+				const float fDuration = (stEffect.fDuration_ > 0.0f) ? stEffect.fDuration_ : stDefault.fDuration;
+				const float fPower = (stEffect.fPower_ > 0.0f) ? stEffect.fPower_ : stDefault.fPower;
+				const std::vector<float> vecColors = stEffect.vecColors_.empty() ? nsData::LiveLightTable::ParseColors(stDefault.pColors) : stEffect.vecColors_;
+				const bool bIsSpark = stEffect.enType_ == nsData::EnLiveEffect::Sparks;
+				const bool bIsConfetti = stEffect.enType_ == nsData::EnLiveEffect::Confetti;
+				const float fEdgeZ = stEffect.bIsBack_ ? fBackEdgeZ : fFrontEdgeZ;
+
+				/* 紙吹雪・金テープは並びの上へ降るよう、奥(奥の縁からなら手前)へ傾けて打ち出す。火花は真上。*/
+				Vector3 vLaunch(0.0f, 1.0f, bIsSpark ? 0.0f : (stEffect.bIsBack_ ? -fEffectLaunchTilt_ : fEffectLaunchTilt_));
+				vLaunch.Normalize();
+
+				const float fCellWidth = fHalfRowWidth * 2.0f / static_cast<float>(iCount);
+				for (int i = 0; i < iCount; i++)
+				{
+					PlannedEmitter stPlan;
+					StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
+					const float fX = fCenterX_ - fHalfRowWidth + fCellWidth * (static_cast<float>(i) + 0.5f);
+					stEmitter.position = { fX, fEffectFloorLift_, fEdgeZ };
+					stEmitter.extent = bIsSpark ? DirectX::XMFLOAT3(0.3f, 0.0f, 0.3f) : DirectX::XMFLOAT3(fCellWidth * 0.4f, 0.5f, 1.0f);
+					stEmitter.startTime = stEffect.fTime_;
+					stEmitter.duration = fDuration;
+
+					/* 紙吹雪は発生源ごとに色を2つずつ順に使う(全体で色とりどりにする)。*/
+					const int iColorBase = bIsConfetti ? i * 2 : 0;
+					const Vector3 vColorA = PickColor(vecColors, iColorBase);
+					const Vector3 vColorB = PickColor(vecColors, iColorBase + 1);
+					stEmitter.colorA = { vColorA.x, vColorA.y, vColorA.z, stDefault.fIntensity * s.fEffectIntensity_ };
+					stEmitter.colorB = { vColorB.x, vColorB.y, vColorB.z, static_cast<float>(uSeed) };
+					stEmitter.params = { static_cast<float>(stEffect.enType_), static_cast<float>(stDefault.iParticleCount), fPower, stDefault.fSize };
+					stEmitter.launch = { vLaunch.x, vLaunch.y, vLaunch.z, stDefault.fSpread };
+
+					stPlan.fEndSecond_ = stEffect.fTime_ + fDuration + stDefault.fTailSecond;
+					stPlan.bIsSpark_ = bIsSpark;
+					vecEmitterPlan_.push_back(stPlan);
+					uSeed += 7u;
+				}
+			}
+
+			std::stable_sort(vecEmitterPlan_.begin(), vecEmitterPlan_.end(), [](const PlannedEmitter& a, const PlannedEmitter& b) { return a.stEmitter_.startTime < b.stEmitter_.startTime; });
+		}
+
+
+		float LiveLightShow::UpdateEffects(float fSecond)
+		{
+			/* 始まっていて、まだ粒が残っている発生源だけを渡す。上限を超えたら古いものから渡す。*/
+			vecEmitters_.clear();
+			float fSparkGlow = 0.0f;
+			for (const PlannedEmitter& stPlan : vecEmitterPlan_)
+			{
+				const float fStart = stPlan.stEmitter_.startTime;
+				if (fStart > fSecond)
+					break;
+
+				if (fSecond > stPlan.fEndSecond_)
+					continue;
+
+				if (static_cast<int>(vecEmitters_.size()) < StageLightRender::MAX_EMITTERS)
+					vecEmitters_.push_back(stPlan.stEmitter_);
+
+				if (stPlan.bIsSpark_ && fSecond <= fStart + stPlan.stEmitter_.duration)
+					fSparkGlow = 1.0f;
+			}
+
+			stStageRender_.SetEmitters(vecEmitters_);
+			return fSparkGlow;
 		}
 
 
@@ -407,7 +685,9 @@ namespace nsApp
 				if (!IsCueForRig(stCue, sRigName))
 					continue;
 
-				pOutPrev = pCurrent;
+				/* 同じ時刻のものは上書き(1つ前にはしない。同じ時刻の全体向けから一部向けへ、切り替えの途中を見せないため)。*/
+				if (pCurrent == nullptr || pCurrent->fTime_ != stCue.fTime_)
+					pOutPrev = pCurrent;
 				pCurrent = &stCue;
 			}
 
@@ -501,7 +781,7 @@ namespace nsApp
 		}
 
 
-		void LiveLightShow::UpdateKeyLights(const nsData::LiveLightCue* pCue, float fBeat)
+		void LiveLightShow::UpdateKeyLights(const nsData::LiveLightCue* pCue, float fBeat, float fSparkGlow, float fSecond)
 		{
 			/* 今の色の並びと明るさ。きっかけがまだ無ければ白で静かに照らす。*/
 			static const std::vector<float> vecWhite = { 1.0f, 1.0f, 1.0f };
@@ -518,6 +798,10 @@ namespace nsApp
 			stSettings.wallColorA = { vWallA.x, vWallA.y, vWallA.z, 1.0f };
 			stSettings.wallColorB = { vWallB.x, vWallB.y, vWallB.z, 1.0f };
 			stSettings.wallIntensity = bIsBlackout ? 0.0f : stStatus_.fWallIntensity_ * (std::min)(1.0f, fIntensity);
+
+			/* フォロースポット・ビームに合わせたスポット・足元の光は、keyLight の enabled と別に切り替える。*/
+			UpdateSpotLights(bIsBlackout);
+			UpdateFootLights(vecColors, fIntensity, bIsBlackout, fBeat, fSparkGlow, fSecond);
 
 			if (!stStatus_.bIsKeyLightEnabled_)
 				return;
@@ -552,6 +836,86 @@ namespace nsApp
 			SetKeyLight(iKeyLeftSlot_, vLeftPosition, PickColor(vecColors, 0) * fColor);
 			SetKeyLight(iKeyRightSlot_, vRightPosition, PickColor(vecColors, 1) * fColor);
 			SetKeyLight(iKeyBackSlot_, vBackPosition, PickColor(vecColors, 2) * fColor);
+		}
+
+
+		void LiveLightShow::UpdateSpotLights(bool bIsBlackout)
+		{
+			/*
+			 * フォロースポット: 前の高い所から、センターの人の胸のあたりへ細く当てる。
+			 * 暗転中も消さず、少し強くする(暗い中でセンターだけを浮かせる)。
+			 */
+			const nsData::LiveLightStatus& s = stStatus_;
+			const Vector3 vFollowColor(s.afFollowSpotColor_[0], s.afFollowSpotColor_[1], s.afFollowSpotColor_[2]);
+			const float fFollow = s.fFollowSpotIntensity_ * (bIsBlackout ? fFollowBlackoutRate_ : 1.0f);
+			const float fRadius = fStageHeight_ * fFollowRadiusRate_;
+			for (int i = 0; i < iFollowSlotCount_; i++)
+			{
+				const int iSlot = iFollowSlotBegin_ + i;
+				if (i >= s.iFollowSpotCount_ || i >= static_cast<int>(vecLeadPositions_.size()))
+				{
+					g_renderingEngine->SetSpotLight(iSlot, Vector3::Zero, Vector3::Zero, 0.0f, Vector3(0.0f, -1.0f, 0.0f), 0.0f);
+					continue;
+				}
+
+				/* 灯体は前の高い所に、追う人の横の位置へ少し寄せて置く(真正面からの平たい光にしない)。*/
+				const Vector3& vTarget = vecLeadPositions_[i];
+				const Vector3 vPosition(fCenterX_ + (vTarget.x - fCenterX_) * 0.5f, fStageHeight_ * fFollowHeightRate_, fFrontZ_ - fFollowBackDistance_);
+				const Vector3 vToTarget = vTarget - vPosition;
+				const float fDistance = (std::max)(1.0f, vToTarget.Length());
+				g_renderingEngine->SetSpotLight(iSlot, vPosition, vFollowColor * fFollow, fDistance * fFollowRangeRate_, vToTarget, atanf(fRadius / fDistance));
+			}
+
+			/* ビームに合わせたスポット: 灯体のビームと同じ位置・向き・色で、少し広めに当てる。暗転中は消す。*/
+			for (int i = 0; i < 2; i++)
+			{
+				const int iFixture = aiBeamSpotFixture_[i];
+				const bool bIsValid = s.bIsBeamSpotEnabled_ && !bIsBlackout && iFixture >= 0 && iFixture < static_cast<int>(vecBeams_.size());
+				if (!bIsValid)
+				{
+					g_renderingEngine->SetSpotLight(aiBeamSpotSlot_[i], Vector3::Zero, Vector3::Zero, 0.0f, Vector3(0.0f, -1.0f, 0.0f), 0.0f);
+					continue;
+				}
+
+				const StageLightRender::Beam& stBeam = vecBeams_[iFixture];
+				const Vector3 vColor = Vector3(stBeam.color.x, stBeam.color.y, stBeam.color.z) * (stBeam.color.w / fBeamBrightness_ * s.fBeamSpotIntensity_);
+				const float fAngle = (std::max)(fBeamSpotMinAngle_, atanf(stBeam.tanHalfAngle) * fBeamSpotAngleRate_);
+				g_renderingEngine->SetSpotLight(aiBeamSpotSlot_[i], Vector3(stBeam.origin.x, stBeam.origin.y, stBeam.origin.z), vColor, stBeam.length,
+					Vector3(stBeam.direction.x, stBeam.direction.y, stBeam.direction.z), fAngle);
+			}
+
+			/* 懐中電灯の番号は使わない。*/
+			g_renderingEngine->SetSpotLight(iUnusedSpotSlot_, Vector3::Zero, Vector3::Zero, 0.0f, Vector3(0.0f, -1.0f, 0.0f), 0.0f);
+		}
+
+
+		void LiveLightShow::UpdateFootLights(const std::vector<float>& vecColors, float fIntensity, bool bIsBlackout, float fBeat, float fSparkGlow, float fSecond)
+		{
+			/* 床の前の縁に横へ等間隔に並べ、今の色を拍ごとに隣へ送る。火花が出ている間は橙を足して揺らす。*/
+			const nsData::LiveLightStatus& s = stStatus_;
+			const float fHalfRowWidth = fHalfWidth_ + s.fFloorMargin_ * 0.3f;
+			const float fSpacing = fHalfRowWidth * 2.0f / static_cast<float>(iSceneLightCount_);
+			const float fRange = (std::max)(fSpacing * fFootRangeRate_, fStageHeight_ * fFootMinRangeRate_);
+			const float fZ = fFrontZ_ - s.fFrontMargin_ * 0.5f;
+			const int iShift = static_cast<int>(fBeat);
+			for (int i = 0; i < iSceneLightCount_; i++)
+			{
+				Vector3 vColor = Vector3::Zero;
+				if (s.bIsFootLightEnabled_)
+				{
+					if (!bIsBlackout)
+						vColor = PickColor(vecColors, i + iShift) * (s.fFootLightIntensity_ * fIntensity);
+
+					if (fSparkGlow > 0.0f)
+					{
+						const float fFlicker = 0.75f + 0.25f * sinf(fSecond * 37.0f + static_cast<float>(i) * 1.7f);
+						vColor += vSparkGlowColor_ * (s.fFootLightIntensity_ * fSparkGlow * fFlicker);
+					}
+				}
+
+				const Vector3 vPosition(fCenterX_ - fHalfRowWidth + fSpacing * (static_cast<float>(i) + 0.5f), fFootLightY_, fZ);
+				g_renderingEngine->SetPointLight(i, vPosition, vColor, (vColor.LengthSq() > 0.0f) ? fRange : 0.0f);
+			}
 		}
 
 
