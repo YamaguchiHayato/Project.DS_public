@@ -22,9 +22,11 @@ import mat4
 import motion
 import pmxfile
 import posing
+import texmatch
 import uvcheck
 
 TKM_VERSION = 100
+AUTO_TEXTURE_MAP_SUFFIX = ".textures.json"      # tkm の隣に置くと自動で読む割り当て表
 _TKM_VERTEX = struct.Struct("<3f3f2f4f4h")      # 56 バイト
 _TKA_KEY = struct.Struct("<If12f")               # 56 バイト
 
@@ -386,6 +388,13 @@ def convert_tkm(tkm_path, output_path, options=None, log=None, skeleton_path=Non
     # ---- メッシュ・材質 ----
     output_dir = os.path.dirname(os.path.abspath(output_path)) or "."
     context = converter._TextureContext(tkm_path or skeleton_path, output_dir, options)
+    if tkm_path and not options.texture_map_path:
+        # モデルの隣の「<名前>.textures.json」は、指定しなくても割り当て表として使う
+        auto_map = os.path.splitext(tkm_path)[0] + AUTO_TEXTURE_MAP_SUFFIX
+        if os.path.isfile(auto_map):
+            context.texture_map = texmatch.load_texture_map(auto_map)
+            log("  割り当て表: %s" % os.path.basename(auto_map))
+    locked = set()                                # 割り当て表で画像を決めた材質
     for mesh_number, mesh in enumerate(meshes):
         base_index = len(model.vertices)
         for position, normal, uv, weights, indices in mesh.vertices:
@@ -414,7 +423,12 @@ def convert_tkm(tkm_path, output_path, options=None, log=None, skeleton_path=Non
             material = pmxfile.PmxMaterial(label, label)
             material.diffuse = (0.8, 0.8, 0.8, 1.0)
             material.ambient = (0.4, 0.4, 0.4)
-            material.texture_index = _texture_index(albedo, context, result, label)
+            material.memo = "tkm メッシュ %d" % mesh_number    # 割り当て表の「材質名#番号」用
+            before = len(result.texture_assignments)
+            material.texture_index = _texture_index(albedo, context, result, label,
+                                                    "%s#%d" % (label, mesh_number))
+            if any(entry[2] == "割り当て表" for entry in result.texture_assignments[before:]):
+                locked.add(id(material))
             if options.edge:
                 material.flags |= pmxfile.MATERIAL_EDGE
             else:
@@ -433,17 +447,35 @@ def convert_tkm(tkm_path, output_path, options=None, log=None, skeleton_path=Non
             model.faces.extend(faces)
     model.textures = context.textures
     if not options.skip_textures:
-        uvcheck.fix_swapped_textures(model, output_dir, log)
+        locked.update(_retexture_parts(model, context, result, log))
+        uvcheck.fix_textures(model, output_dir, log, rename_by_texture=True, locked=locked)
 
     converter.finalize(model, result, options, tkm_path or skeleton_path, scale, yaw, log)
     return result
 
 
-def _texture_index(albedo, context, result, material_name):
-    """tkm の材質が参照するアルベド画像(エンジンは同名の .dds を読む)を探して登録する。"""
-    if not albedo or context.options.skip_textures:
+def _texture_index(albedo, context, result, material_name, part_name=None):
+    """tkm の材質が参照するアルベド画像(エンジンは同名の .dds を読む)を探して登録する。
+
+    割り当て表に「材質名#メッシュ番号」(部品ごと)か「材質名」があれば、その画像を使う。
+    """
+    if context.options.skip_textures:
         return -1
     pool = context.pool
+    for key in (part_name, material_name):
+        if not key or key not in context.texture_map:
+            continue
+        value = context.texture_map[key]
+        if value is None:
+            result.texture_assignments.append((key, None, "割り当て表でなし", None))
+            return -1
+        source = _map_source(value, context)
+        if source is not None:
+            return _register_texture(source, context, result, key, "割り当て表")
+        converter._warn(result, "割り当て表の画像が見つかりません: %s → %s" % (key, value))
+        break
+    if not albedo:
+        return -1
     source = pool.find_name(albedo) or pool.find_stem(albedo)
     method = "同名ファイル" if source and os.path.basename(source).lower() == \
         os.path.basename(albedo).lower() else "拡張子違い"
@@ -451,6 +483,63 @@ def _texture_index(albedo, context, result, material_name):
         result.missing_textures.append(albedo)
         result.texture_assignments.append((material_name, None, "見つからない: " + albedo, None))
         return -1
+    return _register_texture(source, context, result, material_name, method)
+
+
+def _map_source(value, context):
+    """割り当て表の画像の元ファイル。すでに使っている同じ名前の画像(DDS など)を優先する。
+
+    「clothes.png」と書いても、材質が使う clothes.DDS と同じ画像として扱い、
+    テクスチャ表に同じ絵が 2 枚並ばないようにする。
+    """
+    stem = os.path.splitext(os.path.basename(value.replace("\\", "/")))[0].lower()
+    for source in context.placed:
+        if os.path.splitext(os.path.basename(source))[0].lower() == stem:
+            return source
+    if os.path.isfile(value):
+        return value
+    return context.pool.find_name(value) or context.pool.find_stem(value)
+
+
+def _retexture_parts(model, context, result, log):
+    """割り当て表の「材質名@U,V」で、その UV の点を含む部品だけ画像を変える。
+
+    分けた材質の id の集合を返す(取り違えの判定で元へ戻されないように)。
+    """
+    locked = set()
+    for key, value in context.texture_map.items():
+        if "@" not in key:
+            continue
+        name, _at, point_text = key.partition("@")
+        try:
+            point = tuple(float(v) for v in point_text.split(","))
+        except ValueError:
+            point = ()
+        if len(point) != 2:
+            converter._warn(result, "割り当て表の「%s」は「材質名@U,V」の形にしてください" % key)
+            continue
+        if value is None:
+            texture = -1
+        else:
+            source = _map_source(value, context)
+            if source is None:
+                converter._warn(result, "割り当て表の画像が見つかりません: %s → %s" % (key, value))
+                continue
+            texture = _register_texture(source, context, result, key, "割り当て表")
+            model.textures = context.textures
+        parts = uvcheck.retexture_islands(model, name, point, texture)
+        if not parts:
+            converter._warn(result, "割り当て表の「%s」に当たる部品がありません" % key)
+            continue
+        locked.update(id(part) for part in parts)
+        log("  割り当て表: 「%s」の部品(%d 面)の画像を %s にしました"
+            % (key, sum(p.surface_count // 3 for p in parts),
+               os.path.basename(value) if value else "なし"))
+    return locked
+
+
+def _register_texture(source, context, result, material_name, method):
+    """画像を出力先へ置いて PMX のテクスチャ表へ登録し、番号を返す。"""
     entry = converter._place_texture(source, context, result).replace("/", "\\")
     result.texture_assignments.append((material_name, entry, method, source))
     if entry not in context.index:

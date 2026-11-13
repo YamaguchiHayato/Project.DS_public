@@ -110,6 +110,8 @@ def _build_parser():
                         help="(既定で有効) 胸のボーン(bust / breast / 胸 など)にも揺れを付ける")
     parser.add_argument("--no-bust-physics", action="store_true",
                         help="胸を揺らさない(胸には当たり判定だけ付ける)")
+    parser.add_argument("--keep-inner-layers", action="store_true",
+                        help="服のすぐ下にある内側の層(体・インナー)の面も消さずに残す")
     parser.add_argument("--no-semi-standard", action="store_true",
                         help="腕捩・手捩・肩P・腰・足IK親・足D 系の準標準ボーンを作らない")
     parser.add_argument("--fit", choices=("auto", "none"), default="auto",
@@ -195,6 +197,7 @@ def _make_options(args):
     options.mmd_look = not args.keep_material
     options.bust_physics = not args.no_bust_physics
     options.semi_standard = not args.no_semi_standard
+    options.hide_inner_layers = not args.keep_inner_layers
     options.fit = args.fit
     options.leg_length = args.leg_length
     options.tk_up = args.tk_up
