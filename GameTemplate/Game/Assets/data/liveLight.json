@@ -37,9 +37,22 @@
 
 	/* 踊り手に当てる光。左右と後ろから今のきっかけの色を、正面から白を当てる。*/
 	"keyLight": {
-		"enabled": true,                                        //! 当てるか。false なら踊り手は照明の色を受けない。
+		"enabled": true,                                        //! 当てるか。false なら踊り手は照明の色を受けない(下の3つは別に切り替える)。
 		"intensity": 1.0,                                       //! 明るさ。
-		"ambient": 0.12                                         //! ライブ中の環境光。暗いほど照明の色が目立つ。
+		"ambient": 0.12,                                        //! ライブ中の環境光。暗いほど照明の色が目立つ。
+		"beamSpot": {
+			"enabled": true,                                    //! 1つめの(レーザーでない)まとまりのビーム2本に合わせて、踊り手を照らす光も動かすか。
+			"intensity": 1.2                                    //! 明るさ。
+		},
+		"followSpot": {
+			"count": 3,                                         //! 並びの先頭(センター)から何人を追うか(0〜3)。
+			"intensity": 1.1,                                   //! 明るさ。暗転中も消えない。
+			"color": "#fff2dc"                                  //! 色。
+		},
+		"footLight": {
+			"enabled": true,                                    //! 床の前の縁から、今の色で足元を照らすか(拍ごとに色が隣へ移る。火花の間は橙に揺らぐ)。
+			"intensity": 0.9                                    //! 明るさ。
+		}
 	},
 
 	/* 客席のペンライト。ステージより低い、手前の客席に並べる。*/
@@ -57,12 +70,22 @@
 	 *   "aimSpread"  照らす所を灯体の横の位置に合わせて散らす割合(0 で全員1点に集まる)
 	 *   "beamAngle"  ビームの広がり(全角・度)    "length" ビームの長さ    "width" 根元の太さ
 	 *   "headSize"   灯体の光の玉の大きさ        "intensity" 明るさの倍率  "swing" 動きの大きさの倍率(0 で動かない)
+	 *   "type"       "beam"(光の柱。省略時) か "laser"(細い光の線。床に光の輪を落とさない。width は芯の太さ)
+	 *   "fanAngle"   決めた向きを1台目から最後へ左右に扇状に開く角度(度)。from と to を同じにしたレーザーを放射状に広げるのに使う
+	 * 自動の演出(cues が空のとき)は、名前の頭 truss / side / floorFront / floorBack / laser / laserC でまとまりを動かし分ける。
+	 * 1つめのまとまりの今のきっかけの色で、踊り手に当てる光と LED ウォールの色を決める。
 	 */
 	"rigs": [
-		{ "name": "truss", "count": 12, "from": [ -1.2, 45.0, 1.2 ], "to": [ 1.2, 45.0, 1.2 ], "aim": [ 0.0, 0.0, 0.3 ], "aimSpread": 0.6, "beamAngle": 10.0, "length": 140.0, "width": 0.6, "headSize": 3.0, "intensity": 1.0, "swing": 1.0 },	//! 奥の高いトラス。全員の上から床へ向けて振る。
-		{ "name": "sideL", "count": 4, "from": [ -1.75, 6.0, 0.3 ], "to": [ -1.75, 34.0, 0.3 ], "aim": [ 0.0, 10.0, 0.4 ], "aimSpread": 0.0, "beamAngle": 8.0, "length": 140.0, "width": 0.6, "headSize": 3.0, "intensity": 1.0, "swing": 0.7 },	//! 左のタワー。横から中央へ向ける。
-		{ "name": "sideR", "count": 4, "from": [ 1.75, 6.0, 0.3 ], "to": [ 1.75, 34.0, 0.3 ], "aim": [ 0.0, 10.0, 0.4 ], "aimSpread": 0.0, "beamAngle": 8.0, "length": 140.0, "width": 0.6, "headSize": 3.0, "intensity": 1.0, "swing": 0.7 },	//! 右のタワー。
-		{ "name": "front", "count": 8, "from": [ -1.1, 0.6, -0.2 ], "to": [ 1.1, 0.6, -0.2 ], "aim": [ 0.0, 70.0, 1.6 ], "aimSpread": 0.9, "beamAngle": 6.0, "length": 110.0, "width": 0.4, "headSize": 2.0, "intensity": 0.6, "swing": 0.5 }	//! 床の前の縁。下から奥の上へ突き上げる。
+		{ "name": "trussBack", "count": 14, "from": [ -1.3, 48.0, 1.25 ], "to": [ 1.3, 48.0, 1.25 ], "aim": [ 0.0, 0.0, 0.3 ], "aimSpread": 0.6, "beamAngle": 10.0, "length": 150.0, "width": 0.6, "headSize": 3.0, "intensity": 1.0, "swing": 1.0 },	//! 奥の高いトラス。全員の上から床へ向けて振る。
+		{ "name": "trussTop", "count": 10, "from": [ -1.0, 60.0, 0.5 ], "to": [ 1.0, 60.0, 0.5 ], "aim": [ 0.0, 0.0, 0.5 ], "aimSpread": 0.8, "beamAngle": 7.0, "length": 120.0, "width": 0.5, "headSize": 2.6, "intensity": 0.9, "swing": 0.8 },	//! 真上のトラス。踊り手の上から真下へ落とす。
+		{ "name": "trussFront", "count": 10, "from": [ -1.2, 54.0, -0.6 ], "to": [ 1.2, 54.0, -0.6 ], "aim": [ 0.0, 8.0, 0.4 ], "aimSpread": 0.7, "beamAngle": 12.0, "length": 140.0, "width": 0.6, "headSize": 3.0, "intensity": 0.7, "swing": 0.6 },	//! 手前の高いトラス。前から斜めに踊り手を包む。
+		{ "name": "sideL", "count": 6, "from": [ -1.75, 4.0, 0.3 ], "to": [ -1.75, 40.0, 0.3 ], "aim": [ 0.0, 10.0, 0.4 ], "aimSpread": 0.0, "beamAngle": 8.0, "length": 150.0, "width": 0.6, "headSize": 3.0, "intensity": 1.0, "swing": 0.7 },	//! 左のタワー。横から中央へ向ける。
+		{ "name": "sideR", "count": 6, "from": [ 1.75, 4.0, 0.3 ], "to": [ 1.75, 40.0, 0.3 ], "aim": [ 0.0, 10.0, 0.4 ], "aimSpread": 0.0, "beamAngle": 8.0, "length": 150.0, "width": 0.6, "headSize": 3.0, "intensity": 1.0, "swing": 0.7 },	//! 右のタワー。
+		{ "name": "floorFront", "count": 12, "from": [ -1.15, 0.6, -0.15 ], "to": [ 1.15, 0.6, -0.15 ], "aim": [ 0.0, 70.0, 1.6 ], "aimSpread": 0.9, "beamAngle": 5.0, "length": 110.0, "width": 0.4, "headSize": 2.0, "intensity": 0.6, "swing": 0.5 },	//! 床の前の縁。下から奥の上へ突き上げる。
+		{ "name": "floorBack", "count": 12, "from": [ -1.2, 0.6, 1.15 ], "to": [ 1.2, 0.6, 1.15 ], "aim": [ 0.0, 80.0, 0.2 ], "aimSpread": 1.0, "beamAngle": 6.0, "length": 140.0, "width": 0.4, "headSize": 2.2, "intensity": 0.8, "swing": 0.8 },	//! 床の奥の縁。踊り手の背中から客席の上へ突き上げる(逆光で体の輪郭が浮く)。
+		{ "name": "laserL", "type": "laser", "count": 16, "from": [ -1.3, 47.0, 1.3 ], "to": [ -1.3, 47.0, 1.3 ], "aim": [ 0.4, 25.0, -3.0 ], "fanAngle": 70.0, "aimSpread": 0.0, "length": 400.0, "width": 0.06, "headSize": 0.8, "intensity": 1.4, "swing": 0.6 },	//! 左奥のレーザー。客席の上へ扇に広げる。
+		{ "name": "laserR", "type": "laser", "count": 16, "from": [ 1.3, 47.0, 1.3 ], "to": [ 1.3, 47.0, 1.3 ], "aim": [ -0.4, 25.0, -3.0 ], "fanAngle": 70.0, "aimSpread": 0.0, "length": 400.0, "width": 0.06, "headSize": 0.8, "intensity": 1.4, "swing": 0.6 },	//! 右奥のレーザー。
+		{ "name": "laserC", "type": "laser", "count": 20, "from": [ 0.0, 1.0, 1.25 ], "to": [ 0.0, 1.0, 1.25 ], "aim": [ 0.0, 100.0, 1.0 ], "fanAngle": 110.0, "aimSpread": 0.0, "length": 300.0, "width": 0.06, "headSize": 0.8, "intensity": 1.2, "swing": 0.4 }	//! 真ん中の床のレーザー。踊り手の後ろで真上へ扇に開く。
 	],
 
 	/*
@@ -78,8 +101,31 @@
 	 * 例:
 	 *   { "time": 0.0,  "pattern": "still", "colors": "#ffffff", "intensity": 0.5, "fade": 2.0 },
 	 *   { "time": 15.0, "pattern": "sweep", "colors": "#4fc3ff #ff4fa0", "speed": 0.5, "beatFlash": true },
-	 *   { "time": 30.0, "pattern": "strobe", "colors": "#ffffff", "groups": "front" }
+	 *   { "time": 30.0, "pattern": "strobe", "colors": "#ffffff", "groups": "floorFront" }
+	 * 同じ時刻に複数書くと、後に書いたものがそのまとまりに効く(全体を動かしてから、一部だけ上書きする)。
 	 */
 	"cues": [
-	]
+	],
+
+	/*
+	 * 特効。cues の書き方と同じく時刻で出す。cues も effects も空なら、自動の演出の盛り上がりに合わせて出す。
+	 * cues を書いたときは、特効もここに書く(自動では出ない)。
+	 * 書ける項目:
+	 *   "time"       始まる時刻(秒)
+	 *   "type"       confetti(紙吹雪) tape(金テープ) sparks(床から噴き上げる火花)
+	 *   "place"      front(床の前の縁。省略時) か back(床の奥の縁)。縁に横へ等間隔に発生源を並べる
+	 *   "count"      発生源の数     "duration" 火花は出し続ける秒数、紙吹雪・金テープは打ち出す時間の幅
+	 *   "power"      打ち出す速さ   "colors"   色(紙吹雪は発生源ごとに2つずつ順に使う。火花は熱い色と冷めた色)
+	 *   省略した項目は種類ごとの既定(LiveLightShow.cpp の aEffectDefault_)。
+	 * 例:
+	 *   { "time": 60.0, "type": "sparks", "place": "front", "duration": 4.0 },
+	 *   { "time": 90.0, "type": "confetti" },
+	 *   { "time": 90.0, "type": "tape", "colors": "#ffd27a #e8e8f0" }
+	 */
+	"effects": {
+		"enabled": true,                                        //! 特効を出すか。
+		"intensity": 1.0,                                       //! 明るさの倍率。
+		"cues": [
+		]
+	}
 }

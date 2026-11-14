@@ -44,6 +44,35 @@ namespace nsApp
 			float fHeadSize_ = 3.0f;		//! 灯体の光の玉の大きさ。
 			float fIntensity_ = 1.0f;		//! 明るさの倍率。
 			float fSwing_ = 1.0f;			//! 動きの大きさの倍率(0 で動かない)。
+			float fFanAngle_ = 0.0f;		//! 決めた向きを、1台目から最後へ左右に扇状に開く角度(全角・度)。同じ場所に並べたレーザーを広げるのに使う。
+			bool bIsLaser_ = false;			//! レーザーか(細い光の線で描き、床に光の輪を落とさない)。
+		};
+
+		/**
+		 * @enum  EnLiveEffect
+		 * @brief 特効の種類(liveLight.json の effects の type)。
+		 */
+		enum class EnLiveEffect : uint8_t
+		{
+			Confetti,	//! 紙吹雪。打ち上げて、ひらひら落ちる。
+			Tape,		//! 金テープ。細長く、ゆっくり回りながら落ちる。
+			Sparks,		//! 火花。床から噴き上げる。duration の間出し続ける。
+			Num,		//! 種類の数。
+		};
+
+		/**
+		 * @struct LiveEffectCue
+		 * @brief  特効のきっかけ1つ。
+		 */
+		struct LiveEffectCue
+		{
+			float fTime_ = 0.0f;			//! 始まる時刻(曲の頭からの秒)。
+			EnLiveEffect enType_ = EnLiveEffect::Confetti;	//! 種類。
+			float fDuration_ = 0.0f;		//! 火花は出し続ける秒数、紙吹雪・金テープは打ち出す時間の幅。0 なら種類ごとの既定。
+			bool bIsBack_ = false;			//! 床の奥の縁から出すか(false なら前の縁)。
+			int iCount_ = 0;				//! 発生源の数(横に等間隔に並べる)。0 なら種類ごとの既定。
+			float fPower_ = 0.0f;			//! 打ち出す速さ。0 なら種類ごとの既定。
+			std::vector<float> vecColors_;	//! 色(1つめと2つめを使う。火花は熱い色と冷めた色)。空なら種類ごとの既定。
 		};
 
 		/**
@@ -92,6 +121,17 @@ namespace nsApp
 			bool bIsKeyLightEnabled_ = true;	//! 踊り手に色の付いた光を当てるか。
 			float fKeyIntensity_ = 1.0f;	//! 当てる光の明るさ。
 			float fAmbient_ = 0.12f;		//! ライブ中の環境光(暗いほど照明の色が目立つ)。
+			bool bIsBeamSpotEnabled_ = true;	//! 動くビームのうち2本に合わせて、踊り手を照らすスポットも動かすか(ビームが当たった所が色づく)。
+			float fBeamSpotIntensity_ = 1.2f;	//! そのスポットの明るさ。
+
+			/* センターの人を追うフォロースポット(シーンのスポットライト)。*/
+			int iFollowSpotCount_ = 3;		//! 追う人数(踊り手の並びの先頭から)。0 で使わない。最大3。
+			float fFollowSpotIntensity_ = 1.1f;	//! 明るさ。
+			float afFollowSpotColor_[3] = { 1.0f, 0.95f, 0.86f };	//! 色。
+
+			/* 床の前の縁から当てる足元の光(シーンの点光源)。*/
+			bool bIsFootLightEnabled_ = true;	//! 当てるか。
+			float fFootLightIntensity_ = 0.9f;	//! 明るさ。
 
 			/* 客席のペンライト。*/
 			int iAudienceCount_ = 300;		//! ペンライトの本数。0 で出さない。
@@ -101,6 +141,11 @@ namespace nsApp
 			/* 灯体ときっかけ。*/
 			std::vector<LiveLightRig> vecRigs_;	//! 灯体のまとまり。
 			std::vector<LiveLightCue> vecCues_;	//! きっかけ(時刻の順)。空なら拍から自動で組む。
+
+			/* 特効。*/
+			bool bIsEffectEnabled_ = true;	//! 特効を出すか。
+			float fEffectIntensity_ = 1.0f;	//! 特効の明るさの倍率。
+			std::vector<LiveEffectCue> vecEffects_;	//! 特効のきっかけ(時刻の順)。空で cues も空なら、自動の演出の盛り上がりに合わせて出す。
 		};
 
 		/**

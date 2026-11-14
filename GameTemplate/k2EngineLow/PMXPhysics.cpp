@@ -109,12 +109,9 @@ void PMXPhysics::Init(const PMXModel& model)
         m_dynamicsWorld->addRigidBody(m_groundBody, 0xFFFF, 0xFFFF);
     }
 
-    // ★重要: DebugWireframe の初期化
-    m_debugWireFrame.Init();
-
-    // ★Bulletに登録（アドレスを渡すだけでOK）
-    // DebugWireframe は btIDebugDraw を継承しているのでそのまま渡せます
-    m_dynamicsWorld->setDebugDrawer(&m_debugWireFrame);
+    // 剛体の当たりを線で描くデバッグ描画は持たない。
+    // 以前は DebugWireframe を1体ごとに持っていたが、頂点1,000万個ぶんの領域(CPU 約240MB・GPU 約260MB)を
+    // 物理を付けた人数ぶん確保していたうえ、どこからも描かれていなかったので取り除いた。
     // 2. 剛体 (RigidBody) の作成
     m_rigidBodies.reserve(model.rigidBodies.size());
 
@@ -320,22 +317,6 @@ void PMXPhysics::Init(const PMXModel& model)
     }
 }
 
-
-// ★ここが描画のメイン！
-void PMXPhysics::DebugDraw(RenderContext& rc)
-{
-    if (!m_dynamicsWorld) return;
-
-    // フレームの開始処理
-    m_debugWireFrame.Begin();
-
-    // Bulletに「描画して！」と命令する
-    // -> 内部で m_debugWireFrame.drawLine() が大量に呼ばれる
-    m_dynamicsWorld->debugDrawWorld();
-
-    // フレームの終了処理（ここでGPUに描画命令発行）
-    m_debugWireFrame.End(rc);
-}
 
 void PMXPhysics::Update(float deltaT, std::vector<XMMATRIX>& bonesMatrices)
 {

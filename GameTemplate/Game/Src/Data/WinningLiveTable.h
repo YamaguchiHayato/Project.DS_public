@@ -65,7 +65,13 @@ namespace nsApp
 
 
 		public:
-			static constexpr int iMaxDancerCount_ = 50;	//! 踊らせられる人数の上限。
+			/*
+			 * 人数の上限は重さではなく、描画エンジンのディスクリプタヒープの数で決まる。
+			 * PMXRender は材質ごとにシェーダーから見えるヒープを1つ作り(player.pmx で1体約41個)、
+			 * RTX 4060 Laptop では約4,000個で作れなくなって止まる(約98人)。余裕を見て90人にしている。
+			 * Release で90人(物理9人・照明あり)は平均11.3ms・最大15.8ms で、60fps に収まる。
+			 */
+			static constexpr int iMaxDancerCount_ = 90;	//! 踊らせられる人数の上限。
 
 			/**
 			 * @brief JSONを読み込む。無い項目は既定値のままにする。

@@ -153,7 +153,6 @@ namespace nsApp
 				UpdateLoading();
 			else
 				bIsLiveEnd = UpdateLive();
-
 			/* リザルトで押した Enter で即抜けしないよう、少しの間は受け付けない。読み込み中でも抜けられる。*/
 			fInputGuardTimer_ += g_gameTime->GetFrameDeltaTime();
 			const bool bIsSkip = (fInputGuardTimer_ >= fInputGuardTime_)
@@ -297,6 +296,7 @@ namespace nsApp
 					fPrevMusicSecond_ = fPlaySecond;
 
 				stLineup_.SyncTime(fPrevMusicSecond_ - stStatus_.fMusicOffset_);
+				UpdateLeadPositions();
 				stLightShow_.Update(fPrevMusicSecond_, g_gameTime->GetFrameDeltaTime());
 				return !pMusic_->IsPlaying();
 			}
@@ -305,8 +305,17 @@ namespace nsApp
 			stLiveClock_.Stop();
 			const float fElapsed = static_cast<float>(stLiveClock_.GetElapsed());
 			stLineup_.SyncTime(fElapsed);
+			UpdateLeadPositions();
 			stLightShow_.Update(fElapsed, g_gameTime->GetFrameDeltaTime());
 			return fLiveEndSecond_ > 0.0f && fElapsed >= fLiveEndSecond_;
+		}
+
+
+		void WinningLiveScene::UpdateLeadPositions()
+		{
+			/* フォロースポットで追うセンターの人の位置を、照明へ渡す。*/
+			stLineup_.GetLeadPositions(stLightStatus_.iFollowSpotCount_, vecLeadPositions_);
+			stLightShow_.SetLeadPositions(vecLeadPositions_);
 		}
 	}
 }

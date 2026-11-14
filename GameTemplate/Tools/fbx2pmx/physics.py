@@ -644,6 +644,10 @@ class _Builder:
                 self.report.shrunk += 1
 
 
+# 揺れる面のすぐ上にある頂点がこの割合以上なら、胸に乗っていない部品(襟の板など)も一緒に動かす
+OVERLAY_RATIO = 0.6
+
+
 def sync_layer_weights(model, bones, reach=0.25):
     """揺らすボーン(胸など)の上に重なった服の頂点に、すぐ下の体の頂点の重みを写す。
 
@@ -682,12 +686,10 @@ def sync_layer_weights(model, bones, reach=0.25):
         parent[find(a_)] = find(b_)
         parent[find(c_)] = find(b_)
     touched = {find(i) for i, _a in strong}
-    copied = 0
-    for i, vertex in enumerate(vertices):
-        if find(i) not in touched:
-            continue
-        a = amount(vertex)
-        position = vertex.position
+
+    def nearest(i, a):
+        """頂点 i の近く(reach 以内)で、揺らすボーンへの重みが a より大きい頂点。"""
+        position = vertices[i].position
         key = tuple(int(c // cell) for c in position)
         best = None
         for dx in (-1, 0, 1):
@@ -700,6 +702,26 @@ def sync_layer_weights(model, bones, reach=0.25):
                         d = sum((other.position[k] - position[k]) ** 2 for k in range(3))
                         if d <= reach * reach and (best is None or d < best[0]):
                             best = (d, j)
+        return best
+
+    # 揺らすボーンに乗っていなくても、ほとんどの頂点が揺れる面のすぐ上にある部品
+    # (胸の上に重なる襟の板)は一緒に動かす。動かさないと揺れた胸が襟の縁から顔を出す。
+    # 一部だけが胸に掛かる部品(ネクタイ・首の襟など)は、埋もれないよう動かさない
+    members = {}
+    for face in model.faces:
+        for i in face:
+            members.setdefault(find(i), set()).add(i)
+    for part, indices in members.items():
+        if part in touched:
+            continue
+        over = sum(1 for i in indices if nearest(i, amount(vertices[i])) is not None)
+        if over >= len(indices) * OVERLAY_RATIO:
+            touched.add(part)
+    copied = 0
+    for i, vertex in enumerate(vertices):
+        if find(i) not in touched:
+            continue
+        best = nearest(i, amount(vertex))
         if best is not None:
             source = vertices[best[1]]
             vertices[i].bones = list(source.bones)

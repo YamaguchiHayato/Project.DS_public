@@ -72,17 +72,42 @@ bool StageLightRender::Init(int maxBeams, DXGI_FORMAT rtvFmt, DXGI_FORMAT dsvFmt
     m_beamSB = std::make_unique<StructuredBuffer>();
     m_beamSB->Init(sizeof(Beam), maxBeams, m_beams.data());
 
-    // 描くものごとに定数とディスクリプタヒープを用意する（b0：定数、t0：ビーム）
+    // 特効の発生源の一覧。使わない所は粒の数0にしておく
+    m_emitters.assign(MAX_EMITTERS, Emitter());
+    for (auto& emitter : m_emitters) emitter.params.y = 0.0f;
+    m_emitterCount = 0;
+    m_emitterSB = std::make_unique<StructuredBuffer>();
+    m_emitterSB->Init(sizeof(Emitter), MAX_EMITTERS, m_emitters.data());
+
+    // 描くものごとに定数とディスクリプタヒープを用意する（b0：定数、t0：ビーム、t1：特効の発生源）
     for (int i = 0; i < DRAW_NUM; i++) {
         m_cb[i] = new ConstantBuffer();
         m_cb[i]->Init(sizeof(GlobalCB));
         m_descHeap[i].ResizeConstantBuffer(1);
-        m_descHeap[i].ResizeShaderResource(1);
+        m_descHeap[i].ResizeShaderResource(2);
         m_descHeap[i].RegistConstantBuffer(0, *m_cb[i]);
         m_descHeap[i].RegistShaderResource(0, *m_beamSB);
+        m_descHeap[i].RegistShaderResource(1, *m_emitterSB);
         m_descHeap[i].Commit();
     }
     return true;
+}
+
+void StageLightRender::SetEmitters(const std::vector<Emitter>& emitters)
+{
+    if (m_emitters.empty()) return;
+
+    // 渡された数ぶんを前に詰めて写し、残りは粒の数0で埋める
+    m_emitterCount = (int)(std::min)(emitters.size(), m_emitters.size());
+    for (int i = 0; i < (int)m_emitters.size(); i++) {
+        if (i < m_emitterCount) {
+            m_emitters[i] = emitters[i];
+            m_emitters[i].params.y = (std::min)(m_emitters[i].params.y, (float)PARTICLES_PER_EMITTER);
+        }
+        else {
+            m_emitters[i].params.y = 0.0f;
+        }
+    }
 }
 
 void StageLightRender::SetBeams(const std::vector<Beam>& beams)
@@ -249,8 +274,9 @@ void StageLightRender::Draw(RenderContext& rc)
 {
     if (!IsValid()) return;
 
-    // このフレームのビームを GPU へ送る（毎フレーム、今のフレームが使う側を書き換える）
+    // このフレームのビームと特効を GPU へ送る（毎フレーム、今のフレームが使う側を書き換える）
     m_beamSB->Update(m_beams.data());
+    m_emitterSB->Update(m_emitters.data());
 
     // 共通の定数（viewProj はPMXと同じく転置して渡す）
     GlobalCB cb{};
@@ -291,10 +317,14 @@ void StageLightRender::Draw(RenderContext& rc)
         DrawOne(rc, DRAW_WALL, cb, *m_psoAdd, false, 1);
     }
 
-    // 4〜6. 光の輪・ビーム・光の玉（同じビームの一覧から）
+    // 4〜7. 光の輪・ビーム・レーザー・光の玉（同じビームの一覧から。種類の違うものはシェーダーで潰す）
     DrawOne(rc, DRAW_POOL, cb, *m_psoAdd, false, m_beamCount);
     DrawOne(rc, DRAW_BEAM, cb, *m_psoAdd, true, m_beamCount);
+    DrawOne(rc, DRAW_LASER, cb, *m_psoAdd, false, m_beamCount);
     DrawOne(rc, DRAW_HEAD, cb, *m_psoAdd, false, m_beamCount);
+
+    // 8. 特効の粒（発生源ごとに PARTICLES_PER_EMITTER 個ぶんのインスタンス。使わない粒はシェーダーで潰す）
+    DrawOne(rc, DRAW_PARTICLE, cb, *m_psoAdd, false, m_emitterCount * PARTICLES_PER_EMITTER);
 }
 
 void StageLightRender::Destroy()
@@ -311,4 +341,7 @@ void StageLightRender::Destroy()
     m_beamSB.reset();
     m_beams.clear();
     m_beamCount = 0;
+    m_emitterSB.reset();
+    m_emitters.clear();
+    m_emitterCount = 0;
 }
