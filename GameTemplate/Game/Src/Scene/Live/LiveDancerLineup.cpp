@@ -302,6 +302,38 @@ namespace nsApp
 		}
 
 
+		void LiveDancerLineup::GetLeadPositions(int iMax, std::vector<Vector3>& vecOutPositions)
+		{
+			/* 「センター」(UTF-8)。MMD のモデルで腰のあたりにある、体全体を動かすボーン。*/
+			static const std::string sCenterBoneName = "\xE3\x82\xBB\xE3\x83\xB3\xE3\x82\xBF\xE3\x83\xBC";
+			static const float fChestRate = 0.6f;	//! 胸の高さ(背丈に対する割合)。
+			static const float fCenterRate = 0.45f;	//! 「センター」ボーンのおよその高さ(背丈に対する割合)。
+
+			vecOutPositions.clear();
+			for (const std::unique_ptr<Dancer>& pDancer : vecDancers_)
+			{
+				if (static_cast<int>(vecOutPositions.size()) >= iMax)
+					break;
+
+				if (!pDancer->bIsRegistered_)
+					continue;
+
+				/* ボーンが取れれば、踊りで動いた位置。取れなければ立つ位置。*/
+				if (pDancer->iCenterBone_ == -2)
+					pDancer->iCenterBone_ = pDancer->stRender_.FindBoneIndex(sCenterBoneName);
+
+				DirectX::XMFLOAT3 vBone;
+				if (pDancer->iCenterBone_ >= 0 && pDancer->stRender_.GetBoneWorldPosition(pDancer->iCenterBone_, vBone))
+				{
+					vecOutPositions.emplace_back(vBone.x, vBone.y + pDancer->fModelHeight_ * (fChestRate - fCenterRate), vBone.z);
+					continue;
+				}
+
+				vecOutPositions.emplace_back(pDancer->vPosition_.x, pDancer->vPosition_.y + pDancer->fModelHeight_ * fChestRate, pDancer->vPosition_.z);
+			}
+		}
+
+
 		void LiveDancerLineup::BuildDancers(const nsData::WinningLiveStatus& stStatus)
 		{
 			sDefaultModelPath_ = stStatus.sDefaultModelPath_;

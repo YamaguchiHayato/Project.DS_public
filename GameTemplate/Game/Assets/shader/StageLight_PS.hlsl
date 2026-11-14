@@ -98,6 +98,43 @@ PSOutput PSMain(PSInput pin)
         return o;
     }
 
+    if (mode == 6)
+    {
+        // レーザー: 白に近い細い芯と、色の付いた薄い光のにじみ。もやで少しまだらにする。
+        float x = pin.extra.x;
+        float along = pin.extra.y;
+        float coreWidth = max(0.08f, pin.extra.z);
+        float core = exp(-x * x / (coreWidth * coreWidth) * 2.0f);
+        float glow = exp(-x * x * 4.0f) * 0.35f;
+        float lengthFade = smoothstep(0.0f, 0.01f, along) * pow(saturate(1.0f - along), 0.6f);
+        float haze = lerp(1.0f, 0.4f + 1.2f * Haze(pin.worldPos, time), g_floorParams.w);
+        float k = pin.color.a * (core * 2.2f + glow) * lengthFade * haze;
+        float3 c = lerp(pin.color.rgb, float3(1.0f, 1.0f, 1.0f), saturate(core * 0.35f));
+        o.color = float4(c * k, k);
+        return o;
+    }
+
+    if (mode == 7)
+    {
+        // 特効の粒。0: 紙吹雪, 1: 金テープ は縁のくっきりした四角、2: 火花は先が明るく尾の消える帯。
+        float2 q = pin.uv * 2.0f - 1.0f;
+        float shape;
+        if (pin.extra.x > 1.5f)
+        {
+            float across = exp(-q.x * q.x * 3.0f);
+            float tail = pin.uv.y * pin.uv.y;   // uv.y=1 が先(粒の今の位置)
+            shape = across * tail;
+        }
+        else
+        {
+            float2 e = abs(q);
+            shape = smoothstep(1.0f, 0.8f, max(e.x, e.y));
+        }
+        float k = pin.color.a * shape;
+        o.color = float4(pin.color.rgb * k, k);
+        return o;
+    }
+
     if (mode == 4)
     {
         // 灯体の光の玉: 芯はとても明るく(ブルームでにじむ)、周りはふんわり。芯は白へ寄せる。

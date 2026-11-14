@@ -11,7 +11,7 @@ namespace nsApp
 	{
 		/**
 		 * @file   WinningLiveScene.h
-		 * @brief  ウイニングライブ。クリアしたあと、リザルトから進んで最大50人を踊らせる。
+		 * @brief  ウイニングライブ。クリアしたあと、リザルトから進んで最大90人を踊らせる。
 		 *         曲(または、いちばん長い踊り)を最後まで流すか Enter でタイトルへ戻る。
 		 * @author Izumida Kiryu
 		 * @date   2026/11/10
@@ -65,6 +65,11 @@ namespace nsApp
 			 */
 			bool UpdateLive();
 
+			/**
+			 * @brief フォロースポットで追うセンターの人の位置を照明へ渡す。
+			 */
+			void UpdateLeadPositions();
+
 
 		private:
 			/* 踊り手。*/
@@ -72,6 +77,7 @@ namespace nsApp
 			LiveDancerLineup stLineup_;				//! 踊り手の読み込み・並び・同期。
 			nsData::LiveLightStatus stLightStatus_;	//! liveLight.json の設定。
 			LiveLightShow stLightShow_;				//! 照明。
+			std::vector<Vector3> vecLeadPositions_;	//! フォロースポットで追う人の位置(毎フレーム使い回す)。
 			bool bIsLiveStarted_ = false;			//! ライブを始めたか(読み込みが終わったか)。
 
 			/* 曲。*/

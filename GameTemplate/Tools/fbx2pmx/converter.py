@@ -14,6 +14,7 @@ import shutil
 import bonenames
 import facial
 import fbxscene
+import layers
 import mat4
 import mmdize
 import physics
@@ -75,6 +76,7 @@ class ConvertOptions:
         self.fit = "auto"             # auto: 脚の長さを標準体格に合わせる / none
         self.leg_length = STANDARD_LEG_LENGTH
         self.bust_physics = True      # 胸のボーンにも物理を付ける(揺らす)
+        self.hide_inner_layers = True  # 服のすぐ下にある内側の層の面を描かない
         self.skip_textures = False    # テクスチャを探さない(モーション変換で骨格だけ欲しいとき)
         self.tk_up = "z"              # ゲームの tkm / tka の上方向の軸(3ds Max の書き出しは z)
         self.physics = "auto"         # auto: 揺れものに剛体・ジョイントを付ける / none
@@ -720,7 +722,7 @@ def convert(fbx_path, output_path, options=None, log=None, skeleton_only=False):
     model.textures = texture_context.textures
     model.morphs = morphs
     if not options.skip_textures:
-        uvcheck.fix_swapped_textures(model, texture_context.output_dir, log)
+        uvcheck.fix_textures(model, texture_context.output_dir, log)
     finalize(model, result, options, fbx_path, scale, yaw, log)
     return result
 
@@ -764,6 +766,10 @@ def finalize(model, result, options, source_path, scale, yaw, log):
     else:
         _build_display_frames(model)
 
+    inner_vertices = set()
+    if getattr(options, "hide_inner_layers", True):
+        result.hidden_faces, inner_vertices = layers.hide_inner_layers(model, log)
+
     if options.physics == "auto":
         k2engine = options.physics_target == "k2engine"
         result.physics = physics.generate(
@@ -772,6 +778,8 @@ def finalize(model, result, options, source_path, scale, yaw, log):
         if model.rigid_bodies and k2engine:
             # プレビューがエンジンと同じ縮小で当たり判定を再現できるよう、コメントに残す
             model.comment += "\r\n" + PHYSICS_K2ENGINE_NOTE
+    if inner_vertices:   # 胸の重みを服へ写した後に、内側の層を外側の服と同じ動きにする
+        layers.follow_outer_weights(model, inner_vertices, log)
     _validate(model, result)
 
 

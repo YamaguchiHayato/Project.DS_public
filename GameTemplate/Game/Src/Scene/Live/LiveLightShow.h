@@ -16,8 +16,13 @@ namespace nsApp
 		 *          灯体(rigs)は踊り手の並びに対する割合で置くので、人数や並びを変えても照明がついてくる。
 		 *          きっかけ(cues)ごとに動き方・色・明るさを決め、前のきっかけから fade 秒かけて切り替える。
 		 *          きっかけが書かれていなければ、拍(bpm)から8小節ごとに動き方を変える自動の演出にする。
-		 * @note   ビーム・床・背景は StageLightRender、ペンライトは PenlightRender(どちらもエンジン側)が描く。
-		 *         踊り手に当てる光はシーンのスポットライト(0〜3番)を使うので、抜けるときにシーンの光を元へ戻す。
+		 * @note   ビーム・レーザー・床・背景・特効は StageLightRender、ペンライトは PenlightRender(どちらもエンジン側)が描く。
+		 *         踊り手に当てる光はシーンの光を使うので、抜けるときにシーンの光を元へ戻す。
+		 *           スポットライト 0〜3番: 正面の白と、左右・後ろから今の色
+		 *           スポットライト 4〜6番: センターの人を追うフォロースポット
+		 *           スポットライト 7〜8番: 動くビーム2本に合わせて動く(ビームが当たった所が色づく)
+		 *           スポットライト 9番:    懐中電灯の番号なので、ライブ中は消す
+		 *           点光源 0〜9番:         床の前の縁から当てる足元の光(火花が出ている間は橙に揺らぐ)
 		 */
 		class LiveLightShow
 		{
@@ -43,6 +48,15 @@ namespace nsApp
 			 * @param fDeltaTime 前のフレームからの秒数(ペンライトの揺れに使う)。
 			 */
 			void Update(float fSecond, float fDeltaTime);
+
+			/**
+			 * @brief フォロースポットで追う人の位置(胸のあたり)を渡す。毎フレーム、Update の前に呼ぶ。
+			 * @param vecPositions 追う人の位置。先頭から iFollowSpotCount_ 人ぶんを使う。
+			 */
+			inline void SetLeadPositions(const std::vector<Vector3>& vecPositions)
+			{
+				vecLeadPositions_ = vecPositions;
+			}
 
 			/**
 			 * @brief 照明を組み立て済みか。
@@ -94,9 +108,30 @@ namespace nsApp
 			void BuildAudience();
 
 			/**
-			 * @brief きっかけが無いときに、拍から8小節ごとの自動の演出を組む。
+			 * @brief きっかけが無いときに、拍から8小節ごとの自動の演出を組む。特効のきっかけが無ければ、盛り上がりに合わせて特効も組む。
 			 */
 			void BuildAutoCues(float fLiveSecond);
+
+			/**
+			 * @brief 特効のきっかけを、発生源(床の縁に横へ並べたもの)の一覧に開く。
+			 */
+			void BuildEffects();
+
+			/**
+			 * @brief 今出ている特効の発生源を描画へ渡す。
+			 * @return 火花が噴いている強さ(0〜1)。足元の光を橙に揺らすのに使う。
+			 */
+			float UpdateEffects(float fSecond);
+
+			/**
+			 * @brief センターの人を追うフォロースポットと、ビームに合わせて動くスポットを置く。
+			 */
+			void UpdateSpotLights(bool bIsBlackout);
+
+			/**
+			 * @brief 床の前の縁から当てる足元の光を、今の色で置く。
+			 */
+			void UpdateFootLights(const std::vector<float>& vecColors, float fIntensity, bool bIsBlackout, float fBeat, float fSparkGlow, float fSecond);
 
 			/**
 			 * @brief 灯体のまとまりに効く、今のきっかけと1つ前のきっかけを探す。
@@ -113,9 +148,9 @@ namespace nsApp
 			FixtureLook EvaluateCue(const Fixture& stFixture, const nsData::LiveLightCue& stCue, float fBeat) const;
 
 			/**
-			 * @brief 踊り手に当てる光(シーンのスポットライト)と、LED ウォールの色を今のきっかけに合わせる。
+			 * @brief 踊り手に当てる光(シーンのスポットライトと点光源)と、LED ウォールの色を今のきっかけに合わせる。
 			 */
-			void UpdateKeyLights(const nsData::LiveLightCue* pCue, float fBeat);
+			void UpdateKeyLights(const nsData::LiveLightCue* pCue, float fBeat, float fSparkGlow, float fSecond);
 
 			/**
 			 * @brief 踊り手の並びに対する割合(x: 横幅の半分を1, y: 高さ, z: 前の列0・後ろの列1)をワールドの位置にする。
@@ -133,6 +168,21 @@ namespace nsApp
 
 			std::vector<Fixture> vecFixtures_;			//! 灯体。
 			std::vector<StageLightRender::Beam> vecBeams_;	//! このフレームのビーム(灯体と同じ並び)。
+			int aiBeamSpotFixture_[2] = { -1, -1 };		//! スポットを合わせて動かす灯体の番号(vecFixtures_ の番号。無ければ -1)。
+
+			/**
+			 * @struct PlannedEmitter
+			 * @brief 特効の発生源1つと、出し終わる時刻。
+			 */
+			struct PlannedEmitter
+			{
+				StageLightRender::Emitter stEmitter_;	//! 描画へ渡す発生源。
+				float fEndSecond_ = 0.0f;				//! 粒が全部消える時刻。
+				bool bIsSpark_ = false;					//! 火花か(足元の光を揺らす)。
+			};
+			std::vector<PlannedEmitter> vecEmitterPlan_;	//! 特効の発生源(始まる時刻の順)。
+			std::vector<StageLightRender::Emitter> vecEmitters_;	//! このフレームに出ている発生源。
+			std::vector<Vector3> vecLeadPositions_;		//! フォロースポットで追う人の位置。
 
 			/* 踊り手の並び。*/
 			float fCenterX_ = 0.0f;						//! 横の中心。
