@@ -2,9 +2,6 @@
 #include "EnemyPool.h"
 #include "Src/Director/EnemySpawnSetting.h"
 #include <vector>
-#include "EnemyPool.h"
-#include "Src/Director/EnemySpawnSetting.h"
-#include <vector>
 
 namespace nsApp
 {
@@ -17,19 +14,12 @@ namespace nsApp
 	{
 		class EnemySpawner;
 
-		class EnemySpawner;
-
 		/**
 		 * @file   EnemyDirector.h
 		 * @brief  雑魚敵の湧きを一元管理する係。
 		 * @details プールを持ち、配置表(TSV)の行ごとに EnemySpawner を立てる。
 		 *          射撃場(DebugShootingRangeScene)と同じ表・同じ湧き方を本編でも使う。
-		 * @brief  雑魚敵の湧きを一元管理する係。
-		 * @details プールを持ち、配置表(TSV)の行ごとに EnemySpawner を立てる。
-		 *          射撃場(DebugShootingRangeScene)と同じ表・同じ湧き方を本編でも使う。
 		 * @author Izumida Kiryu
-		 * @date   2026/10/05: 最終更新日。
-		 * @date   2026/11/05: 間隔直湧きをやめ、TSV＋EnemySpawner 方式に統一。
 		 * @date   2026/10/05: 最終更新日。
 		 * @date   2026/11/05: 間隔直湧きをやめ、TSV＋EnemySpawner 方式に統一。
 		 */
@@ -89,7 +79,6 @@ namespace nsApp
 
 		private:
 			/**
-			 * @brief 配置表を読み、行ごとにスポナーを置く。
 			 * @brief 配置表を読み、行ごとにスポナーを置く。
 			 */
 			void SpawnFromTable();

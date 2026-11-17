@@ -167,13 +167,17 @@ namespace nsApp
 			pEventBus_->Subscribe(this);
 
 			/** ステージ生成 */
-			pStage_ = NewGO<nsActor::Stage>(0, "stage");
+			pStage_ = FindGO<nsActor::Stage>("stage");
+			if (pStage_ == nullptr)
+			{
+				pStage_ = NewGO<nsActor::Stage>(0, "stage");
+				pStage_->Bind();
+			}
 
-			/* 地面を読み込んで大きく敷く。*/
-			/*stGroundModel_.Init(sGroundModelPath_, nullptr, 0, enModelUpAxisY);
-			stGroundModel_.SetScale(Vector3(fGroundScale_, fGroundScale_, fGroundScale_));
-			stGroundModel_.SetPosition(Vector3(0.0f, 0.0f, 0.0f));
-			stGroundModel_.Update();*/
+			/* ステージのコライダを物理ワールドに登録する。*/
+			else if (!pStage_->IsBinded())
+				pStage_->Bind();
+
 
 			/*
 			 * 地面の当たり判定は、床のあるステージが入ってから用意する。
@@ -191,11 +195,9 @@ namespace nsApp
 			}
 			stSafeRoomModel_.Update();
 
-			/* プレイヤーを生成する。*/
-			pPlayer_ = NewGO<nsActor::Player>(0, "player");
 
-			/* 地面に埋まった状態から始まらないよう、少し上に置く。*/
-			pPlayer_->SetPosition(vPlayerStartPos_);
+			/* プレイヤーを生成する。*/
+			CreatePlayer();
 
 			/* 敵の湧き係(EnemyDirector)を生成する。時間・同時数上限に応じて雑魚敵を湧かせ続ける。*/
 			pEnemyDirector_ = NewGO<nsDirector::EnemyDirector>(0, "enemyDirector");
@@ -387,6 +389,17 @@ namespace nsApp
 				pGameFlow_->ChangeScene(EnSceneID::Result);
 				bResultRequested_ = true;
 			}
+		}
+
+		void InGameScene::CreatePlayer()
+		{
+			/* プレイヤーが無ければ生成する。*/
+			pPlayer_ = FindGO<nsActor::Player>("player");
+			if (pPlayer_ == nullptr)
+				pPlayer_ = NewGO<nsActor::Player>(0, "player");
+
+			/* プレイヤーの位置を開始位置にする。*/
+			pPlayer_->SetPosition(vPlayerStartPos_);
 		}
 	}
 }

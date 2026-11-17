@@ -27,6 +27,21 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		void PlayerView::BindModels(const nsData::PlayerStatus& status, const Vector3& vPosition)
+		{
+			if (isModelsBound_)
+				return;
+
+			/* ここは今の Init と同じ：Initialize → LoadAnimation → LoadCharacterModel →
+			   スケール／ボーン検索 → viewModel_.Bind / viewModel_.Init */
+
+			/* 初期武器2種の tkm も先に Init する（パスは WeaponStatusTable から）。*/
+			/* Handgun / AssaultRifle の modelPath で weaponModels_[i].Init(...) */
+
+			isModelsBound_ = true;
+		}
+
+
 		void PlayerView::Init(const nsData::PlayerStatus& stStatus, const Vector3& vPosition)
 		{
 			/* 扱うモデルの種類をセットする。*/

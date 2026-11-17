@@ -273,6 +273,7 @@
     <ClCompile Include="Src\Actor\Character\Player\Transition\PlayerSituation.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\Transition\PlayerTransition.cpp" />
     <ClCompile Include="Src\Actor\Stage\Stage.cpp" />
+    <ClCompile Include="Src\Build\InGameLoader.cpp" />
     <ClCompile Include="Src\Data\EnemyStatus.cpp" />
     <ClCompile Include="Src\Data\EnemyStatusTable.cpp" />
     <ClCompile Include="Src\Director\EnemyPool.cpp" />
@@ -283,8 +284,11 @@
     <ClCompile Include="Src\Scene\Debug\DebugPlayer.cpp" />
     <ClCompile Include="Src\Scene\Debug\DebugSelectScene.cpp" />
     <ClCompile Include="Src\Scene\Debug\DebugShootingRangeScene.cpp" />
+    <ClCompile Include="Src\Scene\LoadingScene.cpp" />
     <ClCompile Include="Src\Scene\Menu\MenuScene.cpp" />
     <ClCompile Include="Src\Scene\Menu\OptionScene.cpp" />
+    <ClCompile Include="Src\System\JobSystem\JobQueue.cpp" />
+    <ClCompile Include="Src\System\LoadingLog.cpp" />
     <ClCompile Include="Src\System\RayTest\SightCheck.cpp" />
     <ClCompile Include="Src\System\RayTest\RaycastQuery.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyDeadState.cpp" />
@@ -329,6 +333,7 @@
     <ClCompile Include="Src\StateMachine\StateMachine.cpp" />
     <ClCompile Include="Src\UI\KeyConfig\KeyConfigUI.cpp" />
     <ClCompile Include="Src\UI\BackgroundSprite.cpp" />
+    <ClCompile Include="Src\UI\Loading\LoadingCircleSweep.cpp" />
     <ClCompile Include="Src\UI\Option\OptionCanvas.cpp" />
     <ClCompile Include="Src\UI\Option\OptionEntry.cpp" />
     <ClCompile Include="Src\UI\Option\OptionFooter.cpp" />
@@ -401,6 +406,7 @@
     <ClInclude Include="Src\Actor\Character\Player\Transition\PlayerTransition.h" />
     <ClInclude Include="Src\Actor\Character\Player\Transition\PlayerTransitionEdge.h" />
     <ClInclude Include="Src\Actor\Stage\Stage.h" />
+    <ClInclude Include="Src\Build\InGameLoader.h" />
     <ClInclude Include="Src\Data\EnemyStatus.h" />
     <ClInclude Include="Src\Data\EnemyStatusTable.h" />
     <ClInclude Include="Src\Director\EnemyPool.h" />
@@ -412,8 +418,12 @@
     <ClInclude Include="Src\Scene\Debug\DebugPlayer.h" />
     <ClInclude Include="Src\Scene\Debug\DebugSelectScene.h" />
     <ClInclude Include="Src\Scene\Debug\DebugShootingRangeScene.h" />
+    <ClInclude Include="Src\Scene\LoadingScene.h" />
     <ClInclude Include="Src\Scene\Menu\MenuScene.h" />
     <ClInclude Include="Src\Scene\Menu\OptionScene.h" />
+    <ClInclude Include="Src\System\JobSystem\JobHandle.h" />
+    <ClInclude Include="Src\System\JobSystem\JobQueue.h" />
+    <ClInclude Include="Src\System\LoadingLog.h" />
     <ClInclude Include="Src\System\RayTest\SightCheck.h" />
     <ClInclude Include="Src\System\RayTest\RaycastQuery.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\State\EnemyDeadState.h" />
@@ -462,6 +472,7 @@
     <ClInclude Include="Src\StateMachine\StateMachine.h" />
     <ClInclude Include="Src\UI\KeyConfig\KeyConfigUI.h" />
     <ClInclude Include="Src\UI\BackgroundSprite.h" />
+    <ClInclude Include="Src\UI\Loading\LoadingCircleSweep.h" />
     <ClInclude Include="Src\UI\Option\OptionCanvas.h" />
     <ClInclude Include="Src\UI\Option\OptionEntry.h" />
     <ClInclude Include="Src\UI\Option\OptionFooter.h" />

@@ -18,6 +18,7 @@
 #include "Src/Actor/Character/Player/State/PlayerAttackState.h"
 #include "Src/Actor/Character/Player/State/PlayerIdleState.h"
 
+
 namespace
 {
 	const float kMuzzleForward = 50.0f; //! 銃口の前方オフセット(照準方向)。
@@ -57,12 +58,13 @@ namespace
 	 */
 	nsApp::nsActor::EnQuickItem ParseQuickItem(const std::string& sName)
 	{
+		/* 名前が一致するものを返す。*/
 		if (sName == sQuickItemPillsName_)
 			return nsApp::nsActor::EnQuickItem::Pills;
-
 		if (sName == sQuickItemAdrenalineName_)
 			return nsApp::nsActor::EnQuickItem::Adrenaline;
 
+		/* どれでもなければ None を返す。*/
 		return nsApp::nsActor::EnQuickItem::None;
 	}
 }
@@ -76,6 +78,23 @@ namespace nsApp
 			/* コントローラを破棄する。*/
 			delete pController_;
 			pController_ = nullptr;
+		}
+
+
+		bool Player::BindModels()
+		{
+			if (systems_.GetView().IsModelsBound())	// または view_ への薄い委譲
+				return false;
+
+			/* Start より前でも読めるよう、ステータスだけ先に取る。*/
+			stPlayerStatus_ = nsData::PlayerStatusTable::Get();
+
+			/* systems_ 経由で view_ に Bind させる。
+			   今の systems_.Init を「モデルだけ」と「残り」に分けるか、
+			   BindModels 内で view_.Bind(this); view_.BindModels(stPlayerStatus_, vPosition_); とする。*/
+			systems_.GetView().Bind(this);	
+			systems_.GetView().BindModels(stPlayerStatus_, vPosition_);
+			return true;
 		}
 
 
@@ -397,6 +416,13 @@ namespace nsApp
 				return stRule.fLimpSpeedRate_;
 
 			return 1.0f;
+		}
+
+
+		bool Player::IsModelsBound() const
+		{
+			/* systems_ 経由で view_ に委譲する。*/
+			return systems_.GetView().IsModelsBound();
 		}
 
 

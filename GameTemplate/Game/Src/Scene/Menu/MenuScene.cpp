@@ -64,7 +64,7 @@ namespace nsApp
 			switch (enCommand)
 			{
 			case nsUI::EnTitleCommand::StartGame:
-				pGameFlow_->ChangeScene(EnSceneID::InGame);
+				pGameFlow_->ChangeScene(EnSceneID::Loading);
 				break;
 
 			case nsUI::EnTitleCommand::Option:

@@ -1229,6 +1229,17 @@ namespace nsApp
 			void Revive();
 	
 			/**
+			 * @brief 見た目用モデルを読む。Loading のメインから呼ぶ。
+			 * @return 今回読んだら true。済みなら false。
+			 */
+			bool BindModels();
+
+			/**
+			 * @brief BindModels 済みか。
+			 */
+			bool IsModelsBound() const;
+
+			/**
 			 * @brief 壁に押し戻される計算だけを進める。移動入力が無くても呼ぶ。
 			 * @param fDeltaTime 1フレームの経過時間(秒)。
 			 */
