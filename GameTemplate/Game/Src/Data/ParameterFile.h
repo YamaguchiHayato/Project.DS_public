@@ -79,6 +79,14 @@ namespace nsApp
 			 */
 			int GetArraySize(const char* pKey) const;
 
+			/**
+			 * @brief 現在位置に配列が書かれているか(空の配列でもtrue)。
+			 *        別のファイルで上書きするとき、「書かれていない」と「空にしたい」を見分けるのに使う。
+			 * @param pKey 配列のキー。
+			 * @return 配列が書かれていればtrue。
+			 */
+			bool HasArray(const char* pKey) const;
+
 
 		/* 値の取り出し。キーが無い・型が違う場合は既定値を返す。*/
 		public:
