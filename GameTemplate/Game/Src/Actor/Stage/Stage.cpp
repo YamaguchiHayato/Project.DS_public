@@ -11,8 +11,20 @@ namespace nsApp
 {
 	namespace nsActor
 	{
-		Stage::Stage()
+		Stage::~Stage()
 		{
+			/** 静的コリジョンを解放 */
+			stageColision_.Release();
+			groundCollision_.Release();
+		}
+
+
+		bool Stage::Bind()
+		{
+			/** 既にBindされている場合は何もしない。*/
+			if (isBuilt_)
+				return true;
+
 			/** ステージモデル読み込み */
 			stageModel_.Init("Assets/modelData/stage/FirstStage/firstStage.tkm", nullptr, 0, enModelUpAxisZ);
 			stageModel_.SetPosition(Vector3::Zero);
@@ -25,7 +37,7 @@ namespace nsApp
 			collisionModel_.SetPosition(Vector3::Zero);
 			collisionModel_.SetRotation(Quaternion::Identity);
 			collisionModel_.SetScale(Vector3(STAGE_SCALE, STAGE_SCALE, STAGE_SCALE));
-			collisionModel_	.Update();
+			collisionModel_.Update();
 
 			/** 地面用モデル読み込み */
 			groundModel_.Init("Assets/modelData/stage/FirstStage/Ground.tkm", nullptr, 0, enModelUpAxisZ);
@@ -42,14 +54,10 @@ namespace nsApp
 			/** 地面用モデル */
 			groundCollision_.Release();
 			groundCollision_.CreateFromModel(groundModel_.GetModel(), groundModel_.GetModel().GetWorldMatrix());
-		}
 
-
-		Stage::~Stage()
-		{
-			/** 静的コリジョンを解放 */
-			stageColision_.Release();
-			groundCollision_.Release();
+			/* コールフラグを設定。*/
+			isBuilt_ = true;
+			return true;
 		}
 
 
