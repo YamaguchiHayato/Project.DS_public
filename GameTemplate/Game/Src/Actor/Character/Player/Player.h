@@ -1111,7 +1111,7 @@ namespace nsApp
 			 * @param vShotDir  弾の向き。
 			 * @param bHeadShot 頭に当たったか。
 			 */
-			void DealBulletDamage(CommonEnemy* pEnemy, int iDamage, const Vector3& vHitPoint, const Vector3& vShotDir, bool bHeadShot);
+			void DealBulletDamage(IEnemy* pEnemy, int iDamage, const Vector3& vHitPoint, const Vector3& vShotDir, bool bHeadShot);
 	
 			/**
 			 * @brief デバッグ用。メディキット・パイプ爆弾・鎮痛剤を1つずつ持たせる。

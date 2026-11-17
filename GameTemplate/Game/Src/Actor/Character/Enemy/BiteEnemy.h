@@ -6,6 +6,7 @@
 #include "Src/Actor/Character/Enemy/Transition/EnemyTransition.h"
 #include "Src/System/RayTest/SightCheck.h"
 #include "Src/Data/EnemyStatus.h"
+#include "EnemyHitFlash.h"
 
 namespace nsApp
 {
@@ -67,6 +68,32 @@ namespace nsApp
 			{
 				/* プール待機中なら true。*/
 				return poolInactive_;
+			}
+
+			/**
+			 * @brief モデルの種類を返す。
+			 * @return それぞれのゾンビンの種類。
+			 */
+			CharacterModelType GetModelType() const override
+			{
+				return CharacterModelType::Bite;	// Bomber / Bite は各自の型
+			}
+
+			/**
+			 * @brief 
+			 */
+			void NotifyHitFlash() override 
+			{
+				hitFlash_.Notify(); 
+			}
+
+			/**
+			 * @brief 
+			 * @param deltaTime 
+			 */
+			void UpdateHitFlash(float deltaTime) override 
+			{
+				hitFlash_.Update(stModel_, deltaTime); 
 			}
 
 
@@ -199,7 +226,7 @@ namespace nsApp
 			 * @details 移動処理側の座標にも反映しないと、次のフレームで元に戻る。
 			 * @param pos 設定する位置。
 			 */
-			void SetPosition(const Vector3& pos)
+			void SetPosition(const Vector3& pos) override
 			{
 				/* 自分と移動処理の両方へ位置を書く。*/
 				position_ = pos;
@@ -385,6 +412,7 @@ namespace nsApp
 			bool knockBackFinished_ = false; //! ノックバック終了。
 			bool poolInactive_ = true; //! プール待機中か。
 			bool vomitAnimStarted_ = false; //! 吐くモーションを再生したか。
+			EnemyHitFlash hitFlash_; //! ヒットフラッシュ。
 		};
 	}
 }

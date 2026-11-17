@@ -64,6 +64,8 @@ namespace nsApp
 				L"ウィンドウサイズ", L"ウィンドウの大きさを設定します。\n次回起動時に反映されます。", WINDOW_CHOICES },
 			{ OptionTab::Video, OptionRowType::Choice, SettingCategory::Video, ToItem(VideoItem::MotionBlur), 1.0f,
 				L"モーションブラー", L"視点を動かしたときの残像を設定します。\n酔いやすい場合は OFF にしてください。", ON_OFF_CHOICES },
+			{ OptionTab::Video, OptionRowType::Choice, SettingCategory::Video, ToItem(VideoItem::BloodEffect), 1.0f,
+				L"流血表現", L"敵を倒したときの流血効果を設定します。\nON にするとより血しぶきが見えるようになります。", ON_OFF_CHOICES },
 			{ OptionTab::Video, OptionRowType::Choice, SettingCategory::Video, ToItem(VideoItem::FrameRate), 1.0f,
 				L"フレームレート上限", L"1秒あたりの描画回数の上限を設定します。", FRAME_RATE_CHOICES },
 
