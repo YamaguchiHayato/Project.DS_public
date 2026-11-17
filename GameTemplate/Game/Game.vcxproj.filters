@@ -106,6 +106,18 @@
     <Filter Include="Src\UI\Option">
       <UniqueIdentifier>{57e77458-25e0-4fc0-9c9d-435569bb298e}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\System\JobSystem">
+      <UniqueIdentifier>{a8d26b9d-bef1-43a7-b75c-94596e3b01d8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\System\RayTest">
+      <UniqueIdentifier>{cc9e3cf1-3cb1-4dc1-aaa9-53773eaba397}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\Build">
+      <UniqueIdentifier>{44becd5c-4611-45f8-86c5-8f695ce500ff}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\UI\Loading">
+      <UniqueIdentifier>{4c47072e-fe09-42f7-856f-1e0c6c6b8747}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -267,12 +279,6 @@
     </ClCompile>
     <ClCompile Include="Src\Scene\Debug\DebugShootingRangeScene.cpp">
       <Filter>Src\Scene\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="Src\System\RayTest\RaycastQuery.cpp">
-      <Filter>Src\System</Filter>
-    </ClCompile>
-    <ClCompile Include="Src\System\RayTest\SightCheck.cpp">
-      <Filter>Src\System</Filter>
     </ClCompile>
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyDeadState.cpp">
       <Filter>Src\Actor\Character\Enemy\State</Filter>
@@ -436,6 +442,27 @@
     </ClCompile>
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyMeleeState.cpp">
       <Filter>Src\Actor\Character\Enemy\State</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\System\RayTest\RaycastQuery.cpp">
+      <Filter>Src\System\RayTest</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\System\RayTest\SightCheck.cpp">
+      <Filter>Src\System\RayTest</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\System\JobSystem\JobQueue.cpp">
+      <Filter>Src\System\JobSystem</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\System\LoadingLog.cpp">
+      <Filter>Src\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Scene\LoadingScene.cpp">
+      <Filter>Src\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Build\InGameLoader.cpp">
+      <Filter>Src\Build</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UI\Loading\LoadingCircleSweep.cpp">
+      <Filter>Src\UI\Loading</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -610,12 +637,6 @@
     </ClInclude>
     <ClInclude Include="Src\Scene\Debug\DebugShootingRangeScene.h">
       <Filter>Src\Scene\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="Src\System\RayTest\RaycastQuery.h">
-      <Filter>Src\System</Filter>
-    </ClInclude>
-    <ClInclude Include="Src\System\RayTest\SightCheck.h">
-      <Filter>Src\System</Filter>
     </ClInclude>
     <ClInclude Include="Src\Actor\Character\Enemy\State\EnemyDeadState.h">
       <Filter>Src\Actor\Character\Enemy\State</Filter>
@@ -818,6 +839,30 @@
     </ClInclude>
     <ClInclude Include="Src\Actor\Character\Enemy\State\EnemyMeleeState.h">
       <Filter>Src\Actor\Character\Enemy\State</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\System\RayTest\RaycastQuery.h">
+      <Filter>Src\System\RayTest</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\System\RayTest\SightCheck.h">
+      <Filter>Src\System\RayTest</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\System\JobSystem\JobQueue.h">
+      <Filter>Src\System\JobSystem</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\System\JobSystem\JobHandle.h">
+      <Filter>Src\System\JobSystem</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\System\LoadingLog.h">
+      <Filter>Src\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Scene\LoadingScene.h">
+      <Filter>Src\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Build\InGameLoader.h">
+      <Filter>Src\Build</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\UI\Loading\LoadingCircleSweep.h">
+      <Filter>Src\UI\Loading</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

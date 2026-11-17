@@ -84,6 +84,15 @@ namespace nsApp
 			void RenderWeapon(RenderContext& rc);
 
 			/**
+			 * @brief 見た目用モデルだけを読み込む。Loading 中のメインスレッドから呼ぶ。
+			 * @param stStatus player.json の内容。
+			 * @param vPosition 仮の位置（あとで SetPosition し直してよい）。
+			 * @note  すでに読んでいれば何もしない。
+			 */
+			void BindModels(const nsData::PlayerStatus& status, const  Vector3& vPosition);
+
+
+			/**
 			 * @brief 体モデルの表示サイズを取得する。
 			 */
 			inline float GetBodyModelSize() const
@@ -125,6 +134,11 @@ namespace nsApp
 			{
 				return viewModel_.GetMuzzlePosition(iIndex, vOutPosition);
 			}
+
+			/**
+			 * @brief BindModels 済みか。
+			 */
+			bool IsModelsBound() const { return isModelsBound_; }
 
 
 		private:
@@ -273,6 +287,7 @@ namespace nsApp
 			bool bDrawDualWeapon_ = false;			//! このフレーム、左手ぶんを描くか。
 
 			PlayerViewModel viewModel_;				//! 一人称で見える腕(MMDモデル)。読み込めなければ銃だけを画面に出す。
+			bool isModelsBound_ = false; //! BindModels 済みか。
 		};
 	}
 }

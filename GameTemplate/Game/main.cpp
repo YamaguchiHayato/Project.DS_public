@@ -2,11 +2,19 @@
 #include "system/system.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/InputObserver.h"
+#include "Src/System/JobSystem/JobQueue.h"
+#include "Src/System/LoadingLog.h"
+
 #include "Game.h"
 #include "../System/GraphicSetting/Src/GraphicsSetting.h"
 
 // K2EngineLowのグローバルアクセスポイント。
 K2EngineLow* g_k2EngineLow = nullptr;
+
+namespace
+{
+	const auto THREAD_NUM = 2;	// 今回あつかうスレッド数。 
+}
 
 
 // =====================================================================
@@ -64,12 +72,17 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 	srand(static_cast<unsigned int>(time(nullptr)));
 
 	// ゲームの初期化。
-	InitGame(hInstance, hPrevInstance, lpCmdLine, nCmdShow, TEXT("RUST GUB BULLET REQUIEM_Window"));
-	
+	InitGame(hInstance, hPrevInstance, lpCmdLine, nCmdShow, TEXT("RUST GUN BULLET REQUIEM_Window"));
+
 	// k2EngineLowの初期化。
 	g_k2EngineLow = new K2EngineLow();
 	g_k2EngineLow->Init(g_hWnd, FRAME_BUFFER_W, FRAME_BUFFER_H);
 
+	// ジョブシステムの初期化。
+	// 今回のスレッド数は4本で起動する。
+	nsApp::nsSystem::nsLog::LoadingLog::Start();	// ログ出力スレッドを起動する。
+	nsApp::nsSystem::nsLog::LoadingLog::Push("LoadingLog start");
+	nsApp::nsJob::JobQueue::GetInstance().Startup(THREAD_NUM);
 
 	// ゲームフローを生成。
 	NewGO<nsApp::nsScene::GameFlow>(0, "gameFlow");
@@ -81,6 +94,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 
 		// 入力管理の更新処理を呼び出す。
 		nsApp::nsData::InputObserver::Get().BeginFrame();
+
+		// ジョブシステムの更新処理を呼び出す →　メインスレッド専用の処理を 8ms まで進行。
+		nsApp::nsJob::JobQueue::GetInstance().PumpMain();
 
 		// ゲームオブジェクトマネージャーの更新処理を呼び出す。
 		g_k2EngineLow->ExecuteUpdate();
@@ -126,6 +142,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 		g_k2EngineLow->EndFrame();
 	}
 
+	// ゲームの終了処理。
+	nsApp::nsJob::JobQueue::GetInstance().Shutdown();
 	delete g_k2EngineLow;
 
 	return 0;
