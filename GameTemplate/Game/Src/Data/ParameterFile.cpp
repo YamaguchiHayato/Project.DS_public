@@ -144,6 +144,19 @@ namespace nsApp
 		}
 
 
+		bool ParameterFile::HasArray(const char* pKey) const
+		{
+			const nlohmann::json* pCurrent = pImpl_->GetCurrent();
+
+			/* 現在位置が無ければ書かれていない扱い。*/
+			if (pCurrent == nullptr)
+				return false;
+
+			const auto it = pCurrent->find(pKey);
+			return it != pCurrent->end() && it->is_array();
+		}
+
+
 		float ParameterFile::GetFloat(const char* pKey, float fDefault) const
 		{
 			/* 現在位置が無い、またはキーが無ければ既定値。*/

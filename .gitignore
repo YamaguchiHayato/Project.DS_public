@@ -456,3 +456,8 @@ GameTemplate/Game/Assets/data/*.json.bak
 
 # --- Claude Code のワークツリー・セッション管理用（リポジトリに含めない） ---
 .claude/
+
+# 自分用の設定と素材(ウイニングライブの曲・モーションなど、リポジトリに入れないもの)。
+# Assets/data/winningLive.local.json・liveLight.local.json は、あれば本体の json の上から読む。
+*.local.json
+GameTemplate/Game/Assets/local/

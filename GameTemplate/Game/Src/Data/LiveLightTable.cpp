@@ -6,7 +6,9 @@
 
 namespace
 {
-	const char* sLiveLightFilePath_ = "Assets/data/liveLight.json";	//! 設定のファイル。
+	const char* sLiveLightFilePath_ = "Assets/data/liveLight.json";				//! 設定のファイル(リポジトリで共有する)。
+	const char* sLiveLightLocalFilePath_ = "Assets/data/liveLight.local.json";	//! 自分用の上書き(.gitignore 済み。無くてよい)。
+	const char* sLocalEnabledKey_ = "enabled";		//! 自分用の上書きを使うか(local の中に書く。省略で使う)。
 	const char* sStageNodeName_ = "stage";			//! ステージの見た目。
 	const char* sWallNodeName_ = "wall";			//! 奥の LED ウォール(stage の中)。
 	const char* sKeyLightNodeName_ = "keyLight";	//! 踊り手に当てる光。
@@ -197,12 +199,38 @@ namespace nsApp
 			stStatus.vecRigs_ = MakeDefaultRigs();
 
 			ParameterFile stFile;
-			if (!stFile.Load(sLiveLightFilePath_))
-			{
+			if (stFile.Load(sLiveLightFilePath_))
+				ApplyFile(stFile, stStatus);
+			else
 				DebugPrintW(L"[LiveLightTable] liveLight.json を読めないので既定値を使います。\n");
-				return stStatus;
+
+			/*
+			 * 自分用の上書き。書いた項目だけ差し替える(曲に合わせた bpm やきっかけを手元だけで変えるため)。
+			 * "enabled": false なら丸ごと無視する(ファイルを残したまま、発表用の設定に戻せるように)。
+			 */
+			ParameterFile stLocalFile;
+			if (stLocalFile.Load(sLiveLightLocalFilePath_))
+			{
+				if (stLocalFile.GetBool(sLocalEnabledKey_, true))
+				{
+					DebugPrintW(L"[LiveLightTable] liveLight.local.json で上書きします。\n");
+					ApplyFile(stLocalFile, stStatus);
+				}
+				else
+				{
+					DebugPrintW(L"[LiveLightTable] liveLight.local.json は enabled: false なので使いません。\n");
+				}
 			}
 
+			/* きっかけは時刻の順に並べ直しておく。*/
+			std::stable_sort(stStatus.vecCues_.begin(), stStatus.vecCues_.end(), [](const LiveLightCue& a, const LiveLightCue& b) { return a.fTime_ < b.fTime_; });
+
+			return stStatus;
+		}
+
+
+		void LiveLightTable::ApplyFile(ParameterFile& stFile, LiveLightStatus& stStatus)
+		{
 			/* 拍。*/
 			stStatus.fBpm_ = (std::max)(1.0f, stFile.GetFloat("bpm", stStatus.fBpm_));
 			stStatus.fBeatOffset_ = stFile.GetFloat("beatOffset", stStatus.fBeatOffset_);
@@ -268,6 +296,9 @@ namespace nsApp
 			{
 				stStatus.bIsEffectEnabled_ = stFile.GetBool("enabled", stStatus.bIsEffectEnabled_);
 				stStatus.fEffectIntensity_ = stFile.GetFloat("intensity", stStatus.fEffectIntensity_);
+				/* 書かれていれば(空の配列でも)丸ごと置き換える。空なら自動の演出に任せる。*/
+				if (stFile.HasArray(sCuesNodeName_))
+					stStatus.vecEffects_.clear();
 				const int iEffectCount = stFile.GetArraySize(sCuesNodeName_);
 				for (int i = 0; i < iEffectCount; i++)
 				{
@@ -310,7 +341,9 @@ namespace nsApp
 				}
 			}
 
-			/* きっかけ。時刻の順に並べ直しておく。*/
+			/* きっかけ。書かれていれば(空の配列でも)丸ごと置き換える。空なら bpm からの自動の演出になる。*/
+			if (stFile.HasArray(sCuesNodeName_))
+				stStatus.vecCues_.clear();
 			const int iCueCount = stFile.GetArraySize(sCuesNodeName_);
 			for (int i = 0; i < iCueCount; i++)
 			{
@@ -322,9 +355,6 @@ namespace nsApp
 				stFile.Leave();
 				stStatus.vecCues_.push_back(stCue);
 			}
-			std::stable_sort(stStatus.vecCues_.begin(), stStatus.vecCues_.end(), [](const LiveLightCue& a, const LiveLightCue& b) { return a.fTime_ < b.fTime_; });
-
-			return stStatus;
 		}
 	}
 }

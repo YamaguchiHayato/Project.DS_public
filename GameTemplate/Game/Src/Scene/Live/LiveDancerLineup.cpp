@@ -7,7 +7,7 @@
 
 namespace
 {
-	const float fMotionFramePerSecond_ = 30.0f;	//! VMD のフレームの基準。秒へ直すのに使う。
+	const float fMotionFramePerSecond_ = 30.0f;	//! PMXRender::SyncToMusicTime が秒をフレーム番号へ直すときの基準(MMD の 30fps)。
 	const float fInitBudgetMs_ = 8.0f;			//! 1フレームで描画の初期化に使ってよい時間(ミリ秒)。
 	const float fPumpBudgetMs_ = 6.0f;			//! 1フレームでテクスチャの転送と物理の初期化に使ってよい時間(ミリ秒)。
 	const float fDefaultModelHeight_ = 20.0f;	//! 背丈を測れなかったときの背丈(MMD の単位)。
@@ -202,7 +202,12 @@ namespace nsApp
 					continue;
 
 				const float fMotionSecond = (std::max)(0.0f, (std::min)(fSecond - pDancer->fMotionDelay_, pDancer->fMotionEndSecond_));
-				pDancer->stRender_.SyncToMusicTime(fMotionSecond);
+
+				/*
+				 * SyncToMusicTime は秒を 30fps のフレーム番号に直す作り。
+				 * 60fps で作った VMD はフレーム番号が倍なので、そのぶん秒を伸ばして渡す。
+				 */
+				pDancer->stRender_.SyncToMusicTime(fMotionSecond * (pDancer->fMotionFps_ / fMotionFramePerSecond_));
 			}
 		}
 
@@ -338,6 +343,7 @@ namespace nsApp
 		{
 			sDefaultModelPath_ = stStatus.sDefaultModelPath_;
 			sDefaultMotionPath_ = stStatus.sDefaultMotionPath_;
+			fDefaultMotionFps_ = stStatus.fDefaultMotionFps_;
 
 			const int iCount = (std::max)(1, (std::min)(stStatus.iDancerCount_, nsData::WinningLiveTable::iMaxDancerCount_));
 			int iAutoIndex = 0;
@@ -351,8 +357,11 @@ namespace nsApp
 				const nsData::LiveDancerStatus stWritten = (i < static_cast<int>(stStatus.vecDancers_.size())) ? stStatus.vecDancers_[i] : nsData::LiveDancerStatus();
 				pDancer->sModelPath_ = stWritten.sModelPath_.empty() ? sDefaultModelPath_ : stWritten.sModelPath_;
 				pDancer->sMotionPath_ = stWritten.sMotionPath_.empty() ? sDefaultMotionPath_ : stWritten.sMotionPath_;
+				pDancer->fMotionFps_ = (stWritten.fMotionFps_ > 0.0f) ? stWritten.fMotionFps_ : fDefaultMotionFps_;
 				pDancer->fTurnDegree_ = stWritten.fTurnDegree_;
 				pDancer->fMotionDelay_ = stWritten.fMotionDelay_;
+				pDancer->sFaceMotionPath_ = stWritten.sFaceMotionPath_;
+				pDancer->bIsIkEnabled_ = stWritten.bHasIk_ ? stWritten.bIsIkEnabled_ : stStatus.bIsDefaultIkEnabled_;
 
 				/* 位置が書かれていなければ、自動の並び(前から1人・3人・5人…)の空いている所に立たせる。*/
 				if (stWritten.bHasPosition_)
@@ -393,6 +402,8 @@ namespace nsApp
 					mapModel[pDancer->sModelPath_] = std::make_unique<LoadedModel>();
 				if (mapMotion.count(pDancer->sMotionPath_) == 0)
 					mapMotion[pDancer->sMotionPath_] = std::make_unique<LoadedMotion>();
+				if (!pDancer->sFaceMotionPath_.empty() && mapMotion.count(pDancer->sFaceMotionPath_) == 0)
+					mapMotion[pDancer->sFaceMotionPath_] = std::make_unique<LoadedMotion>();
 			}
 
 			/* 違うファイルどうしは並列に読む。モデルはテクスチャも先読みしておく(メインスレッドでは転送だけになる)。*/
@@ -456,11 +467,22 @@ namespace nsApp
 					{
 						DebugPrint("[LiveDancerLineup] 踊りを読めないので既定の踊りにする: %s\n", pDancer->sMotionPath_.c_str());
 						pMotion = pDefaultMotion;
+						pDancer->fMotionFps_ = fDefaultMotionFps_;
 					}
 					if (pMotion->bIsLoaded_)
 					{
 						pDancer->stMotion_ = pMotion->stMotion_;
 						pDancer->bHasMotion_ = true;
+					}
+
+					/* 表情を重ねる(表情の VMD はモーフだけが入っている)。読めなければ踊りだけで出す。*/
+					if (pDancer->bHasMotion_ && !pDancer->sFaceMotionPath_.empty())
+					{
+						const LoadedMotion* pFace = mapMotionView.at(pDancer->sFaceMotionPath_).get();
+						if (pFace->bIsLoaded_)
+							pDancer->stMotion_.Merge(pFace->stMotion_);
+						else
+							DebugPrint("[LiveDancerLineup] 表情を読めないので重ねない: %s\n", pDancer->sFaceMotionPath_.c_str());
 					}
 				});
 
@@ -493,9 +515,10 @@ namespace nsApp
 				{
 					stDancer.stRender_.AttachVMD(&stDancer.stMotion_);
 					const float fEndFrame = stDancer.stRender_.GetVMDEndFrameDebug();
-					stDancer.fMotionEndSecond_ = (fEndFrame > 0.0f) ? (fEndFrame / fMotionFramePerSecond_) : 0.0f;
+					stDancer.fMotionEndSecond_ = (fEndFrame > 0.0f) ? (fEndFrame / stDancer.fMotionFps_) : 0.0f;
 				}
 				stDancer.stRender_.SetEnableCameraVMD(false);
+				stDancer.stRender_.SetIKEnabled(stDancer.bIsIkEnabled_);
 				stDancer.stRender_.SetMotionBlurEnable(false);
 				stDancer.stRender_.SetAnimPlaySpeed(1.0f);
 				stDancer.stRender_.SetRootTransform(stDancer.vPosition_, MakeTurnY(stDancer.fTurnDegree_));
