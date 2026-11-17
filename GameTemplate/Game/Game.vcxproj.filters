@@ -178,6 +178,9 @@
     <ClCompile Include="Src\Data\LiveLightTable.cpp">
       <Filter>Src\Data</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Scene\Live\LiveCameraMotion.cpp">
+      <Filter>Src\Scene\Live</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Scene\Live\LiveLightShow.cpp">
       <Filter>Src\Scene\Live</Filter>
     </ClCompile>
@@ -507,6 +510,9 @@
     </ClInclude>
     <ClInclude Include="Src\Data\LiveLightTable.h">
       <Filter>Src\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Scene\Live\LiveCameraMotion.h">
+      <Filter>Src\Scene\Live</Filter>
     </ClInclude>
     <ClInclude Include="Src\Scene\Live\LiveLightShow.h">
       <Filter>Src\Scene\Live</Filter>
