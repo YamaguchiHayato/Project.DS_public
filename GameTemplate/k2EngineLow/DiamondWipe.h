@@ -30,6 +30,11 @@ namespace nsK2EngineLow {
             m_position = pos;
         }
 
+        // 乗算カラー設定（白い画像に色を掛けて、好きな色の幕にする）
+        void SetMulColor(const Vector4& mulColor) {
+            m_sprite.SetMulColor(mulColor);
+        }
+
     private:
         // IRenderの仮想関数実装（レンダリングエンジンから呼ばれる）
         void OnRender2D(RenderContext& rc) override {

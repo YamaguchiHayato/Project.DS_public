@@ -3,6 +3,7 @@
 #include "Src/Scene/GameFlow.h"
 #include "Src/Rule/MatchScore.h"
 #include "Src/InputObserver.h"
+#include "Src/Scene/Live/LiveTransition.h"
 
 
 namespace
@@ -82,17 +83,23 @@ namespace nsApp
 
 		void ResultScene::ApplyResultCommand(nsUI::EnResultCommand enCommand)
 		{
-			if (pGameFlow_ == nullptr)
+			if (pGameFlow_ == nullptr || bIsLeaving_)
 				return;
 
 			switch (enCommand)
 			{
 			case nsUI::EnResultCommand::WinningLive:
-				pGameFlow_->ChangeScene(EnSceneID::WinningLive);
+			{
+				/* ダイヤモンドワイプで閉じてからライブへ。ライブの読み込みの間はローディング表示を出す。*/
+				LiveTransition* pTransition = NewGO<LiveTransition>(LiveTransition::iPriority_, LiveTransition::sObjectName_);
+				pTransition->Begin(pGameFlow_, EnSceneID::WinningLive, false);
+				bIsLeaving_ = true;
 				break;
+			}
 
 			case nsUI::EnResultCommand::Title:
 				pGameFlow_->ChangeScene(EnSceneID::Title);
+				bIsLeaving_ = true;
 				break;
 
 			default:

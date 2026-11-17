@@ -13,7 +13,8 @@ namespace nsApp
 		/**
 		 * @file   WinningLiveScene.h
 		 * @brief  ウイニングライブ。クリアしたあと、リザルトから進んで最大90人を踊らせる。
-		 *         曲(または、いちばん長い踊り)を最後まで流すか Enter でタイトルへ戻る。
+		 *         曲と全員の踊りが終わったら終演(決めポーズ・白い全灯・締めの特効・歓声・カメラを引く・照明を落とす)をして、
+		 *         暗転してタイトルへ戻る。途中で Enter を押すと、暗転してタイトルへ戻る。
 		 * @author Izumida Kiryu
 		 * @date   2026/11/10
 		 * @note   誰が・何を・どこで踊るかは Assets/data/winningLive.json で決める(入るたびに読み直す)。
@@ -37,6 +38,34 @@ namespace nsApp
 			bool Start() override;
 			void Update() override;
 			void Render(RenderContext& rc) override;
+
+			/**
+			 * @brief 踊り手と曲の読み込みが終わったか(LiveTransition が開くのを待つのに使う)。
+			 */
+			inline bool IsLoadingFinished() const
+			{
+				return bIsLoadFinished_;
+			}
+
+			/**
+			 * @brief 描画の準備まで終わった踊り手の数(ローディング表示に使う)。
+			 */
+			inline int GetReadyCount() const
+			{
+				return stLineup_.GetReadyCount();
+			}
+
+			/**
+			 * @brief 踊り手の数。
+			 */
+			inline int GetDancerCount() const
+			{
+				return stLineup_.GetDancerCount();
+			}
+
+
+		public:
+			static constexpr const char* sObjectName_ = "winningLiveScene";	//! ゲームオブジェクトの名前(GameFlow の NewGO と同じにすること)。
 
 
 		private:
@@ -62,14 +91,54 @@ namespace nsApp
 
 			/**
 			 * @brief 曲の時刻に合わせて踊りを進める。
-			 * @return ライブが終わったら true。
+			 * @return 曲と全員の踊りが終わったら true。
 			 */
 			bool UpdateLive();
+
+			/**
+			 * @brief その時刻に合わせて、踊り・照明・フォロースポットを動かす(ライブ中も終演中も)。
+			 * @param fSecond         曲の頭からの秒数。
+			 * @param bUseCameraMotion カメラのモーションでカメラを動かすか(終演中はシーンがカメラを引くので false)。
+			 */
+			void ApplyLiveTime(float fSecond, bool bUseCameraMotion);
 
 			/**
 			 * @brief フォロースポットで追うセンターの人の位置を照明へ渡す。
 			 */
 			void UpdateLeadPositions();
+
+			/**
+			 * @brief 全員が入る正面のカメラの位置と注視点を求める。
+			 * @param fBackRate     引く距離の倍率(1 でライブの正面のカメラと同じ)。
+			 * @param vOutEye       カメラの位置。
+			 * @param vOutTarget    注視点。
+			 */
+			void CalcFrontShot(float fBackRate, Vector3& vOutEye, Vector3& vOutTarget) const;
+
+			/**
+			 * @brief 終演を始める(白い全灯・締めの特効・歓声・カメラを引き始める)。
+			 */
+			void BeginEnding();
+
+			/**
+			 * @brief 終演を進める。照明と歓声を落とし終えたら暗転を始める。
+			 */
+			void UpdateEnding(float fDeltaTime);
+
+			/**
+			 * @brief 暗転を始める。曲と歓声も一緒に小さくする。
+			 */
+			void BeginFadeOut();
+
+			/**
+			 * @brief 暗転を進め、真っ暗になったらタイトルへ切り替える。
+			 */
+			void UpdateFadeOut(float fDeltaTime);
+
+			/**
+			 * @brief 曲と歓声の音量に倍率を掛ける(1 で設定どおり)。
+			 */
+			void SetSoundRate(float fMusicRate, float fCheerRate);
 
 
 		private:
@@ -80,18 +149,52 @@ namespace nsApp
 			LiveLightShow stLightShow_;				//! 照明。
 			std::vector<Vector3> vecLeadPositions_;	//! フォロースポットで追う人の位置(毎フレーム使い回す)。
 			LiveCameraMotion stCameraMotion_;		//! カメラのモーション(cameraMotion)。読めなければ正面の固定カメラ。
-			bool bIsLiveStarted_ = false;			//! ライブを始めたか(読み込みが終わったか)。
 
 			/* 曲。*/
 			int iMusicWaveNumber_ = -1;				//! 曲を登録した波形の番号。曲が無ければ -1。
 			std::thread stMusicLoadThread_;			//! 曲(wav)を読む裏のスレッド。
 			std::atomic<bool> bIsMusicLoaded_ = false;	//! 曲を読み終えたか(読めなかったときも true)。
 			SoundSource* pMusic_ = nullptr;			//! 流している曲。曲が無ければ nullptr。
-			float fPrevMusicSecond_ = 0.0f;			//! 前のフレームの曲の時刻。終わり際に時刻が0へ戻るのを見分ける。
 
 			/* 踊りの進み。*/
 			Stopwatch stLiveClock_;					//! 曲が無いときに踊りを進める時計。
-			float fLiveEndSecond_ = 0.0f;			//! 曲が無いときの終わり(いちばん遅く踊り終わる時刻)。
+			float fLiveEndSecond_ = 0.0f;			//! いちばん遅く踊り終わる時刻(曲の頭から)。
+			float fLiveSecond_ = 0.0f;				//! 今の曲の頭からの秒数。曲が終わったあとも、終演の間はフレームの時間で進める。
+
+			/**
+			 * @enum EnPhase
+			 * @brief ライブの段階。
+			 */
+			enum class EnPhase : uint8_t
+			{
+				Loading,	//! 読み込み中。
+				Live,		//! 踊っている。
+				Ending,		//! 終演(決めポーズ・全灯・カメラを引く・照明を落とす)。
+				FadeOut,	//! 暗転中。
+				Leaving,	//! タイトルへの切り替えを予約した。
+			};
+			EnPhase enPhase_ = EnPhase::Loading;	//! 今の段階。
+			bool bIsLoadFinished_ = false;			//! 踊り手と曲の読み込みが終わったか(遷移の幕が開くのを待っている間も true)。
+
+			/* 終演。*/
+			float fEndingTimer_ = 0.0f;				//! 終演を始めてからの秒数。
+			Vector3 vEndingFromEye_;				//! 引き始めのカメラの位置。
+			Vector3 vEndingFromTarget_;				//! 引き始めの注視点。
+			Vector3 vEndingFromUp_;					//! 引き始めのカメラの上。
+			float fEndingFromViewAngle_ = 0.0f;		//! 引き始めの画角(ラジアン)。
+			Vector3 vEndingToEye_;					//! 引いた先のカメラの位置。
+			Vector3 vEndingToTarget_;				//! 引いた先の注視点。
+			int iCheerWaveNumber_ = -1;				//! 歓声を登録した波形の番号。無ければ -1。
+			SoundSource* pCheer_ = nullptr;			//! 鳴らしている歓声。
+			float fCheerRate_ = 1.0f;				//! 今の歓声の音量の倍率(暗転の始まりの値を控える)。
+
+			/* 暗転。*/
+			float fFadeTimer_ = 0.0f;				//! 暗転を始めてからの秒数。
+			float fFadeFromMusicRate_ = 1.0f;		//! 暗転を始めたときの曲の音量の倍率。
+			float fFadeFromCheerRate_ = 1.0f;		//! 暗転を始めたときの歓声の音量の倍率。
+			SpriteRender stFadeSprite_;				//! 画面全体を覆う黒い幕。
+			float fFadeAlpha_ = 0.0f;				//! 黒い幕の濃さ(0〜1)。
+			bool bIsFadeWithCameraMotion_ = false;	//! 暗転の間もカメラのモーションで動かすか(ライブの途中で抜けたとき)。
 
 			/* 文字。*/
 			FontRender stTitleFont_;		//! 左上の見出し。
@@ -107,7 +210,6 @@ namespace nsApp
 			float fSavedFar_ = 0.0f;		//! 来たときのカメラの奥の面。
 
 			float fInputGuardTimer_ = 0.0f;	//! リザルトで押した Enter で即抜けしないための受付猶予タイマー。
-			bool bIsLeaving_ = false;		//! タイトルへの切り替えを予約済みか(多重予約防止)。
 		};
 	}
 }

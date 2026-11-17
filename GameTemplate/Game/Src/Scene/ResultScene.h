@@ -45,6 +45,7 @@ namespace nsApp
 			nsUI::ResultCommandBar stCommandBar_;		//! 数え上げのあとに出す分岐のボタン。
 			bool bWon_ = false;							//! セーフルームへ着いたか。ウイニングライブを選べるかに使う。
 			bool bIsCommandBarReady_ = false;			//! 分岐のボタンを出したか。
+			bool bIsLeaving_ = false;					//! 行き先を決めたか(ライブへのワイプの間に、もう一度決めないように)。
 			float fInputGuardTimer_ = 0.0f;				//! 直前入力での即抜けを防ぐ受付猶予タイマー。
 		};
 	}

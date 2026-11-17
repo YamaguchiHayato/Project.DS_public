@@ -144,6 +144,15 @@ namespace
 	const float fAutoFinaleLeadSecond_ = 15.0f;		//! ライブの終わりの何秒前に、締めの紙吹雪を打つか。
 	const float fAutoFinaleMinSecond_ = 45.0f;		//! ライブがこれより短ければ締めの紙吹雪は打たない。
 
+	/* 終演(BeginFinale)。*/
+	const char* sFinaleColors_ = "#fff4e0";			//! 終演の全灯の色(少し暖かい白)。
+	/*
+	 * 終演の全灯の明るさ。全部の灯体が同時に白く光るので、ふだんのきっかけ(0.6〜1.0)より低くする。
+	 * 1.3 だとブルームで画面全体が真っ白に飛んだ(2026-11-17 の実機確認)。
+	 */
+	const float fFinaleIntensity_ = 0.4f;
+	const float fFinaleFade_ = 0.4f;				//! 終演の全灯へ切り替える秒数(曲の終わりに合わせて素早く)。
+
 	/* 特効。種類ごとの既定(liveLight.json の effects で書かなかった項目)。*/
 	struct EffectDefault
 	{
@@ -367,7 +376,7 @@ namespace nsApp
 				stBeam.direction = { stLook.vDirection_.x, stLook.vDirection_.y, stLook.vDirection_.z };
 				stBeam.length = stRig.fLength_;
 				stBeam.tanHalfAngle = stRig.bIsLaser_ ? 0.0f : tanf(Math::DegToRad(stRig.fBeamAngle_ * 0.5f));
-				stBeam.color = { stLook.vColor_.x, stLook.vColor_.y, stLook.vColor_.z, stLook.fIntensity_ * fBeamBrightness_ };
+				stBeam.color = { stLook.vColor_.x, stLook.vColor_.y, stLook.vColor_.z, stLook.fIntensity_ * fBeamBrightness_ * fDim_ };
 				stBeam.params = { stRig.fWidth_, stRig.fHeadSize_, stRig.bIsLaser_ ? 0.0f : 1.0f, stRig.bIsLaser_ ? StageLightRender::BEAM_KIND_LASER : StageLightRender::BEAM_KIND_CONE };
 			}
 
@@ -384,6 +393,42 @@ namespace nsApp
 			/* ペンライトを揺らす。*/
 			if (bIsPenlightRegistered_)
 				stPenlightRender_.Update(fDeltaTime);
+		}
+
+
+		void LiveLightShow::BeginFinale(float fSecond, bool bIsEffectEnabled)
+		{
+			if (!bIsBegun_)
+				return;
+
+			/* 全部のまとまりを、白い全灯で止める。時刻の順を保つため、足したあと並べ直す。*/
+			nsData::LiveLightCue stCue;
+			stCue.fTime_ = fSecond;
+			stCue.enPattern_ = nsData::EnLightPattern::Still;
+			stCue.vecColors_ = nsData::LiveLightTable::ParseColors(sFinaleColors_);
+			stCue.fIntensity_ = fFinaleIntensity_;
+			stCue.fFade_ = fFinaleFade_;
+			stStatus_.vecCues_.push_back(stCue);
+			std::stable_sort(stStatus_.vecCues_.begin(), stStatus_.vecCues_.end(), [](const nsData::LiveLightCue& a, const nsData::LiveLightCue& b) { return a.fTime_ < b.fTime_; });
+
+			/* 締めの特効。前後から紙吹雪、前から金テープ、前後から火花。*/
+			if (!bIsEffectEnabled)
+				return;
+
+			const auto AddEffect = [this, fSecond](nsData::EnLiveEffect enType, bool bIsBack)
+				{
+					nsData::LiveEffectCue stEffect;
+					stEffect.fTime_ = fSecond;
+					stEffect.enType_ = enType;
+					stEffect.bIsBack_ = bIsBack;
+					stStatus_.vecEffects_.push_back(stEffect);
+				};
+			AddEffect(nsData::EnLiveEffect::Confetti, false);
+			AddEffect(nsData::EnLiveEffect::Confetti, true);
+			AddEffect(nsData::EnLiveEffect::Tape, false);
+			AddEffect(nsData::EnLiveEffect::Sparks, false);
+			AddEffect(nsData::EnLiveEffect::Sparks, true);
+			BuildEffects();
 		}
 
 
@@ -790,6 +835,7 @@ namespace nsApp
 			const bool bIsBlackout = (pCue != nullptr) && pCue->enPattern_ == nsData::EnLightPattern::Blackout;
 			if (pCue != nullptr && pCue->bBeatFlash_)
 				fIntensity *= fBeatFlashBase_ + fBeatFlashPeak_ * expf(-Fraction(fBeat) * fBeatFlashDecay_);
+			fIntensity *= fDim_;
 
 			/* LED ウォールは今の色の並びの1つめと2つめ。*/
 			StageLightRender::Settings& stSettings = stStageRender_.GetSettings();
@@ -825,7 +871,7 @@ namespace nsApp
 
 			/* 正面: 顔が見えるよう、白い光をいつも少し当てておく(暗転中は弱める)。*/
 			const Vector3 vFrontPosition(fCenterX_, fStageHeight_ * 1.6f, fFrontZ_ - fDepth_ - 30.0f);
-			const float fFront = fKey * fKeyFrontRate_ * (bIsBlackout ? fKeyBlackoutRate_ : 1.0f);
+			const float fFront = fKey * fKeyFrontRate_ * (bIsBlackout ? fKeyBlackoutRate_ : 1.0f) * fDim_;
 			SetKeyLight(iKeyFrontSlot_, vFrontPosition, vKeyFrontColor_ * fFront);
 
 			/* 左右と後ろ: 今の色で当てる。暗転中は消す。*/

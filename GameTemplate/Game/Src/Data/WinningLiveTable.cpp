@@ -10,6 +10,8 @@ namespace
 	const char* sDancersNodeName_ = "dancers";		//! 1人ずつの設定の配列。
 	const char* sFormationNodeName_ = "formation";	//! 自動の並びの設定。
 	const char* sMusicNodeName_ = "music";			//! 曲の設定。
+	const char* sEndingNodeName_ = "ending";		//! 終演の設定。
+	const char* sCheerNodeName_ = "cheer";			//! 歓声の設定(ending の中)。
 
 	/**
 	 * @brief 1人ぶんの設定を読む。
@@ -73,6 +75,24 @@ namespace
 			stStatus.sMusicPath_ = stFile.GetString("path", stStatus.sMusicPath_.c_str());
 			stStatus.fMusicVolume_ = stFile.GetFloat("volume", stStatus.fMusicVolume_);
 			stStatus.fMusicOffset_ = stFile.GetFloat("offset", stStatus.fMusicOffset_);
+			stFile.Leave();
+		}
+
+		/* 終演。秒数は負にしない。*/
+		if (stFile.Enter(sEndingNodeName_))
+		{
+			stStatus.bIsEndingEnabled_ = stFile.GetBool("enabled", stStatus.bIsEndingEnabled_);
+			stStatus.fEndingWhiteSecond_ = (std::max)(0.0f, stFile.GetFloat("whiteSecond", stStatus.fEndingWhiteSecond_));
+			stStatus.fEndingDimSecond_ = (std::max)(0.0f, stFile.GetFloat("dimSecond", stStatus.fEndingDimSecond_));
+			stStatus.fEndingFadeSecond_ = (std::max)(0.0f, stFile.GetFloat("fadeSecond", stStatus.fEndingFadeSecond_));
+			stStatus.fEndingCameraBackRate_ = (std::max)(1.0f, stFile.GetFloat("cameraBackRate", stStatus.fEndingCameraBackRate_));
+			stStatus.bIsEndingEffectEnabled_ = stFile.GetBool("effects", stStatus.bIsEndingEffectEnabled_);
+			if (stFile.Enter(sCheerNodeName_))
+			{
+				stStatus.sCheerPath_ = stFile.GetString("path", stStatus.sCheerPath_.c_str());
+				stStatus.fCheerVolume_ = stFile.GetFloat("volume", stStatus.fCheerVolume_);
+				stFile.Leave();
+			}
 			stFile.Leave();
 		}
 
