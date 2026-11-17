@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "GameFlow.h"
 #include "InGameScene.h"
+#include "Src/Scene/LoadingScene.h"
 #include "Src/Scene/TitleScene.h"
 #include "Src/Scene/Debug/DebugPlayer.h"
 #include "Src/Scene/ResultScene.h"
@@ -64,6 +65,14 @@ namespace nsApp
 			mapSceneFactory_[MakeSceneKey(EnSceneID::Menu, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
 				{
 					MenuScene* pScene = NewGO<MenuScene>(0, "menuScene");
+					pScene->SetGameFlow(pGameFlow);
+					return pScene;
+				};
+
+			/* ローディングシーン。*/
+			mapSceneFactory_[MakeSceneKey(EnSceneID::Loading, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
+				{
+					LoadingScene* pScene = NewGO<LoadingScene>(0, "loadingScene");
 					pScene->SetGameFlow(pGameFlow);
 					return pScene;
 				};

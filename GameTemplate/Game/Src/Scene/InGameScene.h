@@ -73,6 +73,7 @@ namespace nsApp
 			 */
 			void UpdateResultJudge();
 
+
 		public:
 			/**
 			 * @brief 通知を受け取り、戦績(撃破数)を数える。
@@ -80,7 +81,12 @@ namespace nsApp
 			 */
 			void OnGameEvent(const nsEvent::GameEvent& stEvent) override;
 
+
 		private:
+			/**
+			 * @brief 操作キャラを生成する。
+			 */
+			void CreatePlayer();
 
 
 		private:
