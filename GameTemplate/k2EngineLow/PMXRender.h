@@ -154,6 +154,10 @@ namespace nsK2EngineLow {
         // カメラVMDの有効/無効を切り替える関数
         void SetEnableCameraVMD(bool enable) { m_enableCameraVMD = enable; }
 
+        // IK（足IKなど）を解くかどうか。false にすると、VMD の IK 設定に関係なく
+        // すべての IK を解かず、VMD の回転(FK)だけで姿勢を作る。「IK OFF」で作られたモーション用。
+        void SetIKEnabled(bool enable) { m_ikEnabled = enable; }
+
         // ★追加: 外部から明るさとボケを設定する関数
         void SetFilter(float brightness, float blur) {
             m_currentFilter = { brightness, blur, 0.0f, 0.0f };
@@ -277,6 +281,7 @@ namespace nsK2EngineLow {
         float m_rimStrength = 1.0f; // リムライトの強さ（キャラ=1.0, ステージ/地面=0に設定）
 
         bool m_enableCameraVMD = true; // デフォルトは有効
+        bool m_ikEnabled = true;       // IK を解くか（false で FK のみ）
         // ★追加: 現在のフィルター設定を保存する変数 (初期値: 明るさ1.0, ボケ0.0)
         DirectX::XMFLOAT4 m_currentFilter = { 1.0f, 0.0f, 0.0f, 0.0f };
 

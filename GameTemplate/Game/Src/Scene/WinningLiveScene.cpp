@@ -103,6 +103,7 @@ namespace nsApp
 			/* カメラを来たときの状態へ戻す。*/
 			g_camera3D->SetPosition(vSavedCameraPosition_);
 			g_camera3D->SetTarget(vSavedCameraTarget_);
+			g_camera3D->SetUp(vSavedCameraUp_);
 			g_camera3D->SetViewAngle(fSavedViewAngle_);
 			g_camera3D->SetNear(fSavedNear_);
 			g_camera3D->SetFar(fSavedFar_);
@@ -115,6 +116,7 @@ namespace nsApp
 			/* 書き換える前に、戻すためのカメラの値を控える。*/
 			vSavedCameraPosition_ = g_camera3D->GetPosition();
 			vSavedCameraTarget_ = g_camera3D->GetTarget();
+			vSavedCameraUp_ = g_camera3D->GetUp();
 			fSavedViewAngle_ = g_camera3D->GetViewAngle();
 			fSavedNear_ = g_camera3D->GetNear();
 			fSavedFar_ = g_camera3D->GetFar();
@@ -140,6 +142,13 @@ namespace nsApp
 			stStatus_ = nsData::WinningLiveTable::Load();
 			stLightStatus_ = nsData::LiveLightTable::Load();
 			stLineup_.Begin(stStatus_);
+
+			/* カメラのモーションは小さい(キーだけ)ので、ここで読み切る。*/
+			if (!stStatus_.sCameraMotionPath_.empty())
+			{
+				const float fCameraFps = (stStatus_.fCameraMotionFps_ > 0.0f) ? stStatus_.fCameraMotionFps_ : stStatus_.fDefaultMotionFps_;
+				stCameraMotion_.Load(stStatus_.sCameraMotionPath_, fCameraFps);
+			}
 			BeginLoadMusic();
 			return true;
 		}
@@ -223,6 +232,15 @@ namespace nsApp
 
 		void WinningLiveScene::SetUpCamera()
 		{
+			/* カメラのモーションがあれば、最初の位置に置く(以降は UpdateLive が曲の時刻で動かす)。*/
+			if (stCameraMotion_.IsValid())
+			{
+				g_camera3D->SetNear(fCameraNear_);
+				g_camera3D->SetFar(fCameraFar_);
+				stCameraMotion_.Apply(0.0f);
+				return;
+			}
+
 			/* 全員が立つ範囲と、いちばん高い背丈。*/
 			Vector3 vMin;
 			Vector3 vMax;
@@ -296,6 +314,7 @@ namespace nsApp
 					fPrevMusicSecond_ = fPlaySecond;
 
 				stLineup_.SyncTime(fPrevMusicSecond_ - stStatus_.fMusicOffset_);
+				stCameraMotion_.Apply(fPrevMusicSecond_ - stStatus_.fMusicOffset_);
 				UpdateLeadPositions();
 				stLightShow_.Update(fPrevMusicSecond_, g_gameTime->GetFrameDeltaTime());
 				return !pMusic_->IsPlaying();
@@ -305,6 +324,7 @@ namespace nsApp
 			stLiveClock_.Stop();
 			const float fElapsed = static_cast<float>(stLiveClock_.GetElapsed());
 			stLineup_.SyncTime(fElapsed);
+			stCameraMotion_.Apply(fElapsed);
 			UpdateLeadPositions();
 			stLightShow_.Update(fElapsed, g_gameTime->GetFrameDeltaTime());
 			return fLiveEndSecond_ > 0.0f && fElapsed >= fLiveEndSecond_;

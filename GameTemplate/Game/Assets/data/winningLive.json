@@ -22,6 +22,11 @@
 	"defaultModel": "Assets/modelData/title/player.pmx",        //! 既定のモデル(PMX)。
 	"defaultMotion": "Assets/modelData/title/Rabbit_Hole.vmd",  //! 既定の踊り(VMD)。
 	"defaultMotionFps": 30,                                     //! 踊りの VMD の1秒あたりのフレーム数。ふつうの MMD は 30、60fps 版の MMD で作ったものは 60。
+	"defaultIk": true,                                          //! 足などの IK を解くか。「IK OFF」で作られた踊りは false にする。
+
+	/* カメラ。cameraMotion が空か読めなければ、全員が入る正面の固定カメラ。*/
+	"cameraMotion": "",                                         //! カメラの VMD。曲の時刻で動かす(位置・向き・画角)。
+	"cameraMotionFps": 0,                                       //! カメラの VMD の1秒あたりのフレーム数。0 なら defaultMotionFps と同じ。
 
 	/* 位置が書かれていない人の並び。前から 1人・1+増分・1+増分×2…と後ろへ広がる列に並べる(増分2なら 1・3・5・7…)。*/
 	"formation": {
@@ -47,6 +52,8 @@
 	 *   "turn": 0.0             向き(度)。0 でカメラの方を向く。
 	 *   "delay": 0.0            踊り出しを遅らせる秒数。
 	 *   "motionFps": 60         踊りの VMD の1秒あたりのフレーム数。省略で defaultMotionFps。
+	 *   "faceMotion": "….vmd"   踊りに重ねる表情の VMD。モーフの名前がモデルと合うものだけ動く。
+	 *   "ik": false             足などの IK を解くか。省略で defaultIk。
 	 */
 	"dancers": [
 		{ "model": "Assets/modelData/title/player.pmx", "motion": "Assets/modelData/title/Rabbit_Hole.vmd" }	//! センター。@todo 用意したモデルと踊りに差し替える。

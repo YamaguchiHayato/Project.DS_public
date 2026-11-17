@@ -1319,6 +1319,7 @@ static DirectX::XMFLOAT4 EulerZXYToQuat(const DirectX::XMFLOAT3& rot)
 void PMXRender::SolveIK(std::vector<XMMATRIX>& globals, const std::unordered_map<std::string, bool>& ikStates)
 {
     if (!m_model) return;
+    if (!m_ikEnabled) return; // IK OFF のモーション: FK(VMD の回転)のまま使う
     auto& bones = const_cast<std::vector<PMXBone>&>(m_model->bones);
 
     // グローバル座標取得ヘルパ

@@ -20,6 +20,9 @@ namespace nsApp
 			float fTurnDegree_ = 0.0f;		//! 向き(度)。0 でカメラの方を向く。
 			float fMotionDelay_ = 0.0f;		//! 踊り出しを遅らせる秒数。列ごとにずらして波のように見せるときに使う。
 			float fMotionFps_ = 0.0f;		//! 踊りの VMD が1秒何フレームで作られているか。0 なら defaultMotionFps。
+			std::string sFaceMotionPath_;	//! 踊りに重ねる表情のモーション(VMD)。空なら重ねない。モーフ名がモデルと合うものだけ動く。
+			bool bIsIkEnabled_ = true;		//! 足などの IK を解くか。「IK OFF」で作られた踊りは false にする。
+			bool bHasIk_ = false;			//! ik が書かれていたか。書かれていなければ defaultIk。
 		};
 
 		/**
@@ -40,6 +43,11 @@ namespace nsApp
 			 * 60fps 版の MMD(改造版)で作られた VMD はフレーム番号が倍なので 60 にする(30 のままだと半分の速さになる)。
 			 */
 			float fDefaultMotionFps_ = 30.0f;
+			bool bIsDefaultIkEnabled_ = true;	//! dancers に ik が書かれていない人の IK。
+
+			/* カメラのモーション(VMD)。空か読めなければ、全員が入る正面の固定カメラ。曲の時刻で動かす。*/
+			std::string sCameraMotionPath_;
+			float fCameraMotionFps_ = 0.0f;		//! カメラの VMD の1秒あたりのフレーム数。0 なら defaultMotionFps。
 
 			/* 自動の並び。位置が書かれていない人は、前から1人・3人・5人…と後ろへ広がる列に並べる。*/
 			int iRowGrowth_ = 2;			//! 1列下がるごとに増やす人数。
