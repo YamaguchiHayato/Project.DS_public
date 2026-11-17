@@ -6,6 +6,8 @@ namespace nsApp
 {
 	namespace nsData
 	{
+		class ParameterFile;
+
 		/**
 		 * @enum  EnLightPattern
 		 * @brief 灯体の動き方(liveLight.json の cues の pattern)。
@@ -177,6 +179,17 @@ namespace nsApp
 			 * @return r, g, b を3つずつ並べたもの。
 			 */
 			static std::vector<float> ParseColors(const std::string& sText);
+
+
+		private:
+			/**
+			 * @brief 読み込んだファイルの内容で設定を上書きする。書かれていない項目は今の値のまま。
+			 * @param stFile   読み込んだファイル。
+			 * @param stStatus 上書きする設定。
+			 * @note  liveLight.json と自分用の liveLight.local.json の両方にこれを順に掛ける。
+			 *        rigs は1つ以上書かれていれば、cues と effects.cues は書かれていれば(空の配列でも)丸ごと置き換える。
+			 */
+			static void ApplyFile(ParameterFile& stFile, LiveLightStatus& stStatus);
 		};
 	}
 }

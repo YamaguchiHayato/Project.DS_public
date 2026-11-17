@@ -19,6 +19,7 @@ namespace nsApp
 			bool bHasPosition_ = false;		//! 位置が書かれていたか。
 			float fTurnDegree_ = 0.0f;		//! 向き(度)。0 でカメラの方を向く。
 			float fMotionDelay_ = 0.0f;		//! 踊り出しを遅らせる秒数。列ごとにずらして波のように見せるときに使う。
+			float fMotionFps_ = 0.0f;		//! 踊りの VMD が1秒何フレームで作られているか。0 なら defaultMotionFps。
 		};
 
 		/**
@@ -34,6 +35,11 @@ namespace nsApp
 			/* 全員共通の既定値。*/
 			std::string sDefaultModelPath_ = "Assets/modelData/title/player.pmx";		//! dancers にモデルが書かれていない人のモデル。
 			std::string sDefaultMotionPath_ = "Assets/modelData/title/Rabbit_Hole.vmd";	//! dancers にモーションが書かれていない人の踊り。
+			/*
+			 * 踊りの VMD が1秒何フレームで作られているか。ふつうの MMD は 30。
+			 * 60fps 版の MMD(改造版)で作られた VMD はフレーム番号が倍なので 60 にする(30 のままだと半分の速さになる)。
+			 */
+			float fDefaultMotionFps_ = 30.0f;
 
 			/* 自動の並び。位置が書かれていない人は、前から1人・3人・5人…と後ろへ広がる列に並べる。*/
 			int iRowGrowth_ = 2;			//! 1列下がるごとに増やす人数。

@@ -138,6 +138,7 @@ namespace nsApp
 				DirectX::XMFLOAT3 vPosition_ = { 0.0f, 0.0f, 0.0f };	//! 立つ位置。
 				float fTurnDegree_ = 0.0f;		//! 向き(度)。
 				float fMotionDelay_ = 0.0f;		//! 踊り出しを遅らせる秒数。
+				float fMotionFps_ = 30.0f;		//! 踊りの VMD の1秒あたりのフレーム数(60fps 版の MMD で作ったものは 60)。
 				bool bUsePhysics_ = false;		//! 髪やスカートの物理を動かすか。
 
 				/* 読み込んだもの(裏のスレッドで写す)。*/
@@ -187,6 +188,7 @@ namespace nsApp
 			std::vector<std::unique_ptr<Dancer>> vecDancers_;	//! 踊り手。PMXRender がモデルを指すので、動かないよう1人ずつ確保する。
 			std::string sDefaultModelPath_;				//! 読めなかった人の代わりのモデル。
 			std::string sDefaultMotionPath_;			//! 読めなかった人の代わりの踊り。
+			float fDefaultMotionFps_ = 30.0f;			//! 代わりの踊りの1秒あたりのフレーム数。
 
 			std::thread stLoadThread_;					//! ファイルを読む裏のスレッド。
 			std::atomic<bool> bIsDiskLoaded_ = false;	//! 裏のスレッドが読み終えたか。
