@@ -360,6 +360,8 @@ namespace nsApp
 				pDancer->fMotionFps_ = (stWritten.fMotionFps_ > 0.0f) ? stWritten.fMotionFps_ : fDefaultMotionFps_;
 				pDancer->fTurnDegree_ = stWritten.fTurnDegree_;
 				pDancer->fMotionDelay_ = stWritten.fMotionDelay_;
+				pDancer->sFaceMotionPath_ = stWritten.sFaceMotionPath_;
+				pDancer->bIsIkEnabled_ = stWritten.bHasIk_ ? stWritten.bIsIkEnabled_ : stStatus.bIsDefaultIkEnabled_;
 
 				/* 位置が書かれていなければ、自動の並び(前から1人・3人・5人…)の空いている所に立たせる。*/
 				if (stWritten.bHasPosition_)
@@ -400,6 +402,8 @@ namespace nsApp
 					mapModel[pDancer->sModelPath_] = std::make_unique<LoadedModel>();
 				if (mapMotion.count(pDancer->sMotionPath_) == 0)
 					mapMotion[pDancer->sMotionPath_] = std::make_unique<LoadedMotion>();
+				if (!pDancer->sFaceMotionPath_.empty() && mapMotion.count(pDancer->sFaceMotionPath_) == 0)
+					mapMotion[pDancer->sFaceMotionPath_] = std::make_unique<LoadedMotion>();
 			}
 
 			/* 違うファイルどうしは並列に読む。モデルはテクスチャも先読みしておく(メインスレッドでは転送だけになる)。*/
@@ -470,6 +474,16 @@ namespace nsApp
 						pDancer->stMotion_ = pMotion->stMotion_;
 						pDancer->bHasMotion_ = true;
 					}
+
+					/* 表情を重ねる(表情の VMD はモーフだけが入っている)。読めなければ踊りだけで出す。*/
+					if (pDancer->bHasMotion_ && !pDancer->sFaceMotionPath_.empty())
+					{
+						const LoadedMotion* pFace = mapMotionView.at(pDancer->sFaceMotionPath_).get();
+						if (pFace->bIsLoaded_)
+							pDancer->stMotion_.Merge(pFace->stMotion_);
+						else
+							DebugPrint("[LiveDancerLineup] 表情を読めないので重ねない: %s\n", pDancer->sFaceMotionPath_.c_str());
+					}
 				});
 
 			bIsDiskLoaded_ = true;
@@ -504,6 +518,7 @@ namespace nsApp
 					stDancer.fMotionEndSecond_ = (fEndFrame > 0.0f) ? (fEndFrame / stDancer.fMotionFps_) : 0.0f;
 				}
 				stDancer.stRender_.SetEnableCameraVMD(false);
+				stDancer.stRender_.SetIKEnabled(stDancer.bIsIkEnabled_);
 				stDancer.stRender_.SetMotionBlurEnable(false);
 				stDancer.stRender_.SetAnimPlaySpeed(1.0f);
 				stDancer.stRender_.SetRootTransform(stDancer.vPosition_, MakeTurnY(stDancer.fTurnDegree_));

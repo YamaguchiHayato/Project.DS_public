@@ -24,6 +24,13 @@ namespace
 		stOutDancer.fTurnDegree_ = stFile.GetFloat("turn", stOutDancer.fTurnDegree_);
 		stOutDancer.fMotionDelay_ = stFile.GetFloat("delay", stOutDancer.fMotionDelay_);
 		stOutDancer.fMotionFps_ = (std::max)(0.0f, stFile.GetFloat("motionFps", stOutDancer.fMotionFps_));
+		stOutDancer.sFaceMotionPath_ = stFile.GetString("faceMotion", "");
+
+		/* ik は書かれていたときだけ使う(書かれていなければ defaultIk)。*/
+		const bool bIkFalse = stFile.GetBool("ik", false);
+		const bool bIkTrue = stFile.GetBool("ik", true);
+		stOutDancer.bHasIk_ = bIkFalse == bIkTrue;
+		stOutDancer.bIsIkEnabled_ = bIkTrue;
 	}
 
 	/**
@@ -46,6 +53,9 @@ namespace
 		const float fDefaultMotionFps = stFile.GetFloat("defaultMotionFps", stStatus.fDefaultMotionFps_);
 		if (fDefaultMotionFps > 0.0f)
 			stStatus.fDefaultMotionFps_ = fDefaultMotionFps;
+		stStatus.bIsDefaultIkEnabled_ = stFile.GetBool("defaultIk", stStatus.bIsDefaultIkEnabled_);
+		stStatus.sCameraMotionPath_ = stFile.GetString("cameraMotion", stStatus.sCameraMotionPath_.c_str());
+		stStatus.fCameraMotionFps_ = (std::max)(0.0f, stFile.GetFloat("cameraMotionFps", stStatus.fCameraMotionFps_));
 
 		/* 自動の並び。*/
 		if (stFile.Enter(sFormationNodeName_))

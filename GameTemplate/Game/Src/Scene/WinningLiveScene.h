@@ -4,6 +4,7 @@
 #include "Src/Scene/IScene.h"
 #include "Src/Scene/Live/LiveDancerLineup.h"
 #include "Src/Scene/Live/LiveLightShow.h"
+#include "Src/Scene/Live/LiveCameraMotion.h"
 
 namespace nsApp
 {
@@ -21,7 +22,7 @@ namespace nsApp
 		 *         TitleStage は構えの静止ポーズを繰り返し、手に銃を持たせ、カメラを横へずらしてメニューと並べる。
 		 *         こちらは踊りを一度だけ通しで流し、銃は持たせず、正面から全員を映す。
 		 *         照明(ステージ・ビーム・踊り手に当てる光・客席)は LiveLightShow が受け持つ(liveLight.json)。
- * @todo   カメラワークは未実装(正面の固定カメラ)。
+		 *         カメラは、winningLive.json に cameraMotion(カメラの VMD)があればそれで動かし、無ければ正面の固定カメラ。
 		 */
 		class WinningLiveScene : public IScene
 		{
@@ -78,6 +79,7 @@ namespace nsApp
 			nsData::LiveLightStatus stLightStatus_;	//! liveLight.json の設定。
 			LiveLightShow stLightShow_;				//! 照明。
 			std::vector<Vector3> vecLeadPositions_;	//! フォロースポットで追う人の位置(毎フレーム使い回す)。
+			LiveCameraMotion stCameraMotion_;		//! カメラのモーション(cameraMotion)。読めなければ正面の固定カメラ。
 			bool bIsLiveStarted_ = false;			//! ライブを始めたか(読み込みが終わったか)。
 
 			/* 曲。*/
@@ -99,6 +101,7 @@ namespace nsApp
 			/* 抜けるときに戻すカメラの値。カメラは他のシーンと共用なので。*/
 			Vector3 vSavedCameraPosition_;	//! 来たときのカメラの位置。
 			Vector3 vSavedCameraTarget_;	//! 来たときの注視点。
+			Vector3 vSavedCameraUp_;		//! 来たときのカメラの上(カメラのモーションはひねるので戻す)。
 			float fSavedViewAngle_ = 0.0f;	//! 来たときの画角(ラジアン)。
 			float fSavedNear_ = 0.0f;		//! 来たときのカメラの手前の面。
 			float fSavedFar_ = 0.0f;		//! 来たときのカメラの奥の面。
