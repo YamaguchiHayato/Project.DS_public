@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <vector>
 #include "Src/Data/LiveLightTable.h"
 
@@ -56,6 +57,23 @@ namespace nsApp
 			inline void SetLeadPositions(const std::vector<Vector3>& vecPositions)
 			{
 				vecLeadPositions_ = vecPositions;
+			}
+
+			/**
+			 * @brief 終演を始める。その時刻から全部の灯体を白い全灯で止め、締めの特効を出す。
+			 * @param fSecond          始める時刻(Update に渡している時刻と同じ時計)。
+			 * @param bIsEffectEnabled 締めの特効(紙吹雪・金テープ・火花)を出すか。liveLight.json の effects.enabled が false なら出さない。
+			 */
+			void BeginFinale(float fSecond, bool bIsEffectEnabled);
+
+			/**
+			 * @brief 照明全体の明るさの倍率(0〜1)。終演で照明を落とすのに使う。
+			 * @details ビーム・踊り手に当てる色の光・正面の白・LED ウォール・足元の光に掛ける。
+			 *          センターのフォロースポットと客席のペンライトには掛けない(最後まで残す)。
+			 */
+			inline void SetDim(float fDim)
+			{
+				fDim_ = (std::max)(0.0f, (std::min)(1.0f, fDim));
 			}
 
 			/**
@@ -165,6 +183,7 @@ namespace nsApp
 			bool bIsStageRegistered_ = false;			//! ステージを描画エンジンへ登録したか。
 			bool bIsPenlightRegistered_ = false;		//! ペンライトを描画エンジンへ登録したか。
 			bool bIsBegun_ = false;						//! 組み立てたか。
+			float fDim_ = 1.0f;							//! 照明全体の明るさの倍率(終演で落とす)。
 
 			std::vector<Fixture> vecFixtures_;			//! 灯体。
 			std::vector<StageLightRender::Beam> vecBeams_;	//! このフレームのビーム(灯体と同じ並び)。
