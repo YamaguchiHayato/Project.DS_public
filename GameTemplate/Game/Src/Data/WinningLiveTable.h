@@ -60,6 +60,20 @@ namespace nsApp
 			float fMusicVolume_ = 1.0f;		//! 曲の音量(BGM の音量設定にさらに掛ける)。
 			float fMusicOffset_ = 0.0f;		//! 曲の再生位置から踊りの時刻を引く秒数(曲の頭に無音があるときに合わせる)。
 
+			/*
+			 * 終演。曲と全員の踊りが終わったら、決めポーズのまま
+			 *   白い全灯＋締めの特効＋歓声 → カメラを会場全体まで引く(fEndingWhiteSecond_)
+			 *   → 照明と歓声を落とす(fEndingDimSecond_) → 暗転(fEndingFadeSecond_) → タイトルへ。
+			 */
+			bool bIsEndingEnabled_ = true;		//! 終演の演出をするか。false なら暗転だけしてタイトルへ。
+			float fEndingWhiteSecond_ = 6.0f;	//! 白い全灯にして、カメラを引いている秒数。
+			float fEndingDimSecond_ = 2.0f;		//! 照明と歓声を落とす秒数。
+			float fEndingFadeSecond_ = 1.5f;	//! 暗転にかける秒数。
+			float fEndingCameraBackRate_ = 1.4f;	//! 引いた先の距離(全員が入る正面のカメラの距離に対する倍率)。
+			bool bIsEndingEffectEnabled_ = true;	//! 締めの特効(紙吹雪・金テープ・火花)を出すか。
+			std::string sCheerPath_;			//! 歓声(wav)。空なら鳴らさない。
+			float fCheerVolume_ = 1.0f;			//! 歓声の音量(BGM の音量設定にさらに掛ける)。
+
 			std::vector<LiveDancerStatus> vecDancers_;	//! 1人ずつの設定。人数より少なければ、残りは既定値と自動の並びで埋める。
 		};
 

@@ -2,6 +2,7 @@
 #include "WinningLiveScene.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/InputObserver.h"
+#include "Src/Scene/Live/LiveTransition.h"
 #include <cmath>
 #include <unordered_map>
 
@@ -42,6 +43,21 @@ namespace
 	const Vector4 vGuideColor_ = { 0.85f, 0.85f, 0.85f, 1.0f };	//! 操作ガイドと読み込み中の表示の色。
 
 	const float fInputGuardTime_ = 0.4f;	//! 入力を受け付けるまでの猶予(秒)。
+
+	/* 終演と暗転。*/
+	const float fEndingLiftRate_ = 0.6f;		//! 引いた先で、カメラをさらに持ち上げる高さ(背丈に対する倍率)。会場全体を見下ろす。
+	const char* sFadeSpritePath_ = "Assets/sprite/white.dds";	//! 暗転の幕(白い画像に黒を掛けて使う)。
+	const float fScreenWidth_ = 1920.0f;		//! 幕の幅(画面いっぱい)。
+	const float fScreenHeight_ = 1080.0f;		//! 幕の高さ。
+
+	/**
+	 * @brief 0〜1 の割合を、ゆっくり始まりゆっくり終わる割合にする。
+	 */
+	float SmoothRate(float fRate)
+	{
+		const float f = (std::max)(0.0f, (std::min)(1.0f, fRate));
+		return f * f * (3.0f - 2.0f * f);
+	}
 
 	/**
 	 * @brief 曲のファイルに波形の番号を割り当てる。同じファイルには同じ番号を返す。
@@ -93,11 +109,16 @@ namespace nsApp
 			if (g_renderingEngine == nullptr)
 				return;
 
-			/* 曲を止めて片付ける。*/
+			/* 曲と歓声を止めて片付ける。*/
 			if (pMusic_ != nullptr)
 			{
 				DeleteGO(pMusic_);
 				pMusic_ = nullptr;
+			}
+			if (pCheer_ != nullptr)
+			{
+				DeleteGO(pCheer_);
+				pCheer_ = nullptr;
 			}
 
 			/* カメラを来たときの状態へ戻す。*/
@@ -138,6 +159,12 @@ namespace nsApp
 			stLoadingFont_.SetColor(vGuideColor_);
 			stLoadingFont_.SetisDrawShadow(true);
 
+			/* 暗転の幕。始めは透明。*/
+			stFadeSprite_.Init(sFadeSpritePath_, fScreenWidth_, fScreenHeight_);
+			stFadeSprite_.SetPosition(Vector3::Zero);
+			stFadeSprite_.SetMulColor({ 0.0f, 0.0f, 0.0f, 0.0f });
+			stFadeSprite_.Update();
+
 			/* 設定を読み直し、踊り手と曲の読み込みを裏で始める。読み込みの間もフレームは止めない。*/
 			stStatus_ = nsData::WinningLiveTable::Load();
 			stLightStatus_ = nsData::LiveLightTable::Load();
@@ -156,54 +183,87 @@ namespace nsApp
 
 		void WinningLiveScene::Update()
 		{
-			/* 読み込みが終わるまでは読み込みを進め、終わったら踊りを進める。最後まで踊ったらタイトルへ戻る。*/
-			bool bIsLiveEnd = false;
-			if (!bIsLiveStarted_)
-				UpdateLoading();
-			else
-				bIsLiveEnd = UpdateLive();
-			/* リザルトで押した Enter で即抜けしないよう、少しの間は受け付けない。読み込み中でも抜けられる。*/
-			fInputGuardTimer_ += g_gameTime->GetFrameDeltaTime();
-			const bool bIsSkip = (fInputGuardTimer_ >= fInputGuardTime_)
-				&& nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm);
-
-			if ((bIsLiveEnd || bIsSkip) && !bIsLeaving_ && pGameFlow_ != nullptr)
+			/*
+			 * 読み込み → 踊る → 終演 → 暗転 → タイトル。
+			 * 終演は、曲と全員の踊りが終わったら始める(踊りが曲より長ければ、最後の決めポーズまで踊りきってから)。
+			 */
+			const float fDeltaTime = g_gameTime->GetFrameDeltaTime();
+			switch (enPhase_)
 			{
-				pGameFlow_->ChangeScene(EnSceneID::Title);
-				bIsLeaving_ = true;
+			case EnPhase::Loading:
+				UpdateLoading();
+				break;
+			case EnPhase::Live:
+				if (UpdateLive())
+					BeginEnding();
+				break;
+			case EnPhase::Ending:
+				UpdateEnding(fDeltaTime);
+				break;
+			case EnPhase::FadeOut:
+				UpdateFadeOut(fDeltaTime);
+				break;
+			case EnPhase::Leaving:
+				break;
 			}
+
+			/* リザルトで押した Enter で即抜けしないよう、少しの間は受け付けない。読み込み中でも抜けられる。抜けるときも暗転を挟む。*/
+			fInputGuardTimer_ += fDeltaTime;
+			const bool bIsTransitioning = FindGO<LiveTransition>(LiveTransition::sObjectName_) != nullptr;
+			const bool bIsSkip = (fInputGuardTimer_ >= fInputGuardTime_) && !bIsTransitioning
+				&& nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm);
+			if (bIsSkip && enPhase_ != EnPhase::FadeOut && enPhase_ != EnPhase::Leaving)
+				BeginFadeOut();
 		}
 
 
 		void WinningLiveScene::Render(RenderContext& rc)
 		{
-			/* 踊り手は描画エンジンの専用パスが描く。ここでは文字だけを描く。*/
+			/* 踊り手は描画エンジンの専用パスが描く。ここでは文字と暗転の幕を描く(幕は文字ごと暗くするので最後)。*/
 			stTitleFont_.Draw(rc);
 			stGuideFont_.Draw(rc);
-			if (!bIsLiveStarted_)
+			if (enPhase_ == EnPhase::Loading)
 				stLoadingFont_.Draw(rc);
+			if (fFadeAlpha_ > 0.0f)
+				stFadeSprite_.Draw(rc);
 		}
 
 
 		void WinningLiveScene::BeginLoadMusic()
 		{
-			/* 曲が無ければ、読み終えたことにして踊りだけで進める。*/
-			const std::string sPath = stStatus_.sMusicPath_;
-			iMusicWaveNumber_ = sPath.empty() ? -1 : FindMusicWaveNumber(sPath);
-			if (iMusicWaveNumber_ < 0 || GetFileAttributesA(sPath.c_str()) == INVALID_FILE_ATTRIBUTES)
+			/*
+			 * 曲と歓声の波形の番号を決める。読めないものは -1 にして、無しで進める(曲が無ければ踊りだけ、歓声が無ければ音なしで終演)。
+			 * 番号は、ファイルがあるときだけ割り当てる(無いファイルに番号を使わない)。
+			 */
+			const auto FindWaveNumber = [](const std::string& sPath, const char* pWhat) -> int
+				{
+					if (sPath.empty())
+						return -1;
+
+					const int iNumber = (GetFileAttributesA(sPath.c_str()) == INVALID_FILE_ATTRIBUTES) ? -1 : FindMusicWaveNumber(sPath);
+					if (iNumber < 0)
+						DebugPrint("[WinningLiveScene] %sを読めないので、無しで進める: %s\n", pWhat, sPath.c_str());
+					return iNumber;
+				};
+			const std::string sMusicPath = stStatus_.sMusicPath_;
+			const std::string sCheerPath = stStatus_.sCheerPath_;
+			iMusicWaveNumber_ = FindWaveNumber(sMusicPath, "曲");
+			iCheerWaveNumber_ = FindWaveNumber(sCheerPath, "歓声");
+			if (iMusicWaveNumber_ < 0 && iCheerWaveNumber_ < 0)
 			{
-				if (!sPath.empty())
-					DebugPrint("[WinningLiveScene] 曲を読めないので、曲なしで踊らせる: %s\n", sPath.c_str());
-				iMusicWaveNumber_ = -1;
 				bIsMusicLoaded_ = true;
 				return;
 			}
 
 			/* wav は丸ごとメモリへ読むので重い。裏のスレッドで読む。*/
-			const int iNumber = iMusicWaveNumber_;
-			stMusicLoadThread_ = std::thread([this, sPath, iNumber]()
+			const int iMusicNumber = iMusicWaveNumber_;
+			const int iCheerNumber = iCheerWaveNumber_;
+			stMusicLoadThread_ = std::thread([this, sMusicPath, iMusicNumber, sCheerPath, iCheerNumber]()
 				{
-					g_soundEngine->ResistWaveFileBank(iNumber, sPath.c_str());
+					if (iMusicNumber >= 0)
+						g_soundEngine->ResistWaveFileBank(iMusicNumber, sMusicPath.c_str());
+					if (iCheerNumber >= 0)
+						g_soundEngine->ResistWaveFileBank(iCheerNumber, sCheerPath.c_str());
 					bIsMusicLoaded_ = true;
 				});
 		}
@@ -224,6 +284,12 @@ namespace nsApp
 
 			if (stMusicLoadThread_.joinable())
 				stMusicLoadThread_.join();
+			bIsLoadFinished_ = true;
+
+			/* リザルトからワイプで入ってきたときは、幕が開き始めるまで待つ(幕の裏で曲が始まらないように)。*/
+			const LiveTransition* pTransition = FindGO<LiveTransition>(LiveTransition::sObjectName_);
+			if (pTransition != nullptr && pTransition->IsCovering())
+				return;
 
 			SetUpCamera();
 			StartLive();
@@ -241,6 +307,21 @@ namespace nsApp
 				return;
 			}
 
+			Vector3 vEyePosition;
+			Vector3 vLookAt;
+			CalcFrontShot(1.0f, vEyePosition, vLookAt);
+			g_camera3D->SetTarget(vLookAt);
+			g_camera3D->SetPosition(vEyePosition);
+			g_camera3D->SetUp(Vector3::AxisY);
+			g_camera3D->SetViewAngle(Math::DegToRad(fViewAngleDegree_));
+			g_camera3D->SetNear(fCameraNear_);
+			g_camera3D->SetFar(fCameraFar_);
+			g_camera3D->Update();
+		}
+
+
+		void WinningLiveScene::CalcFrontShot(float fBackRate, Vector3& vOutEye, Vector3& vOutTarget) const
+		{
 			/* 全員が立つ範囲と、いちばん高い背丈。*/
 			Vector3 vMin;
 			Vector3 vMax;
@@ -256,25 +337,18 @@ namespace nsApp
 			const float fHalfViewAngleX = atanf(tanf(fViewAngle * 0.5f) * fScreenAspect_);
 			const float fCenterX = (vMin.x + vMax.x) * 0.5f;
 			const float fFitDistance = stLineup_.CalcFitDistance(fCenterX, fHeight * fSideMarginRate_, fHalfViewAngleX);
-			const float fDistance = (std::max)(fHeight * fCameraBackRate_, fFitDistance);
+			const float fDistance = (std::max)(fHeight * fCameraBackRate_, fFitDistance) * fBackRate;
 
 			/* 列が深いほどカメラを持ち上げて見下ろし、後ろの人が前の人に隠れないようにする。*/
-			const Vector3 vLookAt = { fCenterX, fHeight * fCameraLookRate_, vMin.z + fDepth * fLookDepthRate_ };
-			const Vector3 vEyePosition = { fCenterX, fHeight * fCameraUpRate_ + fDepth * fLiftPerDepthRate_, vMin.z - fDistance };
-
-			g_camera3D->SetTarget(vLookAt);
-			g_camera3D->SetPosition(vEyePosition);
-			g_camera3D->SetUp(Vector3::AxisY);
-			g_camera3D->SetViewAngle(fViewAngle);
-			g_camera3D->SetNear(fCameraNear_);
-			g_camera3D->SetFar(fCameraFar_);
-			g_camera3D->Update();
+			vOutTarget = { fCenterX, fHeight * fCameraLookRate_, vMin.z + fDepth * fLookDepthRate_ };
+			vOutEye = { fCenterX, fHeight * fCameraUpRate_ + fDepth * fLiftPerDepthRate_, vMin.z - fDistance };
 		}
 
 
 		void WinningLiveScene::StartLive()
 		{
-			bIsLiveStarted_ = true;
+			enPhase_ = EnPhase::Live;
+			fLiveSecond_ = 0.0f;
 
 			/* 照明を組む。踊り手は照明の色の光を受けるようにする。ライブの長さは曲か、いちばん長い踊り。*/
 			const bool bHasMusic = iMusicWaveNumber_ >= 0 && g_soundEngine->GetWaveFileBank().FindWaveFile(iMusicWaveNumber_);
@@ -289,9 +363,8 @@ namespace nsApp
 			{
 				pMusic_ = NewGO<SoundSource>(0, "winningLiveMusic");
 				pMusic_->Init(iMusicWaveNumber_);
-				pMusic_->SetVolume(g_soundEngine->GetBgmVolume() * stStatus_.fMusicVolume_);
+				SetSoundRate(1.0f, 1.0f);
 				pMusic_->Play(false);
-				fPrevMusicSecond_ = 0.0f;
 				stLightShow_.Begin(stLightStatus_, vMin, vMax, pMusic_->GetTotalTime());
 				return;
 			}
@@ -304,30 +377,47 @@ namespace nsApp
 
 		bool WinningLiveScene::UpdateLive()
 		{
-			/* 曲があれば、曲の再生位置に合わせる(フレームの揺れや処理落ちでずれないように)。*/
+			/*
+			 * 曲があれば、曲の再生位置に合わせる(フレームの揺れや処理落ちでずれないように)。
+			 * 曲が終わったあとは、踊りが曲より長ければ踊りきるまで、フレームの時間で進める。
+			 */
+			bool bIsMusicPlaying = false;
 			if (pMusic_ != nullptr)
 			{
 				/* 曲の終わり際に再生位置が一瞬0へ戻ることがあるので、大きく戻ったときは前の時刻のままにする。*/
 				const float fPlaySecond = pMusic_->GetPlayTime();
-				const bool bIsRewound = fPlaySecond + fMusicRewindSecond_ < fPrevMusicSecond_;
-				if (pMusic_->IsPlaying() && !bIsRewound)
-					fPrevMusicSecond_ = fPlaySecond;
-
-				stLineup_.SyncTime(fPrevMusicSecond_ - stStatus_.fMusicOffset_);
-				stCameraMotion_.Apply(fPrevMusicSecond_ - stStatus_.fMusicOffset_);
-				UpdateLeadPositions();
-				stLightShow_.Update(fPrevMusicSecond_, g_gameTime->GetFrameDeltaTime());
-				return !pMusic_->IsPlaying();
+				const bool bIsRewound = fPlaySecond + fMusicRewindSecond_ < fLiveSecond_;
+				bIsMusicPlaying = pMusic_->IsPlaying();
+				if (bIsMusicPlaying && !bIsRewound)
+					fLiveSecond_ = fPlaySecond;
+				else if (!bIsMusicPlaying)
+					fLiveSecond_ += g_gameTime->GetFrameDeltaTime();
 			}
+			else
+			{
+				stLiveClock_.Stop();
+				fLiveSecond_ = static_cast<float>(stLiveClock_.GetElapsed());
+			}
+			ApplyLiveTime(fLiveSecond_, true);
 
-			/* 曲が無ければ、始めてからの実経過秒で合わせる。踊りが誰にも無ければ終わらない(Enter で抜ける)。*/
-			stLiveClock_.Stop();
-			const float fElapsed = static_cast<float>(stLiveClock_.GetElapsed());
-			stLineup_.SyncTime(fElapsed);
-			stCameraMotion_.Apply(fElapsed);
+			/* 曲と全員の踊りが終わったら終わり。曲も踊りも無ければ終わらない(Enter で抜ける)。*/
+			if (pMusic_ == nullptr && fLiveEndSecond_ <= 0.0f)
+				return false;
+
+			const float fDanceSecond = fLiveSecond_ - ((pMusic_ != nullptr) ? stStatus_.fMusicOffset_ : 0.0f);
+			return !bIsMusicPlaying && fDanceSecond >= fLiveEndSecond_;
+		}
+
+
+		void WinningLiveScene::ApplyLiveTime(float fSecond, bool bUseCameraMotion)
+		{
+			/* 踊りとカメラは、曲の頭の無音ぶん(offset)を引いた時刻で合わせる。照明は曲の時刻のまま。*/
+			const float fDanceSecond = fSecond - ((pMusic_ != nullptr) ? stStatus_.fMusicOffset_ : 0.0f);
+			stLineup_.SyncTime(fDanceSecond);
+			if (bUseCameraMotion)
+				stCameraMotion_.Apply(fDanceSecond);
 			UpdateLeadPositions();
-			stLightShow_.Update(fElapsed, g_gameTime->GetFrameDeltaTime());
-			return fLiveEndSecond_ > 0.0f && fElapsed >= fLiveEndSecond_;
+			stLightShow_.Update(fSecond, g_gameTime->GetFrameDeltaTime());
 		}
 
 
@@ -336,6 +426,130 @@ namespace nsApp
 			/* フォロースポットで追うセンターの人の位置を、照明へ渡す。*/
 			stLineup_.GetLeadPositions(stLightStatus_.iFollowSpotCount_, vecLeadPositions_);
 			stLightShow_.SetLeadPositions(vecLeadPositions_);
+		}
+
+
+		void WinningLiveScene::BeginEnding()
+		{
+			enPhase_ = EnPhase::Ending;
+			fEndingTimer_ = 0.0f;
+			if (!stStatus_.bIsEndingEnabled_)
+			{
+				BeginFadeOut();
+				return;
+			}
+
+			/* 白い全灯と締めの特効。*/
+			stLightShow_.BeginFinale(fLiveSecond_, stStatus_.bIsEndingEffectEnabled_);
+
+			/* 今のカメラから、会場全体を見下ろす所まで引く。*/
+			vEndingFromEye_ = g_camera3D->GetPosition();
+			vEndingFromTarget_ = g_camera3D->GetTarget();
+			vEndingFromUp_ = g_camera3D->GetUp();
+			fEndingFromViewAngle_ = g_camera3D->GetViewAngle();
+			CalcFrontShot(stStatus_.fEndingCameraBackRate_, vEndingToEye_, vEndingToTarget_);
+			Vector3 vMin;
+			Vector3 vMax;
+			stLineup_.GetStageBounds(vMin, vMax);
+			vEndingToEye_.y += vMax.y * fEndingLiftRate_;
+
+			/* 歓声。登録に失敗していたら鳴らさない(鳴らせない音源を作ると落ちる)。*/
+			fCheerRate_ = 1.0f;
+			if (iCheerWaveNumber_ >= 0 && g_soundEngine->GetWaveFileBank().FindWaveFile(iCheerWaveNumber_))
+			{
+				pCheer_ = NewGO<SoundSource>(0, "winningLiveCheer");
+				pCheer_->Init(iCheerWaveNumber_);
+				SetSoundRate(1.0f, fCheerRate_);
+				pCheer_->Play(false);
+			}
+		}
+
+
+		void WinningLiveScene::UpdateEnding(float fDeltaTime)
+		{
+			/* 踊りは最後の姿勢のまま(踊りの終わりで止まる)。照明と特効は時刻を進めて動かし続ける。*/
+			fEndingTimer_ += fDeltaTime;
+			fLiveSecond_ += fDeltaTime;
+			ApplyLiveTime(fLiveSecond_, false);
+
+			/* カメラを引く。ゆっくり動き出して、ゆっくり止まる。*/
+			const float fWhite = stStatus_.fEndingWhiteSecond_;
+			const float fPull = SmoothRate((fWhite > 0.0f) ? fEndingTimer_ / fWhite : 1.0f);
+			Vector3 vEye;
+			Vector3 vTarget;
+			Vector3 vUp;
+			vEye.Lerp(fPull, vEndingFromEye_, vEndingToEye_);
+			vTarget.Lerp(fPull, vEndingFromTarget_, vEndingToTarget_);
+			vUp.Lerp(fPull, vEndingFromUp_, Vector3::AxisY);
+			vUp.Normalize();
+			const float fViewAngle = fEndingFromViewAngle_ + (Math::DegToRad(fViewAngleDegree_) - fEndingFromViewAngle_) * fPull;
+			g_camera3D->SetPosition(vEye);
+			g_camera3D->SetTarget(vTarget);
+			g_camera3D->SetUp(vUp);
+			g_camera3D->SetViewAngle(fViewAngle);
+			g_camera3D->Update();
+
+			/* 全灯のあと、照明と歓声を一緒に落とす。センターのフォロースポットは残る。*/
+			const float fDim = stStatus_.fEndingDimSecond_;
+			const float fDimRate = (fDim > 0.0f) ? (std::min)(1.0f, (std::max)(0.0f, fEndingTimer_ - fWhite) / fDim) : (fEndingTimer_ >= fWhite ? 1.0f : 0.0f);
+			fCheerRate_ = 1.0f - SmoothRate(fDimRate);
+			stLightShow_.SetDim(fCheerRate_);
+			SetSoundRate(1.0f, fCheerRate_);
+
+			if (fEndingTimer_ >= fWhite + fDim)
+				BeginFadeOut();
+		}
+
+
+		void WinningLiveScene::BeginFadeOut()
+		{
+			/* ライブの途中なら、カメラのモーションはそのまま動かし続ける(暗転の間も絵を止めない)。*/
+			bIsFadeWithCameraMotion_ = enPhase_ == EnPhase::Live;
+			enPhase_ = EnPhase::FadeOut;
+			fFadeTimer_ = 0.0f;
+			fFadeFromMusicRate_ = 1.0f;
+			fFadeFromCheerRate_ = fCheerRate_;
+			UpdateFadeOut(0.0f);
+		}
+
+
+		void WinningLiveScene::UpdateFadeOut(float fDeltaTime)
+		{
+			/* ライブが始まっていれば、暗転の間も踊りと照明を進める。*/
+			fFadeTimer_ += fDeltaTime;
+			if (stLightShow_.IsBegun())
+			{
+				fLiveSecond_ += fDeltaTime;
+				ApplyLiveTime(fLiveSecond_, bIsFadeWithCameraMotion_);
+			}
+
+			/* 幕を濃くし、曲と歓声を小さくする。*/
+			const float fFade = stStatus_.fEndingFadeSecond_;
+			const float fRate = (fFade > 0.0f) ? (std::min)(1.0f, fFadeTimer_ / fFade) : 1.0f;
+			fFadeAlpha_ = fRate;
+			stFadeSprite_.SetMulColor({ 0.0f, 0.0f, 0.0f, fFadeAlpha_ });
+			stFadeSprite_.Update();
+			SetSoundRate(fFadeFromMusicRate_ * (1.0f - fRate), fFadeFromCheerRate_ * (1.0f - fRate));
+
+			/* 真っ暗になったら、ローディング画面を挟んでタイトルへ(幕で覆った状態から始め、タイトルが出たらワイプで開く)。*/
+			if (fRate >= 1.0f)
+			{
+				enPhase_ = EnPhase::Leaving;
+				if (pGameFlow_ != nullptr)
+				{
+					LiveTransition* pTransition = NewGO<LiveTransition>(LiveTransition::iPriority_, LiveTransition::sObjectName_);
+					pTransition->Begin(pGameFlow_, EnSceneID::Title, true);
+				}
+			}
+		}
+
+
+		void WinningLiveScene::SetSoundRate(float fMusicRate, float fCheerRate)
+		{
+			if (pMusic_ != nullptr)
+				pMusic_->SetVolume(g_soundEngine->GetBgmVolume() * stStatus_.fMusicVolume_ * fMusicRate);
+			if (pCheer_ != nullptr)
+				pCheer_->SetVolume(g_soundEngine->GetSeVolume() * stStatus_.fCheerVolume_ * fCheerRate);
 		}
 	}
 }
