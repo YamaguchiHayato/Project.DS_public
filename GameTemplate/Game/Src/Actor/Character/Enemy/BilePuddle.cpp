@@ -16,6 +16,7 @@ namespace
 	std::vector<nsApp::nsActor::BilePuddle*> g_activePuddles; //! 生存中の床。上限管理用。
 }
 
+
 namespace nsApp
 {
 	namespace nsActor

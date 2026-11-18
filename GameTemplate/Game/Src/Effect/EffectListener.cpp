@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "EffectListener.h"
+#include "GraphicsSetting.h"
 
 namespace
 {
@@ -94,6 +95,16 @@ namespace nsApp
 
 			/* 弱点(頭)への命中だけは、同じ血しぶきを大きく長く出す。*/
 			const bool bIsCriticalHit = (stEvent.enType_ == nsEvent::EnGameEvent::BulletHit) && stEvent.bIsCritical_;
+
+			/* 弱点命中のときは、通常の命中エフェクトを出さない。*/
+			if (stEvent.enType_ == nsEvent::EnGameEvent::BulletHit)
+			{
+				/* 設定で流血表現がOFFなら、血しぶきは出さない。*/
+				const auto blood = nsData::GraphicsSetting::Get().GetValue(nsData::SettingCategory::Video,static_cast<int>(nsData::VideoItem::BloodEffect));
+				if (blood <= 0.5f)
+					return;
+			}
+
 
 			/* 設定に従ってエフェクトを再生する。*/
 			const EffectPlaySetting& stSetting = bIsCriticalHit ? CRITICAL_HIT_SETTING : iterator->second;

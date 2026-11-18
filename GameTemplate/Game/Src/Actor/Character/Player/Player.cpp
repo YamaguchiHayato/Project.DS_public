@@ -18,6 +18,7 @@
 #include "Src/Actor/Character/Player/State/PlayerAttackState.h"
 #include "Src/Actor/Character/Player/State/PlayerIdleState.h"
 
+#include "GraphicsSetting.h"
 
 namespace
 {
@@ -245,7 +246,7 @@ namespace nsApp
 		}
 
 
-		void Player::DealBulletDamage(CommonEnemy* pEnemy, int iDamage, const Vector3& vHitPoint, const Vector3& vShotDir, bool bHeadShot)
+		void Player::DealBulletDamage(IEnemy* pEnemy, int iDamage, const Vector3& vHitPoint, const Vector3& vShotDir, bool bHeadShot)
 		{
 			/* 倍率が小さくても、当てたのに0ダメージにはしない。*/
 			if (iDamage < 1)
@@ -257,13 +258,18 @@ namespace nsApp
 			/* 命中の演出(当たった位置に出す)。*/
 			PublishGameEvent(nsEvent::EnGameEvent::BulletHit, vHitPoint, vShotDir, iDamage, bHeadShot);
 
+			/* 血しぶきの演出は設定で消せる。*/
+			const auto blood = nsData::GraphicsSetting::Get().GetValue(nsData::SettingCategory::Video,static_cast<int>(nsData::VideoItem::BloodEffect));
+			if (blood < 0.5f)
+				pEnemy->NotifyHitFlash();
+
 			/* 倒したら撃破エフェクト＋撃破イベントを出して退場させる。*/
 			if (!pEnemy->IsDead())
 				return;
 
 			/* 撃破の閃光は胸のあたり(身長の半分)に出す。*/
 			Vector3 vKillPos = pEnemy->GetPosition();
-			vKillPos.y += nsCombat::HitBoxSet::GetShared(CharacterModelType::Common).GetHeight() * 0.5f;
+			vKillPos.y += nsCombat::HitBoxSet::GetShared(pEnemy->GetModelType()).GetHeight() * 0.5f;
 			PublishGameEvent(nsEvent::EnGameEvent::EnemyKilled, vKillPos);
 		}
 
@@ -428,6 +434,10 @@ namespace nsApp
 
 		void Player::PublishGameEvent(nsEvent::EnGameEvent enType, const Vector3& vPosition, const Vector3& vDirection, int iParam, bool bIsCritical)
 		{
+			/* イベント発行先が無ければ探す。*/
+			if(pEventBus_ == nullptr)
+				pEventBus_ = FindGO<nsEvent::EventBus>("eventBus");
+
 			/* バスが取得できていれば発行する。*/
 			if (pEventBus_ == nullptr)
 				return;

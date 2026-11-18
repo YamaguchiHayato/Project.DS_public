@@ -199,6 +199,28 @@ namespace nsApp
 			 * @return 待機中なら true。
 			 */
 			virtual bool IsPoolInactive() const = 0;
+
+			/**
+			 * @brief ヒットボックス用のモデルの種類を変えす。
+			 * @return CharacterModelType。
+			 */
+			virtual CharacterModelType GetModelType() const = 0;
+
+			/**
+			 * @brief 位置を設定する。
+			 * @param position 設定する位置。
+			 */
+			virtual void SetPosition(const Vector3& position) = 0;
+
+			/**
+			 * @brief 
+			 */
+			virtual void NotifyHitFlash() = 0;
+
+			/**
+			 * @brief 
+			 */
+			virtual void UpdateHitFlash(float deltaTime) = 0;
 		};
 	}
 }

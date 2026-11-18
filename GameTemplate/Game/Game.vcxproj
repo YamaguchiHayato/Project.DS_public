@@ -243,6 +243,7 @@
     <ClCompile Include="Src\Actor\Character\Enemy\BilePuddle.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\BiteEnemy.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\BomberEnemy.cpp" />
+    <ClCompile Include="Src\Actor\Character\Enemy\EnemyHitFlash.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyKnockBackState.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyMeleeState.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyStateBase.cpp" />
@@ -368,6 +369,7 @@
     <ClInclude Include="Src\Actor\Character\Enemy\BilePuddle.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\BiteEnemy.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\BomberEnemy.h" />
+    <ClInclude Include="Src\Actor\Character\Enemy\EnemyHitFlash.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\EnEnemyType.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\IEnemy.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\State\EnemyKnockBackState.h" />

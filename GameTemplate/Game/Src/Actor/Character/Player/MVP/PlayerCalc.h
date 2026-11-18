@@ -10,8 +10,8 @@ namespace nsApp
 
 	namespace nsActor
 	{
+		class IEnemy;
 		class Player;
-		class CommonEnemy;
 
 		/**
 		 * @struct HitEnemy
@@ -19,7 +19,7 @@ namespace nsApp
 		 */
 		struct HitEnemy
 		{
-			CommonEnemy* pEnemy_ = nullptr;		//! 当たった敵。
+			IEnemy* pEnemy = nullptr;			//! 命中した敵（非所有）。
 			nsCombat::HitResult stResult_;		//! 当たった部位と位置。
 		};
 

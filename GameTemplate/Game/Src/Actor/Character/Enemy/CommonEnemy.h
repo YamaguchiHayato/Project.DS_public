@@ -6,6 +6,7 @@
 #include "Src/Actor/Character/Enemy/Transition/EnemyTransition.h"
 #include "Src/System/RayTest/SightCheck.h"
 #include "Src/Data/EnemyStatus.h"
+#include "EnemyHitFlash.h"
 
 namespace nsApp
 {
@@ -66,6 +67,26 @@ namespace nsApp
 			{
 				return bPoolInactive_;
 			}
+
+			/**
+			 * @brief モデルの種類を返す。
+			 * @return それぞれのゾンビの種類。
+			 */
+			CharacterModelType GetModelType() const override
+			{
+				return CharacterModelType::Common;	// Bomber / Bite は各自の型
+			}
+
+			/**
+			 * @brief ヒットフラッシュを通知する。
+			 */
+			void NotifyHitFlash() override { hitFlash_.Notify(); }
+
+			/**
+			 * @brief 
+			 * @param deltaTime 
+			 */
+			void UpdateHitFlash(float deltaTime) override { hitFlash_.Update(stModel_, deltaTime); }
 
 
 		public:
@@ -205,7 +226,7 @@ namespace nsApp
 			 *        移動処理側の座標にも反映しないと、次のフレームで元に戻ってしまう。
 			 * @param vPosition 設定する位置。
 			 */
-			void SetPosition(const Vector3& vPosition)
+			void SetPosition(const Vector3& vPosition) override
 			{
 				vPosition_ = vPosition;
 				stMovement_.SetPosition(vPosition_);
@@ -406,6 +427,7 @@ namespace nsApp
 			bool bDeathEffectPlayed_ = false; //! 死亡エフェクトを出したか。
 			bool bPoolInactive_ = true;	//! true ならプール待機中。
 			nsData::EnemyStatus stStatus_; //! TSV の Common 行。		
+			EnemyHitFlash hitFlash_; //! ヒットフラッシュ。
 		};
 	}
 }
