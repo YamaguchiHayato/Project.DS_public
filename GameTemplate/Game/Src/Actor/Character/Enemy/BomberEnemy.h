@@ -6,6 +6,7 @@
 #include "Src/Actor/Character/Enemy/Transition/EnemyTransition.h"
 #include "Src/System/RayTest/SightCheck.h"
 #include "Src/Data/EnemyStatus.h"
+#include "EnemyHitFlash.h"
 
 namespace nsApp
 {
@@ -66,6 +67,31 @@ namespace nsApp
 			bool IsPoolInactive() const override
 			{
 				return bPoolInactive_;
+			}
+
+			/**
+			 * @brief モデルの種類を返す。
+			 * @return それぞれのゾンビの種類。
+			 */
+			CharacterModelType GetModelType() const override
+			{
+				return CharacterModelType::Bomber;	// Bomber / Bite は各自の型
+			}
+
+			/**
+			 * @brief ヒットフラッシュを通知する。
+			 */
+			void NotifyHitFlash() override 
+			{
+				hitFlash_.Notify(); 
+			}
+
+			/**
+			 * @brief ヒットフラッシュを更新する。
+			 */
+			void UpdateHitFlash(float deltaTime) override 
+			{
+				hitFlash_.Update(stModel_, deltaTime); 
 			}
 
 
@@ -201,7 +227,7 @@ namespace nsApp
 			 * @brief 現在位置を設定する。
 			 * @param vPosition 設定する位置。
 			 */
-			void SetPosition(const Vector3& vPosition)
+			void SetPosition(const Vector3& vPosition) override
 			{
 				vPosition_ = vPosition;
 				stMovement_.SetPosition(vPosition_);
@@ -405,6 +431,7 @@ namespace nsApp
 			bool bPoolInactive_ = true; //! true ならプール待機中。
 			bool bExploded_ = false; //! 接近爆発と死亡爆発で2回入らないようにする。
 			nsData::EnemyStatus stStatus_; //! TSV の Bomber 行。
+			EnemyHitFlash hitFlash_; //! ヒットフラッシュ。
 		};
 	}
 }

@@ -467,6 +467,9 @@
     <ClCompile Include="Src\UI\Loading\LoadingCircleSweep.cpp">
       <Filter>Src\UI\Loading</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Actor\Character\Enemy\EnemyHitFlash.cpp">
+      <Filter>Src\Actor\Character\Enemy</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
@@ -869,6 +872,9 @@
     </ClInclude>
     <ClInclude Include="Src\UI\Loading\LoadingCircleSweep.h">
       <Filter>Src\UI\Loading</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Actor\Character\Enemy\EnemyHitFlash.h">
+      <Filter>Src\Actor\Character\Enemy</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

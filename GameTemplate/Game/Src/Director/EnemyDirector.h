@@ -66,7 +66,6 @@ namespace nsApp
 			}
 
 
-
 		private:
 			/**
 			 * @brief 配置表を読み、行ごとにスポナーを置く。

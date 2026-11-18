@@ -119,6 +119,9 @@ namespace nsApp
 
 			/* 位置をモデルへ反映する。*/
 			ApplyModelTransform();
+
+			/* ヒットフラッシュを更新する。*/
+			UpdateHitFlash(g_gameTime->GetFrameDeltaTime());
 		}
 
 
