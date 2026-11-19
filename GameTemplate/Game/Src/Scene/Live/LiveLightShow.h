@@ -126,6 +126,12 @@ namespace nsApp
 			void BuildAudience();
 
 			/**
+			 * @brief 決まった時刻に客席のペンライトの色を変える(audience.switches)。
+			 * @param fSecond 曲の時刻。
+			 */
+			void UpdateAudienceSwitches(float fSecond);
+
+			/**
 			 * @brief きっかけが無いときに、拍から8小節ごとの自動の演出を組む。特効のきっかけが無ければ、盛り上がりに合わせて特効も組む。
 			 */
 			void BuildAutoCues(float fLiveSecond);
@@ -182,8 +188,16 @@ namespace nsApp
 			PenlightRender stPenlightRender_;			//! 客席のペンライトの描画。
 			bool bIsStageRegistered_ = false;			//! ステージを描画エンジンへ登録したか。
 			bool bIsPenlightRegistered_ = false;		//! ペンライトを描画エンジンへ登録したか。
+			std::vector<PenlightRender::Instance> vecAudienceInstances_;	//! ペンライト1本ずつ(色を変えるたびに送り直す)。
+			std::vector<DirectX::XMFLOAT4> vecAudienceBaseColors_;	//! ペンライトの最初の色。
+			std::vector<float> vecAudienceColorPick_;	//! 色を変えたときに何番目の色を選ぶか(0〜1)。
+			std::vector<float> vecAudienceDelay_;		//! 色を変えるのが何割遅れるか(0〜1。spread を掛ける)。
+			std::vector<int> vecAudienceSwitchIndex_;	//! 今どのきっかけの色か(-1 で最初の色)。
 			bool bIsBegun_ = false;						//! 組み立てたか。
 			float fDim_ = 1.0f;							//! 照明全体の明るさの倍率(終演で落とす)。
+			float fCurrentAmbient_ = -1.0f;				//! 今の環境光(きっかけの ambient へ fade の秒数で近づける)。
+			float fLastDeltaTime_ = 0.0f;				//! このフレームの経過時間(環境光を近づけるのに使う)。
+			float fFollowSpotRate_ = 1.0f;				//! フォロースポットの明るさの倍率(今のきっかけの followSpot)。
 
 			std::vector<Fixture> vecFixtures_;			//! 灯体。
 			std::vector<StageLightRender::Beam> vecBeams_;	//! このフレームのビーム(灯体と同じ並び)。

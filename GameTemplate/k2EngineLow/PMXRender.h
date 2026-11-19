@@ -158,6 +158,27 @@ namespace nsK2EngineLow {
         // すべての IK を解かず、VMD の回転(FK)だけで姿勢を作る。「IK OFF」で作られたモーション用。
         void SetIKEnabled(bool enable) { m_ikEnabled = enable; }
 
+        // 名前が一致する材質を描かない（テクスチャが無くて白い板になる材質などを隠す）。空で全部描く。
+        void SetHiddenMaterials(const std::vector<std::string>& names) { m_hiddenMaterials = names; }
+        bool IsMaterialHidden(const std::string& name) const {
+            for (const auto& n : m_hiddenMaterials) if (n == name) return true;
+            return false;
+        }
+
+        // 名前が一致する材質の色に掛ける倍率（rgb: 色の倍率, a: 不透明度の倍率）。毎フレーム書き換えてよい。
+        // ステージのイルミネーションの色を曲に合わせて変える（白→オレンジ）のに使う。
+        void SetMaterialColor(const std::string& name, const DirectX::XMFLOAT4& mul) {
+            for (auto& e : m_materialColors) if (e.first == name) { e.second = mul; return; }
+            m_materialColors.emplace_back(name, mul);
+        }
+
+        // 腕の基準姿勢の補正（AttachVMD のあとに呼ぶ）。motionArmAngleDeg はモーションが前提にする腕の角度
+        // （水平から下へ何度。T ポーズ用なら 0）。A ポーズのモデルに T ポーズ用のモーションを流すとき用。
+        void SetArmRestCorrection(float motionArmAngleDeg);
+
+        // センター・グルーブの上下の動きの倍率（AttachVMD のあとに呼ぶ）。脚が短いモデルで足が床に埋まるのを防ぐ。
+        void SetCenterHeightScale(float scale);
+
         // ★追加: 外部から明るさとボケを設定する関数
         void SetFilter(float brightness, float blur) {
             m_currentFilter = { brightness, blur, 0.0f, 0.0f };
@@ -251,6 +272,8 @@ namespace nsK2EngineLow {
 
         const PMXPose* m_pose = nullptr;       // 外で作った姿勢（SetPose）。あれば VMD の代わりに使う
         bool m_sceneLighting = false;          // シーンの光で照らすか（SetSceneLighting）
+        std::vector<std::string> m_hiddenMaterials; // 描かない材質の名前（SetHiddenMaterials）
+        std::vector<std::pair<std::string, DirectX::XMFLOAT4>> m_materialColors; // 材質の色の倍率（SetMaterialColor）
         float m_lightBoost = 1.0f;             // シーンの光で照らすときの明るさの倍率
 
     private:

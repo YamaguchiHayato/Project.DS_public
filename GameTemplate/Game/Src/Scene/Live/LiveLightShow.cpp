@@ -174,7 +174,28 @@ namespace
 		{ 3, 0.4f, 60.0f, 0.6f,  110,  0.30f, 1.2f, 21.0f, "#ffd27a #e8e8f0" },
 		/* 火花。1つめが熱い色、2つめが冷めた色。*/
 		{ 6, 3.0f, 55.0f, 0.18f, 600,  0.08f, 2.2f, 1.6f,  "#fff4d0 #ff7a1a" },
+		/* 雪。発生源はステージと客席の上の箱を前後に分けたもの。fPower は落ちる速さ、fDuration は降らせ続ける秒数。*/
+		{ 4, 600.0f, 2.5f, 0.28f, 700, 0.0f, 0.45f, 30.0f, "#ffffff #eaf4ff" },
+		/* イルミネーションの並木。count は片側の本数(奥にも count+1 本並べる)。fDuration は灯す秒数。*/
+		{ 3, 600.0f, 0.0f, 0.38f, 900, 0.0f, 1.3f, 0.3f, "#a9dcff #ffffff" },
+		/* イルミネーションのクリスマスツリー。*/
+		{ 1, 600.0f, 0.0f, 0.45f, 1000, 0.0f, 1.5f, 0.3f, "#ffc35a #fff0c0" },
+		/* キラキラ。踊り手のまわりの箱。fPower は上へ漂う速さ。*/
+		{ 3, 600.0f, 0.6f, 1.6f, 150, 0.0f, 3.0f, 3.0f, "#ffffff #fff2cc" },
 	};
+	const float fGlitterHeight_ = 26.0f;			//! キラキラを出す箱の高さ(床から。踊り手の背丈がおよそ20)。
+	const float fGlitterWidthRate_ = 1.2f;			//! キラキラを出す横幅(特効を並べる横幅に対する倍率)。
+	const float fTreeHeight_ = 34.0f;				//! 並木の高さ(踊り手の背丈がおよそ20)。
+	const float fTreeRadius_ = 9.0f;				//! 並木の枝の広がり。
+	const float fTreeSideGap_ = 16.0f;				//! 並木を、踊り手の並びの横幅の外へ離す距離。
+	const float fTreeBackGap_ = 14.0f;				//! 奥の並木を、床の奥の縁から離す距離。
+	const float fTreeLightStagger_ = 0.05f;			//! 木を1本ずつずらして点ける秒数(端から順に灯って見える)。
+	const float fXmasTreeHeight_ = 52.0f;			//! クリスマスツリーの高さ。
+	const float fXmasTreeRadius_ = 13.0f;			//! クリスマスツリーの裾の半径。
+	const float fXmasTreeBackGap_ = 26.0f;			//! クリスマスツリーを、床の奥の縁から離す距離。
+	const float fSnowHeight_ = 60.0f;				//! 雪を降らせる箱の高さ(床から)。
+	const float fSnowWidthRate_ = 1.6f;				//! 雪を降らせる横幅(特効を並べる横幅に対する倍率。客席の上まで広げる)。
+	const float fSnowFrontReach_ = 25.0f;			//! 雪を降らせる範囲を、床の前の縁から客席側へ広げる距離。
 	const float fEffectLaunchTilt_ = 0.35f;			//! 紙吹雪・金テープを、ステージの奥(または手前)へ傾けて打ち出す割合。
 	const float fEffectEdgeInset_ = 1.0f;			//! 発生源を、床の縁から内側へ入れる距離。
 	const float fEffectFloorLift_ = 0.6f;			//! 発生源の高さ(床より少し上。紙吹雪の打ち出す位置のばらつきが床に潜らないように)。
@@ -341,6 +362,7 @@ namespace nsApp
 		{
 			if (!bIsBegun_)
 				return;
+			fLastDeltaTime_ = fDeltaTime;
 
 			/* 拍。曲の頭の無音などは beatOffset で合わせる。*/
 			const float fBeat = (std::max)(0.0f, fSecond - stStatus_.fBeatOffset_) * stStatus_.fBpm_ / 60.0f;
@@ -390,9 +412,55 @@ namespace nsApp
 			const nsData::LiveLightCue* pPrev = nullptr;
 			UpdateKeyLights(stStatus_.vecRigs_.empty() ? nullptr : FindCue(0, fSecond, pPrev), fBeat, fSparkGlow, fSecond);
 
-			/* ペンライトを揺らす。*/
+			/* ペンライトを揺らし、決まった時刻に色を変える。*/
 			if (bIsPenlightRegistered_)
+			{
 				stPenlightRender_.Update(fDeltaTime);
+				UpdateAudienceSwitches(fSecond);
+			}
+		}
+
+
+		void LiveLightShow::UpdateAudienceSwitches(float fSecond)
+		{
+			if (stStatus_.vecAudienceSwitches_.empty() || vecAudienceInstances_.empty())
+				return;
+
+			/*
+			 * 1本ずつ、今どのきっかけの色になっているかを求める。人によって少しずつ遅れて変える(spread の中で散らす)。
+			 * 変わった本があったときだけ GPU へ送り直す。曲を戻したとき(時刻が減ったとき)も同じ計算で元の色に戻る。
+			 */
+			bool bIsChanged = false;
+			for (size_t i = 0; i < vecAudienceInstances_.size(); i++)
+			{
+				int iSwitch = -1;
+				for (int j = 0; j < static_cast<int>(stStatus_.vecAudienceSwitches_.size()); j++)
+				{
+					const nsData::LiveAudienceSwitch& stSwitch = stStatus_.vecAudienceSwitches_[j];
+					if (fSecond >= stSwitch.fTime_ + stSwitch.fSpread_ * vecAudienceDelay_[i])
+						iSwitch = j;
+				}
+				if (iSwitch == vecAudienceSwitchIndex_[i])
+					continue;
+
+				vecAudienceSwitchIndex_[i] = iSwitch;
+				bIsChanged = true;
+				PenlightRender::Instance& stInstance = vecAudienceInstances_[i];
+				if (iSwitch < 0)
+				{
+					stInstance.color = vecAudienceBaseColors_[i];
+					continue;
+				}
+
+				/* 色は本ごとに決まった乱数で選ぶ(同じ本は何度変えても同じ番目の色)。*/
+				const nsData::LiveAudienceSwitch& stSwitch = stStatus_.vecAudienceSwitches_[iSwitch];
+				const int iColorCount = static_cast<int>(stSwitch.vecColors_.size() / 3);
+				const Vector3 vColor = PickColor(stSwitch.vecColors_, static_cast<int>(vecAudienceColorPick_[i] * iColorCount));
+				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ * stSwitch.fIntensity_ };
+			}
+
+			if (bIsChanged)
+				stPenlightRender_.UpdateInstances(vecAudienceInstances_);
 		}
 
 
@@ -452,6 +520,7 @@ namespace nsApp
 			const float fFloorZ1 = fFrontZ_ + fDepth_ + s.fFloorMargin_;
 			stSettings.floorRect = { fFloorX0, fFloorZ0, fFloorX1, fFloorZ1 };
 			stSettings.floorY = 0.0f;
+			stSettings.drawFloor = s.bIsFloorEnabled_;
 
 			/* LED ウォールは床の奥の端に立てる。*/
 			stSettings.drawWall = s.bIsWallEnabled_;
@@ -545,9 +614,27 @@ namespace nsApp
 				PenlightRender::Instance stInstance;
 				stInstance.position = { fCenterX_ + (stUnit(stRandom) * 2.0f - 1.0f) * fHalfWidth, stStatus_.fAudienceY_, fEdgeZ - fAudienceGap_ - stUnit(stRandom) * fAudienceDepth };
 				stInstance.phase = stUnit(stRandom) * fTwoPi_;
-				const Vector3 vColor = PickColor(stStatus_.vecAudienceColors_, static_cast<int>(stUnit(stRandom) * iColorCount));
+				const float fColorPick = stUnit(stRandom);
+				const Vector3 vColor = PickColor(stStatus_.vecAudienceColors_, static_cast<int>(fColorPick * iColorCount));
 				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ };
 				vecInstance.push_back(stInstance);
+			}
+
+			/*
+			 * 途中で色を変えるときのために、元の色と、1本ずつの色の選び方・遅れを覚えておく。
+			 * 並びの乱数とは別の種にする(きっかけを足しても並びが変わらないように)。
+			 */
+			vecAudienceInstances_ = vecInstance;
+			vecAudienceBaseColors_.clear();
+			vecAudienceColorPick_.clear();
+			vecAudienceDelay_.clear();
+			vecAudienceSwitchIndex_.assign(vecInstance.size(), -1);
+			std::mt19937 stSwitchRandom(uAudienceSeed_ + 1u);
+			for (const PenlightRender::Instance& stInstance : vecInstance)
+			{
+				vecAudienceBaseColors_.push_back(stInstance.color);
+				vecAudienceColorPick_.push_back(stUnit(stSwitchRandom));
+				vecAudienceDelay_.push_back(stUnit(stSwitchRandom));
 			}
 
 			RenderTarget& stMainRenderTarget = g_renderingEngine->GetMainRenderTarget();
@@ -650,10 +737,123 @@ namespace nsApp
 				const int iCount = (stEffect.iCount_ > 0) ? stEffect.iCount_ : stDefault.iEmitterCount;
 				const float fDuration = (stEffect.fDuration_ > 0.0f) ? stEffect.fDuration_ : stDefault.fDuration;
 				const float fPower = (stEffect.fPower_ > 0.0f) ? stEffect.fPower_ : stDefault.fPower;
+				const float fSize = (stEffect.fSize_ > 0.0f) ? stEffect.fSize_ : stDefault.fSize;
 				const std::vector<float> vecColors = stEffect.vecColors_.empty() ? nsData::LiveLightTable::ParseColors(stDefault.pColors) : stEffect.vecColors_;
 				const bool bIsSpark = stEffect.enType_ == nsData::EnLiveEffect::Sparks;
 				const bool bIsConfetti = stEffect.enType_ == nsData::EnLiveEffect::Confetti;
 				const float fEdgeZ = stEffect.bIsBack_ ? fBackEdgeZ : fFrontEdgeZ;
+
+				/*
+				 * 雪は床の縁に並べず、ステージと客席の上の箱を前後に分けて発生源にする(place は使わない)。
+				 * 箱の中を上から降り続ける。前から奥へ等間隔に分けるので、count を増やすと全体が濃くなる。
+				 */
+				/*
+				 * イルミネーションの木は、動かない光の粒を木の形に並べる(place は使わない)。
+				 * 並木はステージの左右に count 本ずつ・奥に count+1 本、クリスマスツリーは奥の真ん中に1本。
+				 * 端から順に少しずつずらして点ける(消える時も同じ順)。
+				 */
+				if (stEffect.enType_ == nsData::EnLiveEffect::Trees || stEffect.enType_ == nsData::EnLiveEffect::XmasTree)
+				{
+					const bool bIsXmas = stEffect.enType_ == nsData::EnLiveEffect::XmasTree;
+					struct TreeSpot { float fX; float fZ; };
+					std::vector<TreeSpot> vecSpots;
+					if (bIsXmas)
+					{
+						vecSpots.push_back({ fCenterX_, fBackEdgeZ + fXmasTreeBackGap_ });
+					}
+					else
+					{
+						const float fSideX = fHalfRowWidth + fTreeSideGap_;
+						const float fSideStep = (fBackEdgeZ - fFrontEdgeZ) / static_cast<float>((std::max)(1, iCount - 1));
+						for (int i = 0; i < iCount; i++)
+						{
+							const float fZ = (iCount == 1) ? (fFrontEdgeZ + fBackEdgeZ) * 0.5f : fFrontEdgeZ + fSideStep * static_cast<float>(i);
+							vecSpots.push_back({ fCenterX_ - fSideX, fZ });
+							vecSpots.push_back({ fCenterX_ + fSideX, fZ });
+						}
+						const int iBackCount = iCount + 1;
+						for (int i = 0; i < iBackCount; i++)
+						{
+							const float fRate = (iBackCount == 1) ? 0.5f : static_cast<float>(i) / static_cast<float>(iBackCount - 1);
+							vecSpots.push_back({ fCenterX_ - fSideX + fSideX * 2.0f * fRate, fBackEdgeZ + fTreeBackGap_ });
+						}
+					}
+
+					const Vector3 vColorA = PickColor(vecColors, 0);
+					const Vector3 vColorB = PickColor(vecColors, 1);
+					for (size_t i = 0; i < vecSpots.size(); i++)
+					{
+						PlannedEmitter stPlan;
+						StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
+						const float fStagger = static_cast<float>(i) * fTreeLightStagger_;
+						stEmitter.position = { vecSpots[i].fX, 0.0f, vecSpots[i].fZ };
+						stEmitter.extent = bIsXmas ? DirectX::XMFLOAT3(fXmasTreeRadius_, fXmasTreeHeight_, 1.0f) : DirectX::XMFLOAT3(fTreeRadius_, fTreeHeight_, 0.0f);
+						stEmitter.startTime = stEffect.fTime_ + fStagger;
+						stEmitter.duration = fDuration;
+						stEmitter.colorA = { vColorA.x, vColorA.y, vColorA.z, stDefault.fIntensity * s.fEffectIntensity_ };
+						stEmitter.colorB = { vColorB.x, vColorB.y, vColorB.z, static_cast<float>(uSeed) };
+						/* 並木もクリスマスツリーも、描き方は同じ「イルミネーションの木」(形は extent.z で分ける)。*/
+						stEmitter.params = { StageLightRender::EFFECT_TREE, static_cast<float>(stDefault.iParticleCount), 0.0f, fSize };
+						stEmitter.launch = { 0.0f, 1.0f, 0.0f, 0.0f };
+						stPlan.fEndSecond_ = stEmitter.startTime + fDuration + stDefault.fTailSecond;
+						stPlan.bIsSpark_ = false;
+						vecEmitterPlan_.push_back(stPlan);
+						uSeed += 7u;
+					}
+					continue;
+				}
+
+				/* キラキラは、踊り手のまわりの箱を前後に分けて発生源にする(place は使わない)。*/
+				if (stEffect.enType_ == nsData::EnLiveEffect::Glitter)
+				{
+					const Vector3 vColorA = PickColor(vecColors, 0);
+					const Vector3 vColorB = PickColor(vecColors, 1);
+					const float fSlabDepth = (fBackEdgeZ - fFrontEdgeZ) / static_cast<float>(iCount);
+					for (int i = 0; i < iCount; i++)
+					{
+						PlannedEmitter stPlan;
+						StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
+						stEmitter.position = { fCenterX_, fGlitterHeight_ * 0.5f, fFrontEdgeZ + fSlabDepth * (static_cast<float>(i) + 0.5f) };
+						stEmitter.extent = { fHalfRowWidth * fGlitterWidthRate_, fGlitterHeight_ * 0.5f, fSlabDepth * 0.5f };
+						stEmitter.startTime = stEffect.fTime_;
+						stEmitter.duration = fDuration;
+						stEmitter.colorA = { vColorA.x, vColorA.y, vColorA.z, stDefault.fIntensity * s.fEffectIntensity_ };
+						stEmitter.colorB = { vColorB.x, vColorB.y, vColorB.z, static_cast<float>(uSeed) };
+						stEmitter.params = { StageLightRender::EFFECT_GLITTER, static_cast<float>(stDefault.iParticleCount), fPower, fSize };
+						stEmitter.launch = { 0.0f, 1.0f, 0.0f, 0.0f };
+						stPlan.fEndSecond_ = stEffect.fTime_ + fDuration + stDefault.fTailSecond;
+						stPlan.bIsSpark_ = false;
+						vecEmitterPlan_.push_back(stPlan);
+						uSeed += 7u;
+					}
+					continue;
+				}
+
+				if (stEffect.enType_ == nsData::EnLiveEffect::Snow)
+				{
+					const Vector3 vColorA = PickColor(vecColors, 0);
+					const Vector3 vColorB = PickColor(vecColors, 1);
+					const float fNearZ = fFrontEdgeZ - fSnowFrontReach_;
+					const float fSlabDepth = (fBackEdgeZ - fNearZ) / static_cast<float>(iCount);
+					for (int i = 0; i < iCount; i++)
+					{
+						PlannedEmitter stPlan;
+						StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
+						stEmitter.position = { fCenterX_, fSnowHeight_ * 0.5f, fNearZ + fSlabDepth * (static_cast<float>(i) + 0.5f) };
+						stEmitter.extent = { fHalfRowWidth * fSnowWidthRate_, fSnowHeight_ * 0.5f, fSlabDepth * 0.5f };
+						stEmitter.startTime = stEffect.fTime_;
+						stEmitter.duration = fDuration;
+						stEmitter.colorA = { vColorA.x, vColorA.y, vColorA.z, stDefault.fIntensity * s.fEffectIntensity_ };
+						stEmitter.colorB = { vColorB.x, vColorB.y, vColorB.z, static_cast<float>(uSeed) };
+						stEmitter.params = { static_cast<float>(stEffect.enType_), static_cast<float>(stDefault.iParticleCount), fPower, fSize };
+						stEmitter.launch = { 0.0f, -1.0f, 0.0f, 0.0f };
+						stPlan.fEndSecond_ = stEffect.fTime_ + fDuration + fSnowHeight_ / (std::max)(0.1f, fPower) * 1.5f;
+						stPlan.bIsSpark_ = false;
+						vecEmitterPlan_.push_back(stPlan);
+						uSeed += 7u;
+					}
+					continue;
+				}
 
 				/* 紙吹雪・金テープは並びの上へ降るよう、奥(奥の縁からなら手前)へ傾けて打ち出す。火花は真上。*/
 				Vector3 vLaunch(0.0f, 1.0f, bIsSpark ? 0.0f : (stEffect.bIsBack_ ? -fEffectLaunchTilt_ : fEffectLaunchTilt_));
@@ -676,7 +876,7 @@ namespace nsApp
 					const Vector3 vColorB = PickColor(vecColors, iColorBase + 1);
 					stEmitter.colorA = { vColorA.x, vColorA.y, vColorA.z, stDefault.fIntensity * s.fEffectIntensity_ };
 					stEmitter.colorB = { vColorB.x, vColorB.y, vColorB.z, static_cast<float>(uSeed) };
-					stEmitter.params = { static_cast<float>(stEffect.enType_), static_cast<float>(stDefault.iParticleCount), fPower, stDefault.fSize };
+					stEmitter.params = { static_cast<float>(stEffect.enType_), static_cast<float>(stDefault.iParticleCount), fPower, fSize };
 					stEmitter.launch = { vLaunch.x, vLaunch.y, vLaunch.z, stDefault.fSpread };
 
 					stPlan.fEndSecond_ = stEffect.fTime_ + fDuration + stDefault.fTailSecond;
@@ -833,6 +1033,28 @@ namespace nsApp
 			const std::vector<float>& vecColors = (pCue != nullptr && !pCue->vecColors_.empty()) ? pCue->vecColors_ : vecWhite;
 			float fIntensity = (pCue != nullptr) ? pCue->fIntensity_ : 0.6f;
 			const bool bIsBlackout = (pCue != nullptr) && pCue->enPattern_ == nsData::EnLightPattern::Blackout;
+
+			/*
+			 * 環境光。きっかけに ambient が書かれていれば、その値へ fade の秒数で近づける(シルエットにする締めなど)。
+			 * 書かれていなければ keyLight.ambient。変わったときだけシーンの光を書き換える。
+			 */
+			{
+				const float fTarget = (pCue != nullptr && pCue->fAmbient_ >= 0.0f) ? pCue->fAmbient_ : stStatus_.fAmbient_;
+				if (fCurrentAmbient_ < 0.0f)
+					fCurrentAmbient_ = stStatus_.fAmbient_;
+				const float fFade = (pCue != nullptr) ? (std::max)(0.05f, pCue->fFade_) : 0.05f;
+				const float fNext = fCurrentAmbient_ + (fTarget - fCurrentAmbient_) * (std::min)(1.0f, fLastDeltaTime_ / fFade);
+				if (fabsf(fNext - fCurrentAmbient_) > 1.0e-4f)
+				{
+					fCurrentAmbient_ = fNext;
+					Vector3 vLightDirection(0.0f, -1.0f, 1.0f);
+					vLightDirection.Normalize();
+					g_renderingEngine->SetDirectionalLight(vLightDirection, Vector3(fNext, fNext, fNext));
+					g_renderingEngine->SetAmbientLight(Vector3(fNext, fNext, fNext * 1.2f));
+					g_renderingEngine->SetHemLight(Vector3::Zero, Vector3(fNext * 0.3f, fNext * 0.3f, fNext * 0.6f), Vector3::AxisY);
+				}
+			}
+
 			if (pCue != nullptr && pCue->bBeatFlash_)
 				fIntensity *= fBeatFlashBase_ + fBeatFlashPeak_ * expf(-Fraction(fBeat) * fBeatFlashDecay_);
 			fIntensity *= fDim_;
@@ -846,6 +1068,8 @@ namespace nsApp
 			stSettings.wallIntensity = bIsBlackout ? 0.0f : stStatus_.fWallIntensity_ * (std::min)(1.0f, fIntensity);
 
 			/* フォロースポット・ビームに合わせたスポット・足元の光は、keyLight の enabled と別に切り替える。*/
+			/* フォロースポットは、きっかけに followSpot(倍率)が書かれていればそれを掛ける(0 で消す。シルエットの締めなど)。*/
+			fFollowSpotRate_ = (pCue != nullptr && pCue->fFollowSpot_ >= 0.0f) ? pCue->fFollowSpot_ : 1.0f;
 			UpdateSpotLights(bIsBlackout);
 			UpdateFootLights(vecColors, fIntensity, bIsBlackout, fBeat, fSparkGlow, fSecond);
 
@@ -893,7 +1117,7 @@ namespace nsApp
 			 */
 			const nsData::LiveLightStatus& s = stStatus_;
 			const Vector3 vFollowColor(s.afFollowSpotColor_[0], s.afFollowSpotColor_[1], s.afFollowSpotColor_[2]);
-			const float fFollow = s.fFollowSpotIntensity_ * (bIsBlackout ? fFollowBlackoutRate_ : 1.0f);
+			const float fFollow = s.fFollowSpotIntensity_ * (bIsBlackout ? fFollowBlackoutRate_ : 1.0f) * fFollowSpotRate_;
 			const float fRadius = fStageHeight_ * fFollowRadiusRate_;
 			for (int i = 0; i < iFollowSlotCount_; i++)
 			{

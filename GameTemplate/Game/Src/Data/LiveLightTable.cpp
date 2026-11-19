@@ -8,11 +8,14 @@ namespace
 {
 	const char* sLiveLightFilePath_ = "Assets/data/liveLight.json";				//! 設定のファイル(リポジトリで共有する)。
 	const char* sLiveLightLocalFilePath_ = "Assets/data/liveLight.local.json";	//! 自分用の上書き(.gitignore 済み。無くてよい)。
+	const char* sSongLightFileName_ = "light.json";	//! 曲のフォルダに置く、曲ごとの照明。
 	const char* sLocalEnabledKey_ = "enabled";		//! 自分用の上書きを使うか(local の中に書く。省略で使う)。
 	const char* sStageNodeName_ = "stage";			//! ステージの見た目。
 	const char* sWallNodeName_ = "wall";			//! 奥の LED ウォール(stage の中)。
 	const char* sKeyLightNodeName_ = "keyLight";	//! 踊り手に当てる光。
 	const char* sAudienceNodeName_ = "audience";	//! 客席のペンライト。
+	const char* sAudienceSwitchesNodeName_ = "switches";	//! 途中でペンライトの色を変えるきっかけ(audience の中)。
+	const char* sStageTintsNodeName_ = "stageMaterials";	//! ステージのモデルの材質の色を変えるきっかけ。
 	const char* sRigsNodeName_ = "rigs";			//! 灯体のまとまりの配列。
 	const char* sCuesNodeName_ = "cues";			//! きっかけの配列。
 	const char* sBeamSpotNodeName_ = "beamSpot";	//! ビームに合わせて動くスポット(keyLight の中)。
@@ -23,7 +26,7 @@ namespace
 	const int iMaxFollowSpotCount_ = 3;				//! フォロースポットの最大数(シーンのスポットライトの空きの数)。
 
 	/* 特効の種類の名前。EnLiveEffect の並びと同じ順にすること。*/
-	const char* sEffectNameList_[] = { "confetti", "tape", "sparks" };
+	const char* sEffectNameList_[] = { "confetti", "tape", "sparks", "snow", "trees", "xmasTree", "glitter" };
 	static_assert(sizeof(sEffectNameList_) / sizeof(sEffectNameList_[0]) == static_cast<size_t>(nsApp::nsData::EnLiveEffect::Num), "特効の名前の数を EnLiveEffect に合わせること。");
 	const char* sDefaultAudienceColors_ = "#ff4fa0 #4fc3ff #ffffff #ffe14f #9c6bff";	//! ペンライトの既定の色。
 	const char* sDefaultCueColors_ = "#ffffff";		//! きっかけに色が書かれていないときの色。
@@ -135,6 +138,7 @@ namespace
 		stOutEffect.bIsBack_ = stFile.GetString("place", "front") == "back";
 		stOutEffect.iCount_ = (std::max)(0, stFile.GetInt("count", stOutEffect.iCount_));
 		stOutEffect.fPower_ = stFile.GetFloat("power", stOutEffect.fPower_);
+		stOutEffect.fSize_ = (std::max)(0.0f, stFile.GetFloat("size", stOutEffect.fSize_));
 		stOutEffect.vecColors_ = nsApp::nsData::LiveLightTable::ParseColors(stFile.GetString("colors", ""));
 	}
 
@@ -160,6 +164,8 @@ namespace
 		stOutCue.bBeatFlash_ = stFile.GetBool("beatFlash", stOutCue.bBeatFlash_);
 		stOutCue.bColorChase_ = stFile.GetBool("colorChase", stOutCue.bColorChase_);
 		stOutCue.vecGroups_ = SplitWords(stFile.GetString("groups", ""));
+		stOutCue.fAmbient_ = stFile.GetFloat("ambient", stOutCue.fAmbient_);
+		stOutCue.fFollowSpot_ = stFile.GetFloat("followSpot", stOutCue.fFollowSpot_);
 	}
 }
 
@@ -191,7 +197,7 @@ namespace nsApp
 		}
 
 
-		LiveLightStatus LiveLightTable::Load()
+		LiveLightStatus LiveLightTable::Load(const std::string& sSongFolder)
 		{
 			/* まず既定値で埋める。ファイルが無くても、既定の灯体と自動のきっかけで照らす。*/
 			LiveLightStatus stStatus;
@@ -203,6 +209,18 @@ namespace nsApp
 				ApplyFile(stFile, stStatus);
 			else
 				DebugPrintW(L"[LiveLightTable] liveLight.json を読めないので既定値を使います。\n");
+
+			/* 曲ごとの照明。曲のフォルダに light.json があれば重ねる(無ければ liveLight.json のまま)。*/
+			if (!sSongFolder.empty())
+			{
+				const std::string sSongLightPath = sSongFolder + "/" + sSongLightFileName_;
+				ParameterFile stSongFile;
+				if (stSongFile.Load(sSongLightPath.c_str()))
+				{
+					DebugPrint("[LiveLightTable] 曲の照明で上書きします: %s\n", sSongLightPath.c_str());
+					ApplyFile(stSongFile, stStatus);
+				}
+			}
 
 			/*
 			 * 自分用の上書き。書いた項目だけ差し替える(曲に合わせた bpm やきっかけを手元だけで変えるため)。
@@ -246,6 +264,7 @@ namespace nsApp
 				stStatus.fFrontMargin_ = stFile.GetFloat("frontMargin", stStatus.fFrontMargin_);
 				stStatus.fHaze_ = stFile.GetFloat("haze", stStatus.fHaze_);
 				stStatus.fPoolIntensity_ = stFile.GetFloat("poolIntensity", stStatus.fPoolIntensity_);
+				stStatus.bIsFloorEnabled_ = stFile.GetBool("floor", stStatus.bIsFloorEnabled_);
 				if (stFile.Enter(sWallNodeName_))
 				{
 					stStatus.bIsWallEnabled_ = stFile.GetBool("enabled", stStatus.bIsWallEnabled_);
@@ -318,10 +337,63 @@ namespace nsApp
 			{
 				stStatus.iAudienceCount_ = (std::max)(0, stFile.GetInt("count", stStatus.iAudienceCount_));
 				stStatus.fAudienceY_ = stFile.GetFloat("y", stStatus.fAudienceY_);
-				const std::vector<float> vecColor = ParseColors(stFile.GetString("colors", sDefaultAudienceColors_));
+				const std::vector<float> vecColor = ParseColors(stFile.GetString("colors", ""));
 				if (!vecColor.empty())
 					stStatus.vecAudienceColors_ = vecColor;
+
+				/* 途中で色を変えるきっかけ。書かれていれば(空の配列でも)丸ごと置き換える。*/
+				if (stFile.HasArray(sAudienceSwitchesNodeName_))
+				{
+					stStatus.vecAudienceSwitches_.clear();
+					const int iSwitchCount = stFile.GetArraySize(sAudienceSwitchesNodeName_);
+					for (int i = 0; i < iSwitchCount; i++)
+					{
+						if (!stFile.EnterArrayElement(sAudienceSwitchesNodeName_, i))
+							continue;
+
+						LiveAudienceSwitch stSwitch;
+						stSwitch.fTime_ = stFile.GetFloat("time", stSwitch.fTime_);
+						stSwitch.vecColors_ = ParseColors(stFile.GetString("colors", ""));
+						stSwitch.fSpread_ = (std::max)(0.0f, stFile.GetFloat("spread", stSwitch.fSpread_));
+						stSwitch.fIntensity_ = (std::max)(0.0f, stFile.GetFloat("intensity", stSwitch.fIntensity_));
+						stFile.Leave();
+						if (!stSwitch.vecColors_.empty())
+							stStatus.vecAudienceSwitches_.push_back(stSwitch);
+					}
+					std::stable_sort(stStatus.vecAudienceSwitches_.begin(), stStatus.vecAudienceSwitches_.end(),
+						[](const LiveAudienceSwitch& a, const LiveAudienceSwitch& b) { return a.fTime_ < b.fTime_; });
+				}
 				stFile.Leave();
+			}
+
+			/* ステージのモデルの材質の色。書かれていれば(空の配列でも)丸ごと置き換える。*/
+			if (stFile.HasArray(sStageTintsNodeName_))
+			{
+				stStatus.vecStageTints_.clear();
+				const int iTintCount = stFile.GetArraySize(sStageTintsNodeName_);
+				for (int i = 0; i < iTintCount; i++)
+				{
+					if (!stFile.EnterArrayElement(sStageTintsNodeName_, i))
+						continue;
+
+					LiveStageTintCue stTint;
+					stTint.fTime_ = stFile.GetFloat("time", stTint.fTime_);
+					stFile.GetStringList("materials", stTint.vecMaterials_);
+					const std::vector<float> vecColor = ParseColors(stFile.GetString("color", "#ffffff"));
+					if (vecColor.size() >= 3)
+					{
+						stTint.afColor_[0] = vecColor[0];
+						stTint.afColor_[1] = vecColor[1];
+						stTint.afColor_[2] = vecColor[2];
+					}
+					stTint.fIntensity_ = (std::max)(0.0f, stFile.GetFloat("intensity", stTint.fIntensity_));
+					stTint.fFade_ = (std::max)(0.0f, stFile.GetFloat("fade", stTint.fFade_));
+					stFile.Leave();
+					if (!stTint.vecMaterials_.empty())
+						stStatus.vecStageTints_.push_back(stTint);
+				}
+				std::stable_sort(stStatus.vecStageTints_.begin(), stStatus.vecStageTints_.end(),
+					[](const LiveStageTintCue& a, const LiveStageTintCue& b) { return a.fTime_ < b.fTime_; });
 			}
 
 			/* 灯体。書かれていれば既定の灯体を丸ごと置き換える。*/

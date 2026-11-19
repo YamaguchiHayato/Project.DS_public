@@ -22,7 +22,7 @@ namespace
 	const float fLookDepthRate_ = 0.3f;			//! 注視点を、前の列から後ろの列へどれだけ寄せるか(並びの奥行きに対する割合)。
 	const float fLiftPerDepthRate_ = 0.35f;		//! 並びの奥行きぶんだけカメラを持ち上げる割合。後ろの人が前の人に隠れないように。
 	const float fCameraNear_ = 0.1f;			//! カメラの手前の面。MMDの単位に合わせて本編より近くする。
-	const float fCameraFar_ = 1000.0f;			//! カメラの奥の面。
+	const float fCameraFar_ = 4000.0f;			//! カメラの奥の面。ステージのモデル(街の背景など)を奥まで写せるよう遠くする。
 
 	/*
 	 * 曲。波形の番号は、ファイルごとに 900 番から順に割り当てる。
@@ -167,8 +167,9 @@ namespace nsApp
 
 			/* 設定を読み直し、踊り手と曲の読み込みを裏で始める。読み込みの間もフレームは止めない。*/
 			stStatus_ = nsData::WinningLiveTable::Load();
-			stLightStatus_ = nsData::LiveLightTable::Load();
+			stLightStatus_ = nsData::LiveLightTable::Load(stStatus_.sSongFolder_);
 			stLineup_.Begin(stStatus_);
+			stStageModel_.Begin(stStatus_);
 
 			/* カメラのモーションは小さい(キーだけ)ので、ここで読み切る。*/
 			if (!stStatus_.sCameraMotionPath_.empty())
@@ -273,13 +274,14 @@ namespace nsApp
 		{
 			/* 踊り手の読み込みを進める。何人そろったかを出しておく(ASCII だけにする。フォントに無い文字は落ちる)。*/
 			const bool bIsDancerLoading = stLineup_.UpdateLoading();
+			const bool bIsStageLoading = stStageModel_.UpdateLoading();
 			wchar_t aText[64] = {};
 			swprintf_s(aText, L"NOW LOADING  %d / %d", stLineup_.GetReadyCount(), stLineup_.GetDancerCount());
 			stLoadingFont_.SetText(aText);
 			SetCenterPosition(stLoadingFont_, fLoadingTopY_);
 
-			/* 全員と曲がそろったら始める。*/
-			if (bIsDancerLoading || !bIsMusicLoaded_)
+			/* 全員とステージと曲がそろったら始める。*/
+			if (bIsDancerLoading || bIsStageLoading || !bIsMusicLoaded_)
 				return;
 
 			if (stMusicLoadThread_.joinable())
@@ -400,6 +402,10 @@ namespace nsApp
 			}
 			ApplyLiveTime(fLiveSecond_, true);
 
+			/* 終演を始める時刻が決めてあれば、そこで締める(MV のように曲の途中で終わる版)。*/
+			if (stStatus_.fEndingStartSecond_ > 0.0f && fLiveSecond_ >= stStatus_.fEndingStartSecond_)
+				return true;
+
 			/* 曲と全員の踊りが終わったら終わり。曲も踊りも無ければ終わらない(Enter で抜ける)。*/
 			if (pMusic_ == nullptr && fLiveEndSecond_ <= 0.0f)
 				return false;
@@ -418,6 +424,7 @@ namespace nsApp
 				stCameraMotion_.Apply(fDanceSecond);
 			UpdateLeadPositions();
 			stLightShow_.Update(fSecond, g_gameTime->GetFrameDeltaTime());
+			stStageModel_.ApplyTints(stLightStatus_.vecStageTints_, fSecond);
 		}
 
 
@@ -439,8 +446,9 @@ namespace nsApp
 				return;
 			}
 
-			/* 白い全灯と締めの特効。*/
-			stLightShow_.BeginFinale(fLiveSecond_, stStatus_.bIsEndingEffectEnabled_);
+			/* 白い全灯と締めの特効。finale を切った曲は、照明はそれまでのきっかけのまま締める。*/
+			if (stStatus_.bIsEndingFinaleEnabled_)
+				stLightShow_.BeginFinale(fLiveSecond_, stStatus_.bIsEndingEffectEnabled_);
 
 			/* 今のカメラから、会場全体を見下ろす所まで引く。*/
 			vEndingFromEye_ = g_camera3D->GetPosition();
@@ -467,27 +475,31 @@ namespace nsApp
 
 		void WinningLiveScene::UpdateEnding(float fDeltaTime)
 		{
-			/* 踊りは最後の姿勢のまま(踊りの終わりで止まる)。照明と特効は時刻を進めて動かし続ける。*/
+			/* 踊りは時刻を進めて続ける(踊りの終わりまで来ていれば最後の姿勢で止まる)。照明と特効も動かし続ける。*/
 			fEndingTimer_ += fDeltaTime;
 			fLiveSecond_ += fDeltaTime;
-			ApplyLiveTime(fLiveSecond_, false);
+			const bool bIsCameraPull = stStatus_.bIsEndingCameraPullEnabled_;
+			ApplyLiveTime(fLiveSecond_, !bIsCameraPull);
 
-			/* カメラを引く。ゆっくり動き出して、ゆっくり止まる。*/
+			/* カメラを引く。ゆっくり動き出して、ゆっくり止まる。引かない曲は、カメラのモーションのまま。*/
 			const float fWhite = stStatus_.fEndingWhiteSecond_;
-			const float fPull = SmoothRate((fWhite > 0.0f) ? fEndingTimer_ / fWhite : 1.0f);
-			Vector3 vEye;
-			Vector3 vTarget;
-			Vector3 vUp;
-			vEye.Lerp(fPull, vEndingFromEye_, vEndingToEye_);
-			vTarget.Lerp(fPull, vEndingFromTarget_, vEndingToTarget_);
-			vUp.Lerp(fPull, vEndingFromUp_, Vector3::AxisY);
-			vUp.Normalize();
-			const float fViewAngle = fEndingFromViewAngle_ + (Math::DegToRad(fViewAngleDegree_) - fEndingFromViewAngle_) * fPull;
-			g_camera3D->SetPosition(vEye);
-			g_camera3D->SetTarget(vTarget);
-			g_camera3D->SetUp(vUp);
-			g_camera3D->SetViewAngle(fViewAngle);
-			g_camera3D->Update();
+			if (bIsCameraPull)
+			{
+				const float fPull = SmoothRate((fWhite > 0.0f) ? fEndingTimer_ / fWhite : 1.0f);
+				Vector3 vEye;
+				Vector3 vTarget;
+				Vector3 vUp;
+				vEye.Lerp(fPull, vEndingFromEye_, vEndingToEye_);
+				vTarget.Lerp(fPull, vEndingFromTarget_, vEndingToTarget_);
+				vUp.Lerp(fPull, vEndingFromUp_, Vector3::AxisY);
+				vUp.Normalize();
+				const float fViewAngle = fEndingFromViewAngle_ + (Math::DegToRad(fViewAngleDegree_) - fEndingFromViewAngle_) * fPull;
+				g_camera3D->SetPosition(vEye);
+				g_camera3D->SetTarget(vTarget);
+				g_camera3D->SetUp(vUp);
+				g_camera3D->SetViewAngle(fViewAngle);
+				g_camera3D->Update();
+			}
 
 			/* 全灯のあと、照明と歓声を一緒に落とす。センターのフォロースポットは残る。*/
 			const float fDim = stStatus_.fEndingDimSecond_;
