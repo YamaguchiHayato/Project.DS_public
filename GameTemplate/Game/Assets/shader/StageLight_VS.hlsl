@@ -2,7 +2,7 @@
 // 1つのシェーダーで、描くもの(g_mode.x)ごとに形を作り分ける。
 //   0: 背景(画面いっぱい・いちばん奥)      1: 床(不透明)              2: 床に落ちる光の輪(ビームごと)
 //   3: ビーム(円錐・ビームごと)            4: 灯体の光の玉(ビームごと) 5: 奥の LED ウォール
-//   6: レーザー(細い帯・ビームごと)        7: 特効の粒(紙吹雪・金テープ・火花)
+//   6: レーザー(細い帯・ビームごと)        7: 特効の粒(紙吹雪・金テープ・火花・雪)
 // ビーム・レーザー・光の輪・光の玉は、同じビームの一覧(g_beams)を SV_InstanceID で引いて作る。
 // 円錐のビームとレーザーは params.w で分け、違う種類の描き方では潰す(画面の外へ出す)。
 // 特効の粒は CPU で持たず、発生源(g_emitters)と時刻から、打ち出してからの経過で位置を求める。
@@ -43,7 +43,7 @@ struct Emitter
     float  duration;      // 出し続ける秒数(紙吹雪は打ち出す時間の幅)
     float4 colorA;        // rgb: 色1, a: 明るさ
     float4 colorB;        // rgb: 色2, a: 乱数の種
-    float4 params;        // x: 種類(0: 紙吹雪, 1: 金テープ, 2: 火花), y: 粒の数, z: 打ち出す速さ, w: 粒の大きさ
+    float4 params;        // x: 種類(0: 紙吹雪, 1: 金テープ, 2: 火花, 3: 雪, 4: イルミネーションの木, 5: キラキラ), y: 粒の数, z: 打ち出す速さ(雪は落ちる速さ), w: 粒の大きさ
     float4 launch;        // xyz: 打ち出す向き, w: 向きのばらつき
 };
 StructuredBuffer<Emitter> g_emitters : register(t1);
@@ -63,6 +63,17 @@ static const float CONFETTI_FADE_TIME = 4.0f;     // 消えきるまでの秒数
 static const float SPARK_LIFE = 1.5f;             // 火花1粒の寿命(秒)
 static const float SPARK_GRAVITY = 70.0f;         // 重力
 static const float SPARK_STREAK = 0.035f;         // 速さに対する尾の長さ
+
+/* 雪の動き。*/
+static const float SNOW_SWAY = 0.8f;              // ふわふわ横に揺れる幅
+static const float SNOW_NEAR_HIDE = 3.0f;         // カメラからこれより近い粒は出さない
+static const float SNOW_NEAR_FULL = 12.0f;        // カメラからこれより遠い粒はそのままの明るさ(間は近いほど薄く)
+
+/* イルミネーションの木。*/
+static const float TREE_FADE = 0.3f;              // 点く時・消える時にかける秒数
+
+/* キラキラ。*/
+static const float GLITTER_LIFE = 2.2f;           // 1粒が現れてから消えるまでの秒数(粒ごとに 0.7〜1.3 倍)
 
 /* レーザーの太さ。遠くても画面上で数ピクセルの太さを保つ(細すぎるとちらついて消える)。*/
 static const float LASER_PIXEL_RATE = 0.0045f;    // カメラからの距離に対する帯の幅
@@ -174,7 +185,149 @@ VSOutput VSMain(VSInput vin)
         float3 color;
         float bright;
 
-        if (kind == 2)
+        if (kind == 5)
+        {
+            // キラキラ: extent の箱の中に、ふっと現れて、ゆっくり漂いながら瞬いて消える粒。消えるたびに別の場所に現れる。
+            // params.z は漂う速さ(上へ)。duration を過ぎてから現れる粒は出さない(今出ている粒は消えきる)。
+            float life = GLITTER_LIFE * (0.7f + 0.6f * Rand(seed, particle, 0u));
+            float phase = Rand(seed, particle, 1u) * life;
+            float run = elapsed + phase;
+            float cycle = floor(run / life);
+            float age = run - cycle * life;
+            float born = cycle * life - phase;
+            if (elapsed < 0.0f || born < 0.0f || born > em.duration)
+            {
+                o.pos = hidden;
+                return o;
+            }
+            uint key = particle + (uint)(cycle + 4096.0f) * PARTICLES_PER_EMITTER;
+            float3 start = em.position + (float3(Rand(seed, key, 2u), Rand(seed, key, 3u), Rand(seed, key, 4u)) * 2.0f - 1.0f) * em.extent;
+            float swayPhase = Rand(seed, key, 5u) * PI2;
+            p = start + float3(sin(age * 0.9f + swayPhase) * 0.4f, age * em.params.z, cos(age * 0.7f + swayPhase) * 0.3f);
+
+            // いつもカメラへ向く。大きさは粒ごとに少し変える。
+            axisA = g_camRight.xyz;
+            axisB = g_camUp.xyz;
+            float size = em.params.w * (0.6f + 0.8f * Rand(seed, key, 6u));
+            float2 quad = float2(vin.localPos.x, vin.localPos.y - 0.5f) * size;
+            p += axisA * quad.x + axisB * quad.y;
+
+            // 現れて消えるまでの山なりの明るさに、細かい瞬きを重ねる。
+            float t = age / life;
+            float envelope = sin(t * 3.14159265f);
+            float twinkle = 0.55f + 0.45f * sin(g_camPos.w * (8.0f + 10.0f * Rand(seed, key, 7u)) + swayPhase);
+            color = (Rand(seed, key, 8u) < 0.6f) ? em.colorA.rgb : em.colorB.rgb;
+            bright = em.colorA.a * envelope * envelope * twinkle;
+            o.extra = float4(5.0f, 0.0f, 0.0f, 0.0f);
+        }
+        else if (kind == 4)
+        {
+            // イルミネーションの木: 動かない光の粒を木の形に並べる。position が根元、extent.x が枝の広がり(半径)、
+            // extent.y が高さ、extent.z が形(0: 枝を広げた落葉樹に電球を巻いたもの, 1: 円錐のクリスマスツリー)。
+            // startTime から duration の間だけ灯り、点く時・消える時は短くフェードする。粒ごとにちらちら瞬く。
+            if (elapsed < 0.0f || elapsed > em.duration + TREE_FADE)
+            {
+                o.pos = hidden;
+                return o;
+            }
+            float radius = em.extent.x;
+            float height = em.extent.y;
+            float3 local3;
+            if (em.extent.z > 0.5f)
+            {
+                // 円錐: 下ほど広い。面に散らす(下ほど多く)。
+                float h = 1.0f - sqrt(Rand(seed, particle, 1u));
+                float angle = Rand(seed, particle, 2u) * PI2;
+                float r = radius * (1.0f - h) * (0.85f + 0.15f * Rand(seed, particle, 3u));
+                local3 = float3(cos(angle) * r, h * height, sin(angle) * r);
+            }
+            else
+            {
+                // 落葉樹: 幹と、幹の上の方から斜め上へ伸びる枝に、電球を巻いたように並べる。
+                const uint branchCount = 14u;
+                uint branch = (uint)(Rand(seed, particle, 1u) * (float)(branchCount + 2u));
+                float s = Rand(seed, particle, 2u);
+                if (branch >= branchCount)
+                {
+                    // 幹
+                    local3 = float3(0.0f, s * height * 0.45f, 0.0f);
+                }
+                else
+                {
+                    float baseY = height * (0.3f + 0.25f * Rand(seed, branch, 20u));
+                    float yaw = (float)branch / (float)branchCount * PI2 + Rand(seed, branch, 21u) * 0.6f;
+                    float rise = 0.55f + 0.5f * Rand(seed, branch, 22u);
+                    float3 dir = normalize(float3(cos(yaw), rise, sin(yaw)));
+                    float len = length(float2(radius, height * 0.55f)) * (0.7f + 0.3f * Rand(seed, branch, 23u));
+                    local3 = float3(0.0f, baseY, 0.0f) + dir * len * s;
+                    // 枝先ほど小枝で広がる
+                    local3 += (float3(Rand(seed, particle, 3u), Rand(seed, particle, 4u), Rand(seed, particle, 5u)) * 2.0f - 1.0f) * radius * 0.18f * s;
+                }
+            }
+            p = em.position + local3;
+
+            axisA = g_camRight.xyz;
+            axisB = g_camUp.xyz;
+            float size = em.params.w * (0.7f + 0.6f * Rand(seed, particle, 6u));
+            float2 quad = float2(vin.localPos.x, vin.localPos.y - 0.5f) * size;
+            p += axisA * quad.x + axisB * quad.y;
+
+            float fade = saturate(elapsed / TREE_FADE) * saturate((em.duration - elapsed) / TREE_FADE + 1.0f);
+            float twinkle = 0.65f + 0.35f * sin(g_camPos.w * (1.5f + 3.0f * Rand(seed, particle, 7u)) + Rand(seed, particle, 8u) * PI2);
+            color = (Rand(seed, particle, 9u) < 0.7f) ? em.colorA.rgb : em.colorB.rgb;
+            bright = em.colorA.a * twinkle * fade;
+            o.extra = float4(4.0f, 0.0f, 0.0f, 0.0f);
+        }
+        else if (kind == 3)
+        {
+            // 雪: extent の箱の上から下へ、ゆっくり降り続ける。粒ごとに降り始めをずらすので、始まった時にはもう箱全体に降っている。
+            // 底まで落ちたら上へ戻り、戻るたびに横の位置を変える。duration を過ぎてから上に戻った粒は出さない(降り止む)。
+            float height = max(1.0f, em.extent.y * 2.0f);
+            // 粒ごとに落ちる速さを少し変える(そろって降ると板のように見える)。
+            float fallSpeed = max(0.1f, em.params.z) * (0.75f + 0.5f * Rand(seed, particle, 1u));
+            float period = height / fallSpeed;
+            float phase = Rand(seed, particle, 0u) * period;
+            float run = elapsed + phase;
+            float cycle = floor(run / period);
+            float local = run / period - cycle;            // 0: 箱の上 → 1: 箱の底
+            float born = cycle * period - phase;            // この回に上から降り始めた時刻(始まりから)
+            if (elapsed < 0.0f || born > em.duration)
+            {
+                o.pos = hidden;
+                return o;
+            }
+            uint key = particle + (uint)(cycle + 4096.0f) * PARTICLES_PER_EMITTER;
+            float3 top = em.position + float3((Rand(seed, key, 2u) * 2.0f - 1.0f) * em.extent.x, em.extent.y, (Rand(seed, key, 3u) * 2.0f - 1.0f) * em.extent.z);
+            p = top + float3(0.0f, -height * local, 0.0f);
+            // ふわふわ横に揺れる。
+            float swayPhase = Rand(seed, key, 4u) * 6.2831853f;
+            float swaySpeed = 0.6f + 0.8f * Rand(seed, key, 5u);
+            float t = local * period;
+            p.x += sin(t * swaySpeed + swayPhase) * SNOW_SWAY;
+            p.z += cos(t * swaySpeed * 0.7f + swayPhase) * SNOW_SWAY * 0.6f;
+            if (p.y < floorY)
+            {
+                o.pos = hidden;
+                return o;
+            }
+
+            // いつもカメラへ向く丸い粒。
+            axisA = g_camRight.xyz;
+            axisB = g_camUp.xyz;
+            float size = em.params.w * (0.6f + 0.8f * Rand(seed, key, 6u));
+            float2 quad = float2(vin.localPos.x, vin.localPos.y - 0.5f) * size;
+            p += axisA * quad.x + axisB * quad.y;
+
+            // 箱の上と床の近くでは薄くして、湧く所・消える所を見せない。
+            // カメラのすぐそばを通る粒は大きな白い玉に見えるので、近いほど薄くする。
+            float camDistance = length(g_camPos.xyz - p);
+            float nearFade = smoothstep(SNOW_NEAR_HIDE, SNOW_NEAR_FULL, camDistance);
+            float edgeFade = saturate(local * 8.0f) * saturate((p.y - floorY) / 2.0f) * nearFade;
+            color = (Rand(seed, particle, 7u) < 0.5f) ? em.colorA.rgb : em.colorB.rgb;
+            bright = em.colorA.a * edgeFade;
+            o.extra = float4(3.0f, 0.0f, 0.0f, 0.0f);
+        }
+        else if (kind == 2)
         {
             // 火花: 出し続ける。粒ごとに寿命の中で時刻をずらし、寿命ごとに生まれ直す(生まれ直すたびに向きを変える)。
             float offset = ((float)particle / max(1.0f, em.params.y)) * SPARK_LIFE;

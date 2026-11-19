@@ -308,7 +308,8 @@ void StageLightRender::Draw(RenderContext& rc)
     // 2. 床
     cb.colorA = s.floorColor;
     cb.colorB = s.edgeColor;
-    DrawOne(rc, DRAW_FLOOR, cb, *m_psoFloor, false, 1);
+    if (s.drawFloor)
+        DrawOne(rc, DRAW_FLOOR, cb, *m_psoFloor, false, 1);
 
     // 3. 奥の LED ウォール（踊り手に隠れる）
     if (s.drawWall) {

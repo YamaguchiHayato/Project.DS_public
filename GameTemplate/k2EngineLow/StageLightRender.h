@@ -42,6 +42,11 @@ namespace nsK2EngineLow {
         static constexpr float EFFECT_CONFETTI = 0.0f;  // 紙吹雪（打ち上げて、ひらひら落ちる）
         static constexpr float EFFECT_TAPE = 1.0f;      // 金テープ（細長く、ゆっくり回りながら落ちる）
         static constexpr float EFFECT_SPARK = 2.0f;     // 火花（噴き上げて、重力で落ちる。出し続ける）
+        static constexpr float EFFECT_SNOW = 3.0f;      // 雪（extent の箱の中を、上から下へゆっくり降り続ける。始まった時にはもう降っている）
+                                                        //   params.z: 落ちる速さ, duration: 降らせ続ける秒数（過ぎたら新しく降らせず、降っている分は落ちきる）
+        static constexpr float EFFECT_GLITTER = 5.0f;   // キラキラ（extent の箱の中に、現れて漂いながら瞬いて消える十字の光。params.z: 漂う速さ）
+        static constexpr float EFFECT_TREE = 4.0f;      // イルミネーションの木（動かない光の粒を木の形に並べ、duration の間灯す）
+                                                        //   position: 根元, extent.x: 枝の広がり, extent.y: 高さ, extent.z: 形（0: 落葉樹, 1: 円錐のツリー）
         static constexpr int PARTICLES_PER_EMITTER = 1024;  // 発生源1つあたりの粒の最大数
         static constexpr int MAX_EMITTERS = 32;             // 一度に出せる発生源の数
 
@@ -65,6 +70,7 @@ namespace nsK2EngineLow {
             DirectX::XMFLOAT4 backdropBottom = { 0.0f, 0.0f, 0.0f, 1.0f };     // 背景の下の色
             DirectX::XMFLOAT4 floorRect = { -50.0f, -20.0f, 50.0f, 80.0f };   // 床の範囲 x0, z0, x1, z1
             float floorY = 0.0f;                                                // 床の高さ
+            bool  drawFloor = true;                                             // 床（と前の縁の光）を描くか。ステージのモデルを置くときは消す
             DirectX::XMFLOAT4 floorColor = { 0.03f, 0.03f, 0.04f, 1.0f };      // 床の色
             DirectX::XMFLOAT4 edgeColor = { 0.3f, 0.5f, 1.0f, 1.0f };          // 床の前の縁の光の色（a: 明るさ）
             float edgeWidth = 1.5f;                                             // 床の前の縁の光の幅

@@ -322,6 +322,12 @@ bool PMXRender::UpdateLoader()
             mg.isLightObject = true;
         }
 
+        // ゲームから抜き出したステージ（スクスタなど）は、加算で描く材質の名前に "_add_" が付いている
+        // （LED パネル・照明のレンズや光の筋）。不透明で描くと黒い板になるので、加算の光として描く。
+        if (src.name.find("_add_") != std::string::npos) {
+            mg.isLightObject = true;
+        }
+
         // 加算合成(透過光)にするかどうかの判定（Drawで使う用）
         if (mg.isLightObject && !mg.isBody && !mg.isScreen) {
             mg.isTransparentLight = true;
@@ -348,6 +354,12 @@ bool PMXRender::UpdateLoader()
             }
             else {
                 mg.baseEmission = 3.0f; // 20→3 に下げる（その他ライト）
+            }
+
+            // ゲームから抜き出したステージの加算の材質（"_add_"）は、テクスチャの色をそのまま足すだけにする。
+            // 発光まで付けると、LED パネルなどが真っ白な塊に飛び、材質の色の倍率（SetMaterialColor）でも抑えられない。
+            if (src.name.find("_add_") != std::string::npos) {
+                mg.baseEmission = 0.0f;
             }
         }
 
@@ -982,13 +994,24 @@ void PMXRender::Draw(RenderContext& rc)
 
         // 🚨変更：src.name ではなく、src 本体を渡す！
         if (isTransparentLight(m)) continue;
+        if (IsMaterialHidden(src.name)) continue;
 
         float emission = m.psData.filterParams.w;
         m.psData.filterParams = m_currentFilter;
         m.psData.filterParams.z = m_motionBlurMaskVal;
         m.psData.filterParams.w = emission;
 
-        m.psCB->CopyToVRAM(&m.psData);
+        {
+            // 材質の色の倍率（SetMaterialColor）があれば、送る色にだけ掛ける（元の色は残す）
+            PSMaterial sendData = m.psData;
+            for (const auto& e : m_materialColors) {
+                if (e.first != src.name) continue;
+                sendData.diffuse.x *= e.second.x; sendData.diffuse.y *= e.second.y;
+                sendData.diffuse.z *= e.second.z; sendData.diffuse.w *= e.second.w;
+                break;
+            }
+            m.psCB->CopyToVRAM(&sendData);
+        }
         Texture* albedo = m.albedo ? m.albedo : s_fallbackAlbedo.get();
         promoteSRV(albedo);
         rc.SetDescriptorHeap(*(m.descHeap));
@@ -1007,13 +1030,24 @@ void PMXRender::Draw(RenderContext& rc)
 
         // 🚨変更：src.name ではなく、src 本体を渡す！
         if (!isTransparentLight(m)) continue;
+        if (IsMaterialHidden(src.name)) continue;
 
         float emission = m.psData.filterParams.w;
         m.psData.filterParams = m_currentFilter;
         m.psData.filterParams.z = m_motionBlurMaskVal;
         m.psData.filterParams.w = emission;
 
-        m.psCB->CopyToVRAM(&m.psData);
+        {
+            // 材質の色の倍率（SetMaterialColor）があれば、送る色にだけ掛ける（元の色は残す）
+            PSMaterial sendData = m.psData;
+            for (const auto& e : m_materialColors) {
+                if (e.first != src.name) continue;
+                sendData.diffuse.x *= e.second.x; sendData.diffuse.y *= e.second.y;
+                sendData.diffuse.z *= e.second.z; sendData.diffuse.w *= e.second.w;
+                break;
+            }
+            m.psCB->CopyToVRAM(&sendData);
+        }
         Texture* albedo = m.albedo ? m.albedo : s_fallbackAlbedo.get();
         promoteSRV(albedo);
         rc.SetDescriptorHeap(*(m.descHeap));
@@ -1038,6 +1072,18 @@ void PMXRender::AttachVMD(VMDLoader* vmd)
     }
     m_animPlayer->Init(const_cast<PMXModel*>(m_model), vmd);
     m_animPlayer->SetOwner(this);
+}
+
+void PMXRender::SetCenterHeightScale(float scale)
+{
+    m_staticPoseUploaded = false;
+    if (m_animPlayer) m_animPlayer->SetCenterHeightScale(scale);
+}
+
+void PMXRender::SetArmRestCorrection(float motionArmAngleDeg)
+{
+    m_staticPoseUploaded = false;
+    if (m_animPlayer) m_animPlayer->SetArmRestCorrection(motionArmAngleDeg);
 }
 
 //================================================================

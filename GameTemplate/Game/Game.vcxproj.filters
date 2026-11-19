@@ -196,6 +196,9 @@
     <ClCompile Include="Src\Scene\Live\LiveTransition.cpp">
       <Filter>Src\Scene\Live</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Scene\Live\LiveStageModel.cpp">
+      <Filter>Src\Scene\Live</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Scene\Live\LiveLightShow.cpp">
       <Filter>Src\Scene\Live</Filter>
     </ClCompile>
@@ -545,6 +548,9 @@
       <Filter>Src\Scene\Live</Filter>
     </ClInclude>
     <ClInclude Include="Src\Scene\Live\LiveTransition.h">
+      <Filter>Src\Scene\Live</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Scene\Live\LiveStageModel.h">
       <Filter>Src\Scene\Live</Filter>
     </ClInclude>
     <ClInclude Include="Src\Scene\Live\LiveLightShow.h">

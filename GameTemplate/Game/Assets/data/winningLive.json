@@ -19,10 +19,34 @@
 	"physicsCount": 9,                                          //! 髪やスカートの物理を動かす人数(前から数える)。後ろの人は止めて軽くする。
 
 	/* dancers に書かれていない人・項目に使うもの。*/
-	"defaultModel": "Assets/modelData/title/player.pmx",        //! 既定のモデル(PMX)。
+	/*
+	 * 曲のフォルダ。書けば、そのフォルダの live.json(この設定と同じ書き方)と light.json(liveLight.json と同じ書き方)を
+	 * このファイル・liveLight.json のあとに重ねる。曲を変えるときは、この1行(ふつうは winningLive.local.json の方)だけ書き換える。
+	 * live.json の中のパスは、"Assets/" で始まらなければそのフォルダからの相対で書ける(例 "motion": "mot_01.vmd")。
+	 * 例 "song": "Assets/local/Snow Halation"
+	 */
+	"song": "",
+
+	/*
+	 * ステージのモデル(PMX)。model が空なら置かない(照明の床と背景だけ)。動かさない(VMD は付けない)。
+	 *   "model"         PMX のパス(曲の live.json なら、そのフォルダからの相対でも書ける)
+	 *   "position"      置く位置 [x, y, z](MMD の単位)   "turn" 向き(度)
+	 *   "scale"         大きさの倍率。ゲームから抜き出したステージは単位が違う(スクスタは約 0.1)
+	 *   "brightness"    明るさの倍率(テクスチャの色に掛ける)
+	 *   "hideMaterials" 描かない材質の名前の並び(テクスチャが無くて白い板になる材質など)
+	 * ステージを置くときは、照明の床と重なってちらつくので liveLight の stage.floor を false にする。
+	 */
+	"stage": {
+		"model": ""
+	},
+
+	"defaultModel":"Assets/modelData/title/player.pmx",        //! 既定のモデル(PMX)。
 	"defaultMotion": "Assets/modelData/title/Rabbit_Hole.vmd",  //! 既定の踊り(VMD)。
 	"defaultMotionFps": 30,                                     //! 踊りの VMD の1秒あたりのフレーム数。ふつうの MMD は 30、60fps 版の MMD で作ったものは 60。
 	"defaultIk": true,                                          //! 足などの IK を解くか。「IK OFF」で作られた踊りは false にする。
+	/* "defaultMotionArmAngle": 0  踊りが前提にしている腕の角度(水平から下へ何度)。T ポーズ用の踊りなら 0。書かなければ腕を補正しない。*/
+	/* "defaultMotionLegLength": 9.6  踊りを作ったモデルの脚の長さ(左足→左足首の高さの差)。書けば、モデルの脚の長さとの比で
+	                                  センターの上下の動きを縮める(脚が短いモデルが、しゃがむ・膝をつくと足が床に埋まるのを防ぐ)。人ごとは motionLegLength。*/
 
 	/* カメラ。cameraMotion が空か読めなければ、全員が入る正面の固定カメラ。*/
 	"cameraMotion": "",                                         //! カメラの VMD。曲の時刻で動かす(位置・向き・画角)。
@@ -56,6 +80,9 @@
 		"fadeSecond": 1.5,                                      //! 暗転にかける秒数。
 		"cameraBackRate": 1.4,                                  //! 引いた先の距離(全員が入る正面のカメラの距離に対する倍率)。
 		"effects": true,                                        //! 締めの特効(紙吹雪・金テープ・火花)を出すか。
+		"startSecond": 0.0,                                     //! 終演を始める曲の時刻(秒)。0 なら曲と全員の踊りが終わってから。MV のように曲の途中で締めるときに書く。
+		"finale": true,                                         //! 白い全灯にするか。false なら照明はそれまでのきっかけのまま締める。
+		"cameraPull": true,                                     //! 会場全体までカメラを引くか。false ならカメラのモーションのまま締める。
 		"cheer": {
 			"path": "",                                         //! 歓声(wav)。空なら鳴らさない。日本語を含まないパスにすること。
 			"volume": 1.0                                       //! 音量(BGM の音量設定にさらに掛ける)。
@@ -72,7 +99,13 @@
 	 *   "delay": 0.0            踊り出しを遅らせる秒数。
 	 *   "motionFps": 60         踊りの VMD の1秒あたりのフレーム数。省略で defaultMotionFps。
 	 *   "faceMotion": "….vmd"   踊りに重ねる表情の VMD。モーフの名前がモデルと合うものだけ動く。
+	 *                           目と口が別のファイルなら ["目.vmd", "口.vmd"] のように並べる。
+	 *   "faceMotionFrame": 1100 表情を何フレーム目から重ねるか(踊りの VMD のフレーム数)。省略で 0。
+	 *                           配布元に「表情は 1100 フレーム目に読み込む」とあるときに使う。
 	 *   "ik": false             足などの IK を解くか。省略で defaultIk。
+	 *   "motionArmAngle": 0     踊りが前提にしている腕の角度(水平から下へ何度。T ポーズ用なら 0)。
+	 *                           書けば、モデルの腕をこの角度に合わせる(A ポーズのモデルの腕が体にめり込むのを防ぐ)。
+	 *                           省略で defaultMotionArmAngle。そちらも無ければ補正しない。
 	 */
 	"dancers": [
 		{ "model": "Assets/modelData/title/player.pmx", "motion": "Assets/modelData/title/Rabbit_Hole.vmd" }	//! センター。@todo 用意したモデルと踊りに差し替える。

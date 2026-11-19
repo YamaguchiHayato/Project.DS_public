@@ -5,6 +5,7 @@
 #include "Src/Scene/Live/LiveDancerLineup.h"
 #include "Src/Scene/Live/LiveLightShow.h"
 #include "Src/Scene/Live/LiveCameraMotion.h"
+#include "Src/Scene/Live/LiveStageModel.h"
 
 namespace nsApp
 {
@@ -149,6 +150,7 @@ namespace nsApp
 			LiveLightShow stLightShow_;				//! 照明。
 			std::vector<Vector3> vecLeadPositions_;	//! フォロースポットで追う人の位置(毎フレーム使い回す)。
 			LiveCameraMotion stCameraMotion_;		//! カメラのモーション(cameraMotion)。読めなければ正面の固定カメラ。
+			LiveStageModel stStageModel_;			//! ステージのモデル(stage)。書かれていなければ置かない。
 
 			/* 曲。*/
 			int iMusicWaveNumber_ = -1;				//! 曲を登録した波形の番号。曲が無ければ -1。

@@ -116,10 +116,29 @@ PSOutput PSMain(PSInput pin)
 
     if (mode == 7)
     {
-        // 特効の粒。0: 紙吹雪, 1: 金テープ は縁のくっきりした四角、2: 火花は先が明るく尾の消える帯。
+        // 特効の粒。0: 紙吹雪, 1: 金テープ は縁のくっきりした四角、2: 火花は先が明るく尾の消える帯、3: 雪は縁のぼけた丸。
         float2 q = pin.uv * 2.0f - 1.0f;
         float shape;
-        if (pin.extra.x > 1.5f)
+        if (pin.extra.x > 4.5f)
+        {
+            // キラキラ: 細い十字の光と、明るい芯。
+            float2 a = abs(q);
+            float crossH = exp(-a.y * a.y * 900.0f) * exp(-a.x * 3.0f);
+            float crossV = exp(-a.x * a.x * 900.0f) * exp(-a.y * 3.0f);
+            float core = exp(-dot(q, q) * 40.0f) * 1.5f;
+            shape = crossH + crossV + core;
+        }
+        else if (pin.extra.x > 3.5f)
+        {
+            // イルミネーションの電球: 芯が明るく(ブルームでにじむ)、周りがふんわり。
+            float r2 = dot(q, q);
+            shape = exp(-r2 * 9.0f) * 1.6f + exp(-r2 * 2.5f) * 0.25f;
+        }
+        else if (pin.extra.x > 2.5f)
+        {
+            shape = smoothstep(1.0f, 0.2f, length(q));
+        }
+        else if (pin.extra.x > 1.5f)
         {
             float across = exp(-q.x * q.x * 3.0f);
             float tail = pin.uv.y * pin.uv.y;   // uv.y=1 が先(粒の今の位置)

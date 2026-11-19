@@ -123,6 +123,14 @@ namespace nsApp
 			std::string GetString(const char* pKey, const char* pDefault) const;
 
 			/**
+			 * @brief 文字列を1つ、または文字列の配列を取り出す("a" と ["a", "b"] のどちらで書いてもよい項目用)。
+			 * @param pKey   キー。
+			 * @param vecOut 受け取り先。空にしてから詰める。配列の中の文字列でない要素は飛ばす。
+			 * @return 1つでも取り出せたらtrue。
+			 */
+			bool GetStringList(const char* pKey, std::vector<std::string>& vecOut) const;
+
+			/**
 			 * @brief 小数のペアが並んだ配列を取り出す(リコイルパターンのような [a, b] の並び)。
 			 * @param pKey        キー。
 			 * @param vecOutFirst 1つめの値を受け取る配列。

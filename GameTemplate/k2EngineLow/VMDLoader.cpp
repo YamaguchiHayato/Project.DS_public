@@ -532,24 +532,29 @@ bool VMDLoader::Load(const std::string& path)
 // ------------------------------------------------------------
 // 別のVMDデータを統合する（カメラVMDなどを合体させる用）
 // ------------------------------------------------------------
-void VMDLoader::Merge(const VMDLoader& other)
+void VMDLoader::Merge(const VMDLoader& other, float frameOffset)
 {
     // 1. ボーンアニメの結合（もしあれば）
     for (const auto& kv : other.m_boneAnims) {
         // 同じボーン名がなければ追加、あれば上書き（または追加）
         // カメラVMDにはボーンは入っていないはずですが念のため
-        m_boneAnims[kv.first] = kv.second;
+        VMDBoneAnim& anim = m_boneAnims[kv.first];
+        anim = kv.second;
+        for (auto& key : anim.keyframes) key.frame += frameOffset;
     }
 
     // 2. モーフアニメの結合
     for (const auto& kv : other.m_morphAnims) {
-        m_morphAnims[kv.first] = kv.second;
+        VMDMorphAnim& anim = m_morphAnims[kv.first];
+        anim = kv.second;
+        for (auto& key : anim.keyframes) key.frame += frameOffset;
     }
 
     // 3. カメラデータの結合（これが本命！）
     // もし相手(other)がカメラデータを持っていれば、自分(this)にコピーする
     if (!other.m_cameraAnim.keyframes.empty()) {
         m_cameraAnim = other.m_cameraAnim;
+        for (auto& key : m_cameraAnim.keyframes) key.frame += frameOffset;
 
         // ログを出しておくと安心です
    		DebugPrintW(L"[VMDLoader] カメラデータをマージしました。キー数: %zu\n", m_cameraAnim.keyframes.size());

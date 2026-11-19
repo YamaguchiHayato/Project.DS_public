@@ -131,6 +131,10 @@ void VMDAnimPlayer::Update(float dt)
     if (m_grooveTrackIdx >= 0)
         SampleBone(*m_tracks[m_grooveTrackIdx].anim, m_currentFrame, groovePos, grooveRot);
 
+    // 脚の長さが違うモデル用に、上下の動きだけ縮める（横・前後は立ち位置なのでそのまま）
+    centerPos.y *= m_centerHeightScale;
+    groovePos.y *= m_centerHeightScale;
+
     // Normal bones
     for (size_t ti = 0; ti < m_tracks.size(); ++ti) {
         if ((int)ti == m_rootTrackIdx || (int)ti == m_centerTrackIdx || (int)ti == m_grooveTrackIdx)
@@ -142,6 +146,9 @@ void VMDAnimPlayer::Update(float dt)
 
         XMFLOAT3 pos{}; XMFLOAT4 rot{};
         SampleBone(*bt.anim, m_currentFrame, pos, rot);
+
+        // 「センター」「グルーブ」は普通のボーンとしてここで再生される。脚の長さが違うモデル用に上下だけ縮める
+        if (bt.isCenterLike) pos.y *= m_centerHeightScale;
 
         m_nodeMgr.SetLocal(bi, pos, rot);
     }
@@ -170,7 +177,98 @@ void VMDAnimPlayer::Update(float dt)
         m_ownerRender->SetRootTransform(rootPos, rootRot);
     }
 
+    ApplyArmRestCorrection();
+
     m_nodeMgr.BuildGlobals();
+}
+
+
+// ------------------------------------------------------------
+// 腕の基準姿勢の補正
+//   モデルの基準姿勢で腕が角度 a だけ下がっていて、モーションが角度 b を前提にしているとき、
+//   腕を C（a→b へ回す回転）だけ先に回し、腕から先のボーンの回転 R は C·R·C^-1 に付け替える。
+//   こうすると、腕から先の向きはモーションの前提どおりのモデルに R を掛けたときと同じになる。
+//   （行ベクトルで v·C·R·C^-1·C·Ra = v·C·R·Ra）
+// ------------------------------------------------------------
+void VMDAnimPlayer::SetArmRestCorrection(float motionArmAngleDeg)
+{
+    m_armCorrections.clear();
+    if (!m_pmxModel) return;
+
+    const auto& bones = m_pmxModel->bones;
+    auto findBone = [&](const char* name) -> int {
+        for (int i = 0; i < (int)bones.size(); ++i)
+            if (bones[i].name == name) return i;
+        return -1;
+        };
+
+    // u8"" は C++20 で char8_t になるので、UTF-8 のバイト列で書く（左腕・左ひじ・右腕・右ひじ）。
+    const char* armNames[2]   = { "\xE5\xB7\xA6\xE8\x85\x95", "\xE5\x8F\xB3\xE8\x85\x95" };
+    const char* elbowNames[2] = { "\xE5\xB7\xA6\xE3\x81\xB2\xE3\x81\x98", "\xE5\x8F\xB3\xE3\x81\xB2\xE3\x81\x98" };
+    const float motionAngle = XMConvertToRadians(motionArmAngleDeg);
+
+    for (int side = 0; side < 2; ++side) {
+        const int arm = findBone(armNames[side]);
+        const int elbow = findBone(elbowNames[side]);
+        if (arm < 0 || elbow < 0) continue;
+
+        // モデルの腕の向きと、モーションが前提にしている腕の向き（同じ横向きのまま角度だけ変える）。
+        const Vector3& pa = bones[arm].position;
+        const Vector3& pe = bones[elbow].position;
+        XMVECTOR modelDir = XMVector3Normalize(XMVectorSet(pe.x - pa.x, pe.y - pa.y, pe.z - pa.z, 0.0f));
+        XMVECTOR horiz = XMVectorSet(pe.x - pa.x, 0.0f, pe.z - pa.z, 0.0f);
+        if (XMVectorGetX(XMVector3LengthSq(horiz)) < 1e-8f) continue;
+        horiz = XMVector3Normalize(horiz);
+        XMVECTOR targetDir = XMVectorAdd(XMVectorScale(horiz, cosf(motionAngle)), XMVectorSet(0.0f, -sinf(motionAngle), 0.0f, 0.0f));
+
+        // modelDir を targetDir へ回す回転。向きの取り違えを避けるため、実際に回して確かめる。
+        XMVECTOR axis = XMVector3Cross(modelDir, targetDir);
+        if (XMVectorGetX(XMVector3LengthSq(axis)) < 1e-8f) continue; // もう同じ角度
+        axis = XMVector3Normalize(axis);
+        const float angle = acosf(clamp(XMVectorGetX(XMVector3Dot(modelDir, targetDir)), -1.0f, 1.0f));
+        XMVECTOR c = XMQuaternionRotationAxis(axis, angle);
+        if (XMVectorGetX(XMVector3Dot(XMVector3Rotate(modelDir, c), targetDir)) < XMVectorGetX(XMVector3Dot(XMVector3Rotate(modelDir, XMQuaternionInverse(c)), targetDir)))
+            c = XMQuaternionInverse(c);
+
+        ArmCorrection root;
+        root.nodeIndex = arm;
+        XMStoreFloat4(&root.q, c);
+        XMStoreFloat4(&root.qInv, XMQuaternionInverse(c));
+        root.isRoot = true;
+        m_armCorrections.push_back(root);
+
+        // 腕から先（親をたどると腕に着くボーン）。
+        for (int i = 0; i < (int)bones.size(); ++i) {
+            int p = bones[i].parentIndex;
+            for (int guard = 0; p >= 0 && p != arm && guard < (int)bones.size(); ++guard)
+                p = bones[p].parentIndex;
+            if (p != arm) continue;
+            ArmCorrection child = root;
+            child.nodeIndex = i;
+            child.isRoot = false;
+            m_armCorrections.push_back(child);
+        }
+    }
+}
+
+void VMDAnimPlayer::ApplyArmRestCorrection()
+{
+    if (m_armCorrections.empty()) return;
+
+    const auto& nodes = m_nodeMgr.GetNodes();
+    for (const auto& ac : m_armCorrections) {
+        if (ac.nodeIndex < 0 || ac.nodeIndex >= (int)nodes.size()) continue;
+        const BoneNode& node = nodes[ac.nodeIndex];
+        XMVECTOR r = XMLoadFloat4(&node.deltaR);
+        XMVECTOR c = XMLoadFloat4(&ac.q);
+        // XMQuaternionMultiply(a, b) は「a を回してから b を回す」。
+        XMVECTOR out = ac.isRoot
+            ? XMQuaternionMultiply(c, r)
+            : XMQuaternionMultiply(XMQuaternionMultiply(c, r), XMLoadFloat4(&ac.qInv));
+        XMFLOAT4 q;
+        XMStoreFloat4(&q, XMQuaternionNormalize(out));
+        m_nodeMgr.SetLocal(ac.nodeIndex, node.deltaT, q);
+    }
 }
 
 
@@ -383,6 +481,8 @@ void VMDAnimPlayer::BuildBoneTracks()
         }
 
         if (bt.pmxBoneIndex >= 0) {
+            bt.isCenterLike = JapanNameEquals(vmdName, "センター") || JapanNameEquals(vmdName, "center")
+                || JapanNameEquals(vmdName, "グルーブ") || JapanNameEquals(vmdName, "groove");
             m_tracks.push_back(bt);
         }
     }

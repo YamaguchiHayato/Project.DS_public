@@ -59,6 +59,10 @@ namespace nsApp
 			Confetti,	//! 紙吹雪。打ち上げて、ひらひら落ちる。
 			Tape,		//! 金テープ。細長く、ゆっくり回りながら落ちる。
 			Sparks,		//! 火花。床から噴き上げる。duration の間出し続ける。
+			Snow,		//! 雪。ステージと客席の上から、duration の間ゆっくり降り続ける(始まった時にはもう降っている)。
+			Trees,		//! イルミネーションの並木。ステージの左右と奥に、電球を巻いた木を並べて duration の間灯す。
+			XmasTree,	//! イルミネーションのクリスマスツリー。ステージの奥の真ん中に、円錐の大きな木を1本灯す。
+			Glitter,	//! キラキラ。踊り手のまわりに、十字に光る粒が現れて漂いながら瞬いて消える(締めの演出など)。
 			Num,		//! 種類の数。
 		};
 
@@ -74,6 +78,7 @@ namespace nsApp
 			bool bIsBack_ = false;			//! 床の奥の縁から出すか(false なら前の縁)。
 			int iCount_ = 0;				//! 発生源の数(横に等間隔に並べる)。0 なら種類ごとの既定。
 			float fPower_ = 0.0f;			//! 打ち出す速さ。0 なら種類ごとの既定。
+			float fSize_ = 0.0f;			//! 粒の大きさ。0 なら種類ごとの既定。
 			std::vector<float> vecColors_;	//! 色(1つめと2つめを使う。火花は熱い色と冷めた色)。空なら種類ごとの既定。
 		};
 
@@ -92,6 +97,35 @@ namespace nsApp
 			bool bBeatFlash_ = false;		//! 拍ごとにパッと明るくするか。
 			bool bColorChase_ = false;		//! 拍ごとに色を隣の灯体へ送るか。
 			std::vector<std::string> vecGroups_;	//! 効かせる灯体のまとまり。空なら全部。
+			float fFollowSpot_ = -1.0f;		//! このきっかけの間のフォロースポットの明るさの倍率(1つめのまとまりに効くきっかけだけ見る)。負なら 1。0 で消す。
+			float fAmbient_ = -1.0f;		//! このきっかけの間の環境光(1つめのまとまりに効くきっかけだけ見る)。負なら keyLight.ambient のまま。0 近くで、前から照らさずシルエットにする。
+		};
+
+		/**
+		 * @struct LiveAudienceSwitch
+		 * @brief  客席のペンライトの色を、曲の途中で一斉に変える(liveLight.json の audience.switches の1要素)。
+		 *         Snow halation のサビで白からオレンジに変えるような、客席の決まりごと用。
+		 */
+		struct LiveAudienceSwitch
+		{
+			float fTime_ = 0.0f;			//! 変える時刻(秒)。
+			std::vector<float> vecColors_;	//! 変えたあとの色の並び(r, g, b を3つずつ)。1本ずつこの中から選ぶ。
+			float fSpread_ = 0.3f;			//! 全員が変え終わるまでの秒数(人によって少しずつ遅れる)。0 で全員同時。
+			float fIntensity_ = 1.0f;		//! 変えたあとの明るさの倍率(折るライトは明るいので 1 より大きくする)。
+		};
+
+		/**
+		 * @struct LiveStageTintCue
+		 * @brief  ステージのモデルの材質の色を、曲の途中で変える(liveLight.json の stageMaterials の1要素)。
+		 *         ステージに描かれたイルミネーションを、点けたり消したり、白からオレンジに変えたりするのに使う。
+		 */
+		struct LiveStageTintCue
+		{
+			float fTime_ = 0.0f;			//! 変える時刻(秒)。
+			std::vector<std::string> vecMaterials_;	//! 効かせる材質の名前。
+			float afColor_[3] = { 1.0f, 1.0f, 1.0f };	//! テクスチャの色に掛ける色(白で元の色のまま)。
+			float fIntensity_ = 1.0f;		//! 明るさの倍率(色にさらに掛ける)。
+			float fFade_ = 0.3f;			//! 前の色から変わるのにかける秒数。
 		};
 
 		/**
@@ -113,6 +147,7 @@ namespace nsApp
 			float fFrontMargin_ = 8.0f;		//! 前の列から床の前の縁までの距離。
 			float fHaze_ = 0.6f;			//! ビームのもやの揺らぎ(0〜1)。
 			float fPoolIntensity_ = 0.8f;	//! 床に落ちる光の輪の明るさ。
+			bool bIsFloorEnabled_ = true;	//! 床(と前の縁の光)を描くか。ステージのモデルを置くときは false にする(床が重なってちらつく)。
 			bool bIsWallEnabled_ = true;	//! 奥の LED ウォールを出すか。
 			float fWallHeight_ = 40.0f;		//! LED ウォールの高さ。
 			float fWallIntensity_ = 0.3f;	//! LED ウォールの明るさ。
@@ -139,6 +174,10 @@ namespace nsApp
 			int iAudienceCount_ = 300;		//! ペンライトの本数。0 で出さない。
 			float fAudienceY_ = -3.0f;		//! 客席の高さ(ステージより少し低くする。ペンライトの先が床の高さを少し越える)。
 			std::vector<float> vecAudienceColors_;	//! ペンライトの色の並び(r, g, b を3つずつ)。
+			std::vector<LiveAudienceSwitch> vecAudienceSwitches_;	//! 曲の途中でペンライトの色を変えるきっかけ(時刻の順)。
+
+			/* ステージのモデルの材質の色(winningLive の stage を置いたときだけ効く)。*/
+			std::vector<LiveStageTintCue> vecStageTints_;	//! 時刻の順。
 
 			/* 灯体ときっかけ。*/
 			std::vector<LiveLightRig> vecRigs_;	//! 灯体のまとまり。
@@ -169,9 +208,11 @@ namespace nsApp
 		public:
 			/**
 			 * @brief JSONを読み込む。無い項目は既定値のままにする。
+			 * @param sSongFolder 曲のフォルダ(winningLive の song)。空でなければ、その中の light.json を
+			 *                    liveLight.json のあと・liveLight.local.json の前に重ねる(曲ごとの照明)。
 			 * @return 読み込んだ設定。灯体が書かれていなければ、既定の灯体(トラス・左右のタワー・床の前)を入れる。
 			 */
-			static LiveLightStatus Load();
+			static LiveLightStatus Load(const std::string& sSongFolder = "");
 
 			/**
 			 * @brief "#rrggbb #rrggbb …" を r, g, b の並びにする。読めない語は飛ばす。
