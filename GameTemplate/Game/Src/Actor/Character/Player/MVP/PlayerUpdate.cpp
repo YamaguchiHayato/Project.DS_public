@@ -109,6 +109,7 @@ namespace nsApp
 
 			/* 覗き込んでいる間は狙いが定まるよう、揺れ全体を抑える。*/
 			workShakeRate_ = 1.0f - pPlayer_->GetAdsRate() * pPlayer_->GetPlayerStatus().stViewShake_.fAdsSuppressRate_;
+			workShakeRate_ *= pPlayer_->GetViewShakeScale();	// オプションの倍率を掛ける。
 
 			/* 銃の揺れを進める。*/
 			UpdateWeaponSway(fDeltaTime, stIntent);

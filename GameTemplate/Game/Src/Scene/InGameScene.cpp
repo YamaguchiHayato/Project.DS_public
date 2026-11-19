@@ -208,6 +208,9 @@ namespace nsApp
 
 			/* 生成直後のプレイヤー位置へカメラを合わせる。*/
 			UpdateCamera();
+			if (pPlayer_ != nullptr)
+				pPlayer_->SetViewShakeScale(nsData::GraphicsSetting::Get().GetCamera().Get(nsData::CameraItem::ShakeScale));
+
 			return true;
 		}
 
@@ -217,6 +220,7 @@ namespace nsApp
 			/* ポーズメニューの入力: Enterでタイトルへ戻る(エッジ検出)。*/
 			const bool enterTrigger = nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm);
 
+			/* ポーズ中はゲームを止め、タイトルへ戻る入力だけ受け付ける。*/
 			if (nsSystem::IsGamePaused())
 			{
 				if (enterTrigger && pGameFlow_ != nullptr)
@@ -226,6 +230,11 @@ namespace nsApp
 				}
 				return;
 			}
+
+			/* プレイヤーが居なければ何もしない。*/
+			if (pPlayer_ != nullptr)
+				pPlayer_->SetViewShakeScale(nsData::GraphicsSetting::Get().GetCamera().Get(nsData::CameraItem::ShakeScale));
+
 
 			/* 遊んでいる時間を数える(戦績に使う)。*/
 			fPlayTime_ += g_gameTime->GetFrameDeltaTime();
@@ -390,6 +399,7 @@ namespace nsApp
 				bResultRequested_ = true;
 			}
 		}
+
 
 		void InGameScene::CreatePlayer()
 		{

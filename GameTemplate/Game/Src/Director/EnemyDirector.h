@@ -29,7 +29,6 @@ namespace nsApp
 			/* コンストラクタとデストラクタ。*/
 			EnemyDirector() = default;
 			virtual ~EnemyDirector();
-			virtual ~EnemyDirector();
 
 
 		public:
@@ -71,7 +70,6 @@ namespace nsApp
 			/**
 			 * @brief 配置表を読み、行ごとにスポナーを置く。
 			 */
-			void SpawnFromTable();
 			void SpawnFromTable();
 
 
