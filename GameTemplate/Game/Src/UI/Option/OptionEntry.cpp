@@ -46,6 +46,8 @@ namespace nsApp
 				L"左右反転", L"カメラを左右に動かす向きを設定します。", INVERT_CHOICES },
 			{ OptionTab::Camera, OptionRowType::Gauge, SettingCategory::Camera, ToItem(CameraItem::Fov), 1.0f,
 				L"視野角", L"画面に映る範囲の広さを設定します。\n数値が大きいほど広く見えます。", nullptr },
+			{ OptionTab::Camera, OptionRowType::Gauge, SettingCategory::Camera, ToItem(CameraItem::ShakeScale), 100.0f,
+				L"カメラの揺れ", L"歩きや視点移動に伴うカメラの揺れの強さです。\n0 で無し、100 で標準です。", nullptr },
 
 			/* 操作。 */
 			{ OptionTab::Control, OptionRowType::Gauge, SettingCategory::Control, ToItem(ControlItem::Sensitivity), 10.0f,

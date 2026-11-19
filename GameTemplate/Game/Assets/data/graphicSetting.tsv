@@ -2,6 +2,7 @@ name	value
 invertY	0
 invertX	0
 fov	60
+shakeScale	0
 sensitivity	1.5
 adsSensitivity	1
 adsToggle	0
