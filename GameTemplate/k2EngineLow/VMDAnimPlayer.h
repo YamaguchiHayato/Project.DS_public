@@ -61,13 +61,38 @@ namespace nsK2EngineLow {
 
         // ★追加: 現在時刻のカメラ情報を計算する
         bool EvaluateCamera(float frame, VMDCameraState& outState) const;
+
+        // 腕の基準姿勢の違いを補正する（Init のあとに呼ぶ）。
+        // motionArmAngleDeg: モーションが前提にしている腕の角度（水平から下へ何度。T ポーズ用なら 0）。
+        // モデルの腕（腕→ひじ）がその角度になるよう、腕を回し、腕から先のボーンの回転を付け替える。
+        // A ポーズのモデルに T ポーズ用のモーションを流すと腕が体にめり込むのを防ぐ。
+        void SetArmRestCorrection(float motionArmAngleDeg);
+        // 補正をやめる。
+        void ClearArmRestCorrection() { m_armCorrections.clear(); }
+
+        // センター・グルーブの上下の動きに掛ける倍率（1 でそのまま）。
+        // モーションを作ったモデルより脚が短いモデルで、しゃがむ・膝をつくと足が床に埋まるのを防ぐ（脚の長さの比を渡す）。
+        void SetCenterHeightScale(float scale) { m_centerHeightScale = scale; }
     private:
+        // 腕の基準姿勢の補正を、いまのローカル回転へ掛ける（BuildGlobals の前）。
+        void ApplyArmRestCorrection();
+
+        struct ArmCorrection {
+            int nodeIndex = -1;
+            DirectX::XMFLOAT4 q{ 0,0,0,1 };     // 補正の回転 C
+            DirectX::XMFLOAT4 qInv{ 0,0,0,1 };  // C の逆
+            bool isRoot = false;                // 腕そのもの（C を先に掛ける）か、腕から先（C で挟む）か
+        };
+        std::vector<ArmCorrection> m_armCorrections;
+        float m_centerHeightScale = 1.0f;   // センター・グルーブの上下の動きの倍率（SetCenterHeightScale）
+
         std::wstring Utf8ToWstring(const std::string& utf8);
 
         struct BoneTrack {
             int                 pmxBoneIndex = -1;
             const VMDBoneAnim* anim = nullptr;
             bool                isRoot = false;
+            bool                isCenterLike = false;   // VMD の「センター」「グルーブ」（上下の動きを SetCenterHeightScale で縮める）
         };
 
         void SampleBone(const VMDBoneAnim& anim, float frame,

@@ -221,6 +221,39 @@ namespace nsApp
 		}
 
 
+		bool ParameterFile::GetStringList(const char* pKey, std::vector<std::string>& vecOut) const
+		{
+			vecOut.clear();
+
+			/* 現在位置が無い、またはキーが無ければ空のまま返す。*/
+			const nlohmann::json* pCurrent = pImpl_->GetCurrent();
+			if (pCurrent == nullptr)
+				return false;
+
+			const auto it = pCurrent->find(pKey);
+			if (it == pCurrent->end())
+				return false;
+
+			/* 1つだけなら文字列のまま書ける。*/
+			if (it->is_string())
+			{
+				vecOut.push_back(it->get<std::string>());
+				return true;
+			}
+
+			if (!it->is_array())
+				return false;
+
+			for (const auto& element : *it)
+			{
+				if (element.is_string())
+					vecOut.push_back(element.get<std::string>());
+			}
+
+			return !vecOut.empty();
+		}
+
+
 		bool ParameterFile::GetFloatPairArray(const char* pKey, std::vector<float>& vecOutFirst, std::vector<float>& vecOutSecond) const
 		{
 			vecOutFirst.clear();

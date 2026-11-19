@@ -55,6 +55,29 @@ namespace
 	}
 
 	/**
+	 * @brief 脚の長さ(「左足」と「左足首」のボーンの高さの差)を測る。
+	 * @param stModel 測るモデル。
+	 * @return 脚の長さ。ボーンが無ければ0。
+	 */
+	float MeasureLegLength(const PMXModel& stModel)
+	{
+		/* 「左足」「左足首」(UTF-8)。*/
+		static const std::string sHipBoneName = "\xE5\xB7\xA6\xE8\xB6\xB3";
+		static const std::string sAnkleBoneName = "\xE5\xB7\xA6\xE8\xB6\xB3\xE9\xA6\x96";
+		float fHipY = 0.0f;
+		float fAnkleY = 0.0f;
+		bool bHasHip = false;
+		bool bHasAnkle = false;
+		for (const PMXBone& stBone : stModel.bones)
+		{
+			if (stBone.name == sHipBoneName) { fHipY = stBone.position.y; bHasHip = true; }
+			if (stBone.name == sAnkleBoneName) { fAnkleY = stBone.position.y; bHasAnkle = true; }
+		}
+
+		return (bHasHip && bHasAnkle) ? (std::max)(0.0f, fHipY - fAnkleY) : 0.0f;
+	}
+
+	/**
 	 * @brief Y軸まわりの回転を作る。
 	 * @param fDegree 回す角度(度)。
 	 * @return 回転。
@@ -360,8 +383,15 @@ namespace nsApp
 				pDancer->fMotionFps_ = (stWritten.fMotionFps_ > 0.0f) ? stWritten.fMotionFps_ : fDefaultMotionFps_;
 				pDancer->fTurnDegree_ = stWritten.fTurnDegree_;
 				pDancer->fMotionDelay_ = stWritten.fMotionDelay_;
-				pDancer->sFaceMotionPath_ = stWritten.sFaceMotionPath_;
+				pDancer->vecFaceMotionPaths_ = stWritten.vecFaceMotionPaths_;
+				pDancer->fFaceMotionFrame_ = stWritten.fFaceMotionFrame_;
 				pDancer->bIsIkEnabled_ = stWritten.bHasIk_ ? stWritten.bIsIkEnabled_ : stStatus.bIsDefaultIkEnabled_;
+				pDancer->bUseArmRestCorrection_ = stWritten.bHasMotionArmAngle_ || stStatus.bHasDefaultMotionArmAngle_;
+				pDancer->fMotionArmAngle_ = stWritten.bHasMotionArmAngle_ ? stWritten.fMotionArmAngle_ : stStatus.fDefaultMotionArmAngle_;
+				if (stWritten.bHasMotionLegLength_)
+					pDancer->fMotionLegLength_ = stWritten.fMotionLegLength_;
+				else if (stStatus.bHasDefaultMotionLegLength_)
+					pDancer->fMotionLegLength_ = stStatus.fDefaultMotionLegLength_;
 
 				/* 位置が書かれていなければ、自動の並び(前から1人・3人・5人…)の空いている所に立たせる。*/
 				if (stWritten.bHasPosition_)
@@ -402,8 +432,11 @@ namespace nsApp
 					mapModel[pDancer->sModelPath_] = std::make_unique<LoadedModel>();
 				if (mapMotion.count(pDancer->sMotionPath_) == 0)
 					mapMotion[pDancer->sMotionPath_] = std::make_unique<LoadedMotion>();
-				if (!pDancer->sFaceMotionPath_.empty() && mapMotion.count(pDancer->sFaceMotionPath_) == 0)
-					mapMotion[pDancer->sFaceMotionPath_] = std::make_unique<LoadedMotion>();
+				for (const std::string& sFacePath : pDancer->vecFaceMotionPaths_)
+				{
+					if (!sFacePath.empty() && mapMotion.count(sFacePath) == 0)
+						mapMotion[sFacePath] = std::make_unique<LoadedMotion>();
+				}
 			}
 
 			/* 違うファイルどうしは並列に読む。モデルはテクスチャも先読みしておく(メインスレッドでは転送だけになる)。*/
@@ -475,14 +508,23 @@ namespace nsApp
 						pDancer->bHasMotion_ = true;
 					}
 
-					/* 表情を重ねる(表情の VMD はモーフだけが入っている)。読めなければ踊りだけで出す。*/
-					if (pDancer->bHasMotion_ && !pDancer->sFaceMotionPath_.empty())
+					/*
+					 * 表情を重ねる(表情の VMD はモーフだけが入っている)。目と口のように分かれていれば順に重ねる。
+					 * faceMotionFrame の分だけ後ろへずらす。読めなかったものは飛ばして踊りだけで出す。
+					 */
+					if (pDancer->bHasMotion_)
 					{
-						const LoadedMotion* pFace = mapMotionView.at(pDancer->sFaceMotionPath_).get();
-						if (pFace->bIsLoaded_)
-							pDancer->stMotion_.Merge(pFace->stMotion_);
-						else
-							DebugPrint("[LiveDancerLineup] 表情を読めないので重ねない: %s\n", pDancer->sFaceMotionPath_.c_str());
+						for (const std::string& sFacePath : pDancer->vecFaceMotionPaths_)
+						{
+							if (sFacePath.empty())
+								continue;
+
+							const LoadedMotion* pFace = mapMotionView.at(sFacePath).get();
+							if (pFace->bIsLoaded_)
+								pDancer->stMotion_.Merge(pFace->stMotion_, pDancer->fFaceMotionFrame_);
+							else
+								DebugPrint("[LiveDancerLineup] 表情を読めないので重ねない: %s\n", sFacePath.c_str());
+						}
 					}
 				});
 
@@ -516,6 +558,18 @@ namespace nsApp
 					stDancer.stRender_.AttachVMD(&stDancer.stMotion_);
 					const float fEndFrame = stDancer.stRender_.GetVMDEndFrameDebug();
 					stDancer.fMotionEndSecond_ = (fEndFrame > 0.0f) ? (fEndFrame / stDancer.fMotionFps_) : 0.0f;
+
+					/* 踊りとモデルで腕の基準姿勢が違えば(T ポーズ用の踊りを A ポーズのモデルで、など)腕を合わせる。*/
+					if (stDancer.bUseArmRestCorrection_)
+						stDancer.stRender_.SetArmRestCorrection(stDancer.fMotionArmAngle_);
+
+					/* 踊りを作ったモデルと脚の長さが違えば、センターの上下の動きを脚の長さの比で縮める(足が床に埋まらないように)。*/
+					if (stDancer.fMotionLegLength_ > 0.0f)
+					{
+						const float fLegLength = MeasureLegLength(stDancer.stModel_);
+						if (fLegLength > 0.0f)
+							stDancer.stRender_.SetCenterHeightScale(fLegLength / stDancer.fMotionLegLength_);
+					}
 				}
 				stDancer.stRender_.SetEnableCameraVMD(false);
 				stDancer.stRender_.SetIKEnabled(stDancer.bIsIkEnabled_);

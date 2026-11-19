@@ -36,6 +36,10 @@ namespace nsK2EngineLow {
         // 揺れアニメ用に時間を進める
         void Update(float deltaTime) { m_time += deltaTime; }
 
+        // インスタンス（色など）を差し替える。数は Init のときと同じであること（違えば何もしない）。
+        // GPU のバッファは裏表の2枚あるので、次の Draw から2回続けて書き込む。
+        void UpdateInstances(const std::vector<Instance>& instances);
+
         // 3Dパス（PMX描画の後・ブルーム前）で呼ぶ
         void Draw(RenderContext& rc);
 
@@ -66,5 +70,7 @@ namespace nsK2EngineLow {
 
         int   m_instanceCount = 0;
         float m_time = 0.0f;
+        std::vector<Instance> m_pendingInstances; // 差し替え待ちのインスタンス
+        int   m_pendingUploads = 0;               // あと何回 GPU へ書き込むか（裏表の2枚ぶん）
     };
 }

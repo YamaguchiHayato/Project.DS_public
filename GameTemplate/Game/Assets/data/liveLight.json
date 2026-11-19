@@ -30,6 +30,7 @@
 		"frontMargin": 8.0,                                     //! 前の列から床の前の縁までの距離。
 		"haze": 0.6,                                            //! ビームのもやの揺らぎ(0 で均一、1 で強く揺らぐ)。
 		"poolIntensity": 0.8,                                   //! 床に落ちる光の輪の明るさ。
+		"floor": true,                                          //! 床(と前の縁の光)を描くか。ステージのモデル(winningLive の stage)を置くときは false。
 		"wall": {
 			"enabled": true,                                    //! 奥の LED ウォールを出すか。
 			"height": 40.0,                                     //! 高さ。
@@ -63,8 +64,26 @@
 	"audience": {
 		"count": 300,                                           //! 本数。0 で出さない。
 		"y": -3.0,                                              //! 客席の高さ。ペンライトの先が床の高さを少し越えるくらい。
-		"colors": "#ff4fa0 #4fc3ff #ffffff #ffe14f #9c6bff"     //! 色(1本ずつこの中から選ぶ)。
+		"colors": "#ff4fa0 #4fc3ff #ffffff #ffe14f #9c6bff",    //! 色(1本ずつこの中から選ぶ)。
+		/*
+		 * 曲の途中で色を一斉に変えるきっかけ(Snow halation のサビで白からオレンジに変えるような客席の決まりごと用)。
+		 *   "time" 変える時刻(秒)  "colors" 変えたあとの色(1本ずつこの中から選ぶ)
+		 *   "spread" 全員が変え終わるまでの秒数(人によって少しずつ遅れる。0 で全員同時)
+		 *   "intensity" 変えたあとの明るさの倍率(折るライトは明るいので 1 より大きく)
+		 * 例: { "time": 75.0, "colors": "#ff7a00", "spread": 0.4, "intensity": 1.6 }
+		 */
+		"switches": [
+		]
 	},
+
+	/*
+	 * ステージのモデル(winningLive の stage)の材質の色を、曲の途中で変える。ステージに描かれたイルミネーションの点灯・色替え用。
+	 *   "time" 時刻(秒)  "materials" 材質の名前の並び  "color" テクスチャの色に掛ける色(#ffffff で元のまま)
+	 *   "intensity" 明るさの倍率  "fade" 前の色から変わるのにかける秒数
+	 * 例: { "time": 105.0, "materials": [ "tree_mt" ], "color": "#ffa040", "intensity": 1.3, "fade": 0.4 }
+	 */
+	"stageMaterials": [
+	],
 
 	/*
 	 * 灯体のまとまり。from から to へ count 台を等間隔に並べ、aim を照らす向きを基準に動かす。
@@ -102,6 +121,8 @@
 	 *   "colors"     色の並び     "speed" 速さ(1 で1小節に1往復)     "intensity" 明るさ
 	 *   "fade"       切り替えにかける秒数     "beatFlash" 拍ごとにパッと明るく     "colorChase" 拍ごとに色を隣へ送る
 	 *   "groups"     効かせる灯体のまとまりを空白で区切って(省略で全部)。例 "truss front"
+	 *   "ambient"    このきっかけの間の環境光(1つめのまとまりに効くきっかけで書く。fade の秒数で近づく)。0 近くで前から照らさずシルエットにする
+	 *   "followSpot" このきっかけの間のフォロースポットの明るさの倍率(1つめのまとまりに効くきっかけで書く)。0 で消す
 	 * 例:
 	 *   { "time": 0.0,  "pattern": "still", "colors": "#ffffff", "intensity": 0.5, "fade": 2.0 },
 	 *   { "time": 15.0, "pattern": "sweep", "colors": "#4fc3ff #ff4fa0", "speed": 0.5, "beatFlash": true },
@@ -117,8 +138,16 @@
 	 * 書ける項目:
 	 *   "time"       始まる時刻(秒)
 	 *   "type"       confetti(紙吹雪) tape(金テープ) sparks(床から噴き上げる火花)
+	 *                snow(雪。ステージと客席の上からゆっくり降り続ける。始まった時にはもう降っている。
+	 *                     place は使わない。count は前後に分ける箱の数(増やすと濃くなる)、power は落ちる速さ、
+	 *                     duration は降らせ続ける秒数(既定 600 = ほぼずっと))
+	 *                trees(イルミネーションの並木。電球を巻いた木をステージの左右に count 本ずつ、奥に count+1 本並べる。
+	 *                      duration の間灯す。色を変える時は、前の区切りの duration を切って次の色で始める)
+	 *                xmasTree(イルミネーションのクリスマスツリー。ステージの奥の真ん中に円錐の木を1本)
+	 *                glitter(キラキラ。踊り手のまわりに十字に光る粒が現れ、漂いながら瞬いて消える。power は上へ漂う速さ)
 	 *   "place"      front(床の前の縁。省略時) か back(床の奥の縁)。縁に横へ等間隔に発生源を並べる
 	 *   "count"      発生源の数     "duration" 火花は出し続ける秒数、紙吹雪・金テープは打ち出す時間の幅
+	 *   "size"       粒の大きさ(省略で種類ごとの既定)
 	 *   "power"      打ち出す速さ   "colors"   色(紙吹雪は発生源ごとに2つずつ順に使う。火花は熱い色と冷めた色)
 	 *   省略した項目は種類ごとの既定(LiveLightShow.cpp の aEffectDefault_)。
 	 * 例:

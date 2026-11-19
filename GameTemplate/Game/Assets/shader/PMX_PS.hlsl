@@ -143,7 +143,14 @@ PSOutput PSMain(PSInput pin)
 
     // --- 既存の色計算処理 ---
     float4 tex = g_albedo.SampleBias(g_samp, pin.uv, g_filterParams.y);
-    float4 finalColor = (tex * g_diffuse) * g_filterParams.x;
+
+    // ほぼ透明な所は描かない（奥行きも書かない）。
+    // 切り抜きのテクスチャ（木の枝や柵など）の透明な所が奥行きを書くと、後ろの物が描かれずに背景の色の板が残る。
+    clip(tex.a * g_diffuse.a - 0.05f);
+
+    // 明るさ（g_filterParams.x）は色にだけ掛ける（透明度に掛けると、暗くしたモデルが透けてしまう）。
+    float4 finalColor = tex * g_diffuse;
+    finalColor.rgb *= g_filterParams.x;
 
     // シーンの光で照らす（SetSceneLighting(true) のときだけ。従来の PMX は光を受けない）
     if (g_lightParams.x > 0.5f)
@@ -162,8 +169,8 @@ PSOutput PSMain(PSInput pin)
         finalColor.rgb += (finalColor.rgb + g_diffuse.rgb) * emission;
     }
 
-    // 全体の明るさフィルターを適用
-    finalColor *= g_filterParams.x;
+    // 全体の明るさフィルターを適用（色にだけ）
+    finalColor.rgb *= g_filterParams.x;
 
     // ==========================================
     // ★リムライト：視線と法線が垂直なほど縁を光らせる（フレネル風）

@@ -149,9 +149,22 @@ bool PenlightRender::BuildPipelineState(DXGI_FORMAT rtvFmt, DXGI_FORMAT dsvFmt)
     return true;
 }
 
+void PenlightRender::UpdateInstances(const std::vector<Instance>& instances)
+{
+    if ((int)instances.size() != m_instanceCount || !m_instanceSB) return;
+    m_pendingInstances = instances;
+    m_pendingUploads = 2;
+}
+
 void PenlightRender::Draw(RenderContext& rc)
 {
     if (!IsValid()) return;
+
+    // 差し替えたインスタンスを、今フレームの側のバッファへ書く（裏表の両方に行き渡るまで続ける）
+    if (m_pendingUploads > 0) {
+        m_instanceSB->Update(m_pendingInstances.data());
+        --m_pendingUploads;
+    }
 
     // グローバル定数を更新（viewProj はPMXと同じく転置して渡す）
     GlobalCB cb{};

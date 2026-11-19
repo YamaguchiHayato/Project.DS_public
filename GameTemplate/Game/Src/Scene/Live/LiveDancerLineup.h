@@ -140,8 +140,12 @@ namespace nsApp
 				float fMotionDelay_ = 0.0f;		//! 踊り出しを遅らせる秒数。
 				float fMotionFps_ = 30.0f;		//! 踊りの VMD の1秒あたりのフレーム数(60fps 版の MMD で作ったものは 60)。
 				bool bUsePhysics_ = false;		//! 髪やスカートの物理を動かすか。
-				std::string sFaceMotionPath_;	//! 踊りに重ねる表情(VMD)。空なら重ねない。
+				std::vector<std::string> vecFaceMotionPaths_;	//! 踊りに重ねる表情(VMD)。目と口が別なら複数。空なら重ねない。
+				float fFaceMotionFrame_ = 0.0f;	//! 表情を重ね始めるフレーム(踊りの VMD のフレーム数)。
 				bool bIsIkEnabled_ = true;		//! IK を解くか。
+				bool bUseArmRestCorrection_ = false;	//! 腕の基準姿勢を補正するか。
+				float fMotionArmAngle_ = 0.0f;	//! 踊りが前提にしている腕の角度(度)。
+				float fMotionLegLength_ = 0.0f;	//! 踊りを作ったモデルの脚の長さ。0 なら上下の動きを縮めない。
 
 				/* 読み込んだもの(裏のスレッドで写す)。*/
 				PMXModel stModel_;				//! モデル。同じファイルの人どうしでも1人1つ持つ(描画が姿勢を書き込むため共有できない)。

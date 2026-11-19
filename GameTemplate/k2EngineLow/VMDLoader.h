@@ -95,7 +95,8 @@ namespace nsK2EngineLow {
         const VMDCameraAnim& GetCameraAnim() const { return m_cameraAnim; }
 
         // ★★★ 追加：別のVMDデータを自分の中に統合する ★★★
-        void Merge(const VMDLoader& other);
+        // frameOffset: 相手のキーをこのフレームだけ後ろへずらして重ねる（「表情は1100フレーム目から読み込む」のようなモーション用）
+        void Merge(const VMDLoader& other, float frameOffset = 0.0f);
 
         /// 全アニメデータを空にする（VMD未設定の曲に切り替えたとき、古いダンスを消す用）
         void Clear() {

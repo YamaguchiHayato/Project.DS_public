@@ -20,9 +20,14 @@ namespace nsApp
 			float fTurnDegree_ = 0.0f;		//! 向き(度)。0 でカメラの方を向く。
 			float fMotionDelay_ = 0.0f;		//! 踊り出しを遅らせる秒数。列ごとにずらして波のように見せるときに使う。
 			float fMotionFps_ = 0.0f;		//! 踊りの VMD が1秒何フレームで作られているか。0 なら defaultMotionFps。
-			std::string sFaceMotionPath_;	//! 踊りに重ねる表情のモーション(VMD)。空なら重ねない。モーフ名がモデルと合うものだけ動く。
+			std::vector<std::string> vecFaceMotionPaths_;	//! 踊りに重ねる表情のモーション(VMD)。目と口が別ファイルのときは複数。空なら重ねない。モーフ名がモデルと合うものだけ動く。
+			float fFaceMotionFrame_ = 0.0f;	//! 表情を何フレーム目から重ねるか(踊りの VMD のフレーム数で数える)。配布元に「1100フレーム目に読み込む」とあるときに使う。
 			bool bIsIkEnabled_ = true;		//! 足などの IK を解くか。「IK OFF」で作られた踊りは false にする。
 			bool bHasIk_ = false;			//! ik が書かれていたか。書かれていなければ defaultIk。
+			float fMotionArmAngle_ = 0.0f;	//! 踊りが前提にしている腕の角度(度)。bHasMotionArmAngle_ が false なら defaultMotionArmAngle。
+			bool bHasMotionArmAngle_ = false;	//! motionArmAngle が書かれていたか。
+			float fMotionLegLength_ = 0.0f;	//! 踊りを作ったモデルの脚の長さ。bHasMotionLegLength_ が false なら defaultMotionLegLength。
+			bool bHasMotionLegLength_ = false;	//! motionLegLength が書かれていたか。
 		};
 
 		/**
@@ -35,6 +40,13 @@ namespace nsApp
 			int iDancerCount_ = 1;			//! 踊らせる人数。iMaxDancerCount_ で頭打ちにする。重いPCでは減らす。
 			int iPhysicsCount_ = 9;			//! 髪やスカートの物理を動かす人数(前から数える)。後ろの人は止めて軽くする。
 
+			/*
+			 * 曲のフォルダ(例 "Assets/local/Snow Halation")。空でなければ、その中の live.json(踊り手・曲・カメラ)と
+			 * light.json(照明)を、共有の設定のあと・自分用の設定(local)の前に重ねる。曲を変えるときはここだけ書き換える。
+			 * 曲のフォルダの設定に書くパスは、"Assets/" で始まらなければそのフォルダからの相対パスとして読む。
+			 */
+			std::string sSongFolder_;
+
 			/* 全員共通の既定値。*/
 			std::string sDefaultModelPath_ = "Assets/modelData/title/player.pmx";		//! dancers にモデルが書かれていない人のモデル。
 			std::string sDefaultMotionPath_ = "Assets/modelData/title/Rabbit_Hole.vmd";	//! dancers にモーションが書かれていない人の踊り。
@@ -44,10 +56,34 @@ namespace nsApp
 			 */
 			float fDefaultMotionFps_ = 30.0f;
 			bool bIsDefaultIkEnabled_ = true;	//! dancers に ik が書かれていない人の IK。
+			/*
+			 * 踊りが前提にしている腕の角度(水平から下へ何度)。T ポーズ用の踊りなら 0。
+			 * 書かれていれば、モデルの腕をこの角度に合わせて補正する(A ポーズのモデルの腕が体にめり込むのを防ぐ)。
+			 * 書かれていなければ補正しない(モデルの基準姿勢のまま)。
+			 */
+			float fDefaultMotionArmAngle_ = 0.0f;
+			bool bHasDefaultMotionArmAngle_ = false;
+			/*
+			 * 踊りを作ったモデルの脚の長さ(左足→左足首の高さの差)。書かれていれば、モデルの脚の長さとの比で
+			 * センター・グルーブの上下の動きを縮める(脚が短いモデルで、しゃがむ・膝をつくと足が床に埋まるのを防ぐ)。
+			 */
+			float fDefaultMotionLegLength_ = 0.0f;
+			bool bHasDefaultMotionLegLength_ = false;
 
 			/* カメラのモーション(VMD)。空か読めなければ、全員が入る正面の固定カメラ。曲の時刻で動かす。*/
 			std::string sCameraMotionPath_;
 			float fCameraMotionFps_ = 0.0f;		//! カメラの VMD の1秒あたりのフレーム数。0 なら defaultMotionFps。
+
+			/*
+			 * ステージのモデル(PMX)。空なら置かない(照明の床と背景だけ)。
+			 * ゲームから抜き出したステージは単位が違う(スクスタは約10倍)ので、scale で踊り手の背丈に合わせる。
+			 */
+			std::string sStageModelPath_;
+			float afStagePosition_[3] = { 0.0f, 0.0f, 0.0f };	//! 置く位置(MMD の単位)。
+			float fStageScale_ = 1.0f;		//! 大きさの倍率。
+			float fStageTurnDegree_ = 0.0f;	//! 向き(度)。
+			float fStageBrightness_ = 1.0f;	//! 明るさの倍率(テクスチャの色に掛ける)。
+			std::vector<std::string> vecStageHiddenMaterials_;	//! 描かない材質の名前(テクスチャが無くて白い板になるものなど)。
 
 			/* 自動の並び。位置が書かれていない人は、前から1人・3人・5人…と後ろへ広がる列に並べる。*/
 			int iRowGrowth_ = 2;			//! 1列下がるごとに増やす人数。
@@ -71,6 +107,9 @@ namespace nsApp
 			float fEndingFadeSecond_ = 1.5f;	//! 暗転にかける秒数。
 			float fEndingCameraBackRate_ = 1.4f;	//! 引いた先の距離(全員が入る正面のカメラの距離に対する倍率)。
 			bool bIsEndingEffectEnabled_ = true;	//! 締めの特効(紙吹雪・金テープ・火花)を出すか。
+			float fEndingStartSecond_ = 0.0f;	//! 終演を始める曲の時刻(秒)。0 なら曲と全員の踊りが終わってから。MV のように曲の途中で締めるときに使う。
+			bool bIsEndingFinaleEnabled_ = true;	//! 白い全灯にするか。false なら照明はそれまでのきっかけのまま締める。
+			bool bIsEndingCameraPullEnabled_ = true;	//! 会場全体までカメラを引くか。false ならカメラのモーションのまま締める。
 			std::string sCheerPath_;			//! 歓声(wav)。空なら鳴らさない。
 			float fCheerVolume_ = 1.0f;			//! 歓声の音量(BGM の音量設定にさらに掛ける)。
 
