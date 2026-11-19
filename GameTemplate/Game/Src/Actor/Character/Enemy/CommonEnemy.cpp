@@ -118,6 +118,9 @@ namespace nsApp
 
 			/* 位置をモデルへ反映する。*/
 			ApplyModelTransform();
+
+			/* 流血OFF時の赤点滅を進める。*/
+			UpdateHitFlash(g_gameTime->GetFrameDeltaTime());
 		}
 
 

@@ -1,7 +1,10 @@
 #include "stdafx.h"
 #include "PlayerCalc.h"
 #include "Src/Actor/Character/Player/Player.h"
+#include "Src/Actor/Character/Enemy/IEnemy.h"
 #include "Src/Actor/Character/Enemy/CommonEnemy.h"
+#include "Src/Actor/Character/Enemy/BomberEnemy.h"
+#include "Src/Actor/Character/Enemy/BiteEnemy.h"
 #include "Src/Combat/HitBoxSet.h"
 #include <algorithm>
 #include "Tracer.h"
@@ -63,6 +66,30 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		void PlayerCalc::CollectActiveEnemies(std::vector<IEnemy*>& outEnemies)
+		{
+			outEnemies.clear();
+			for (CommonEnemy* pEnemy : FindGOs<CommonEnemy>("commonEnemy"))
+			{
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				outEnemies.push_back(pEnemy);
+			}
+			for (BomberEnemy* pEnemy : FindGOs<BomberEnemy>("bomberEnemy"))
+			{
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				outEnemies.push_back(pEnemy);
+			}
+			for (BiteEnemy* pEnemy : FindGOs<BiteEnemy>("bileEnemy"))
+			{
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				outEnemies.push_back(pEnemy);
+			}
+		}
+
+
 		float PlayerCalc::GetCurrentSpread() const
 		{
 			/* nullの場合、拡散無し。*/
@@ -157,36 +184,40 @@ namespace nsApp
 			/* nullの場合、処理しない。*/
 			if (pPlayer_ == nullptr)
 				return;
-
+			
+			/* いまのヒット情報をクリアして、敵を集める。*/
 			vecOutHits.clear();
+			std::vector<IEnemy*> enemies;
+			CollectActiveEnemies(enemies);
 
-			/* 敵の部位別当たり判定(形とダメージ倍率)を取り出す。*/
-			/* 射程内で弾道に触れる敵を全部集める。*/
-			for (CommonEnemy* pEnemy : FindGOs<CommonEnemy>("commonEnemy"))
+			/* 敵の数だけループして、レイに触れる敵を拾う。*/
+			for (IEnemy* pEnemy : enemies)
 			{
+				/* nullの場合はスキップ。*/
 				if (pEnemy == nullptr)
 					continue;
 
-				/* 敵1体ぶんの部位別判定。足元の座標を基準に頭・胴・脚を並べて判定する。*/
+				/* レイに触れなければスキップ。*/
 				workHit_ = HitEnemy();
-				if (!nsCombat::HitBoxSet::GetShared(CharacterModelType::Common).FindHitPart(vRayStart, vRayDirection, pPlayer_->GetPlayerStatus().fWeaponRange_, pEnemy->GetPosition(), workHit_.stResult_))
+				if (!nsCombat::HitBoxSet::GetShared(CharacterModelType::Common).FindHitPart(
+					vRayStart, vRayDirection, pPlayer_->GetPlayerStatus().fWeaponRange_, pEnemy->GetPosition(), workHit_.stResult_))
 					continue;
 
-				/* 命中した敵を追加する。*/
+				/* 命中した敵を記録する。*/
 				workHit_.pEnemy_ = pEnemy;
 				vecOutHits.push_back(workHit_);
 			}
 
-			/* 手前から順に並べ、貫通できる数だけ残す。*/
-			std::sort(vecOutHits.begin(), vecOutHits.end(),[](const HitEnemy& stA, const HitEnemy& stB){
-					return stA.stResult_.fDistance_ < stB.stResult_.fDistance_;
+			/* 距離の近い順にソートして、最大数までに絞る。*/
+			std::sort(vecOutHits.begin(), vecOutHits.end(), [](const HitEnemy& stA, const HitEnemy& stB) {
+				return stA.stResult_.fDistance_ < stB.stResult_.fDistance_;
 				});
 
-			/* 貫通できる数は最低1体は残す。*/
+			/* 最大数より多ければ切り捨てる。*/
 			if (iMaxCount < 1)
 				iMaxCount = 1;
 
-			/* 貫通できる数だけ残す。*/
+			/* 最大数より多ければ切り捨てる。*/
 			if (static_cast<int>(vecOutHits.size()) > iMaxCount)
 				vecOutHits.resize(iMaxCount);
 		}

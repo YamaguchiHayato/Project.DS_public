@@ -18,6 +18,7 @@ namespace
 		{ "brightness",	0.2f,	2.0f,	0.1f,	1.0f },
 		{ "windowSize",	0.0f,	static_cast<float>(WINDOW_COUNT - 1),	1.0f,	static_cast<float>(WINDOW_COUNT - 1) },
 		{ "motionBlur",	0.0f,	1.0f,	1.0f,	1.0f },
+		{ "bloodEffect",0.0f,	1.0f,	1.0f,	1.0f },	//! BloodEffect。初期ON。
 		{ "frameRate",	0.0f,	2.0f,	1.0f,	1.0f },
 	};
 

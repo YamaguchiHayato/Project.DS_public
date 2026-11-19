@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "AttackShoveStrategy.h"
 #include "Src/Actor/Character/Player/Player.h"
-#include "Src/Actor/Character/Enemy/CommonEnemy.h"
+#include "Src/Actor/Character/Enemy/IEnemy.h"
 
 namespace
 {
@@ -65,7 +65,10 @@ namespace nsApp
 			workAimDir_ = { sinf(pPlayer->GetCameraYaw()), 0.0f, cosf(pPlayer->GetCameraYaw()) };
 
 			/* 近くの敵を押す。*/
-			for (CommonEnemy* pEnemy : FindGOs<CommonEnemy>("commonEnemy"))
+			std::vector<IEnemy*> enemies;
+			pPlayer->CollectActiveEnemies(enemies);
+
+			for (IEnemy* pEnemy : enemies)
 			{
 				/* 敵がいなければスキップ。*/
 				if (pEnemy == nullptr)

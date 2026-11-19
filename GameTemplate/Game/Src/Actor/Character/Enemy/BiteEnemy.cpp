@@ -128,6 +128,9 @@ namespace nsApp
 			/* 重力を有効化したまま、位置をモデルへ反映する。*/
 			movement_.SetGravityEnabled(true);
 			ApplyModelTransform();
+
+			/* 流血OFF時の赤点滅を進める。*/
+			UpdateHitFlash(deltaTime_);
 		}
 
 

@@ -3,7 +3,7 @@
 #include "LocalPlayerController.h"
 #include "Weapon.h"
 #include "Tracer.h"
-#include "Src/Actor/Character/Enemy/CommonEnemy.h"
+#include "Src/Actor/Character/Enemy/IEnemy.h"
 #include "Src/Event/EventBus.h"
 #include "Src/System/GamePause.h"
 #include "Src/Item/PipeBomb.h"
@@ -17,6 +17,9 @@
 #include "Src/Actor/Character/Common/CharacterAnimation.h"
 #include "Src/Actor/Character/Player/State/PlayerAttackState.h"
 #include "Src/Actor/Character/Player/State/PlayerIdleState.h"
+#include "Src/UI/Pause/PauseUI.h"
+#include "GraphicsSetting.h"
+
 
 
 namespace
@@ -151,10 +154,17 @@ namespace nsApp
 
 			/* 1.操作意図を取得する(ローカル入力 or ネット受信をコントローラが吸収する)。*/
 			pController_->PollIntent(stIntent_);
-
-			/* ポーズのトグル(生死・ポーズ状態に関わらず常に効く)。*/
+			/* ポーズ処理。*/
 			if (stIntent_.bPauseTrigger_)
-				nsSystem::ToggleGamePaused();
+			{
+				nsUI::PauseUI* pPauseUI = FindGO<nsUI::PauseUI>("pauseUI");
+				if (pPauseUI != nullptr && pPauseUI->IsBlockingPauseToggle()){
+					/* オプション中は何もしない。*/
+				}
+				else if (!nsSystem::IsGamePaused())
+					nsSystem::SetGamePaused(true);
+			}
+
 
 			/* ポーズ中は更新を止める(モデル位置だけ維持)。*/
 			if (nsSystem::IsGamePaused())
@@ -245,23 +255,25 @@ namespace nsApp
 		}
 
 
-		void Player::DealBulletDamage(CommonEnemy* pEnemy, int iDamage, const Vector3& vHitPoint, const Vector3& vShotDir, bool bHeadShot)
+		void Player::DealBulletDamage(IEnemy* pEnemy, int iDamage, const Vector3& vHitPoint, const Vector3& vShotDir, bool bHeadShot)
 		{
-			/* 倍率が小さくても、当てたのに0ダメージにはしない。*/
+			if (pEnemy == nullptr)
+				return;
+
+			
 			if (iDamage < 1)
 				iDamage = 1;
 
-			/* 敵にダメージを与える。*/
+			/* ダメージを与える。*/
 			pEnemy->ApplyDamage(iDamage);
-
-			/* 命中の演出(当たった位置に出す)。*/
 			PublishGameEvent(nsEvent::EnGameEvent::BulletHit, vHitPoint, vShotDir, iDamage, bHeadShot);
 
-			/* 倒したら撃破エフェクト＋撃破イベントを出して退場させる。*/
+			if (!nsData::GraphicsSetting::Get().GetVideo().IsON(nsData::VideoItem::BloodEffect))
+				pEnemy->NotifyHitFlash();
+
 			if (!pEnemy->IsDead())
 				return;
 
-			/* 撃破の閃光は胸のあたり(身長の半分)に出す。*/
 			Vector3 vKillPos = pEnemy->GetPosition();
 			vKillPos.y += nsCombat::HitBoxSet::GetShared(CharacterModelType::Common).GetHeight() * 0.5f;
 			PublishGameEvent(nsEvent::EnGameEvent::EnemyKilled, vKillPos);
@@ -428,6 +440,10 @@ namespace nsApp
 
 		void Player::PublishGameEvent(nsEvent::EnGameEvent enType, const Vector3& vPosition, const Vector3& vDirection, int iParam, bool bIsCritical)
 		{
+			/* イベントバスが無ければ取得する。デバッグシーン等、無い場合は発行しない。*/
+			if (pEventBus_ == nullptr)
+				pEventBus_ = FindGO<nsEvent::EventBus>("eventBus");
+
 			/* バスが取得できていれば発行する。*/
 			if (pEventBus_ == nullptr)
 				return;

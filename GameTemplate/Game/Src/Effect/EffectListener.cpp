@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "EffectListener.h"
+#include "GraphicsSetting.h"
 
 namespace
 {
@@ -91,6 +92,13 @@ namespace nsApp
 			const auto iterator = EFFECT_SETTING_TABLE.find(static_cast<uint8_t>(stEvent.enType_));
 			if (iterator == EFFECT_SETTING_TABLE.end())
 				return;
+
+			/* 弱点(頭)への命中だけは、同じ血しぶきを大きく長く出す。*/
+			if (stEvent.enType_ == nsEvent::EnGameEvent::BulletHit)
+			{
+				if (!nsData::GraphicsSetting::Get().GetVideo().IsON(nsData::VideoItem::BloodEffect))
+					return;
+			}
 
 			/* 弱点(頭)への命中だけは、同じ血しぶきを大きく長く出す。*/
 			const bool bIsCriticalHit = (stEvent.enType_ == nsEvent::EnGameEvent::BulletHit) && stEvent.bIsCritical_;

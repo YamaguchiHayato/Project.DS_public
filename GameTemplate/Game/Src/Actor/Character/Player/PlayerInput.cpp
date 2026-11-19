@@ -2,6 +2,8 @@
 #include "PlayerInput.h"
 #include "system/system.h"
 #include "Src/InputObserver.h"
+#include "Src/System/GamePause.h"
+
 
 namespace nsApp
 {
@@ -23,16 +25,35 @@ namespace nsApp
 			if (pMouse != nullptr)
 				vAimScreenPos_ = pMouse->GetSpritePos();
 
+			/* 射撃・覗き込み・武器切替。*/
 			bFirePress_ = input_.IsPress(nsData::EnAction::Fire);
 			bFireTrigger_ = input_.IsTrigger(nsData::EnAction::Fire);
 			bAdsPress_ = input_.IsPress(nsData::EnAction::Ads);
 			bAdsTrigger_ = input_.IsTrigger(nsData::EnAction::Ads);
 			bWeaponSwitchNextTrigger_ = input_.IsTrigger(nsData::EnAction::WeaponNext);
 			bWeaponSwitchPrevTrigger_ = input_.IsTrigger(nsData::EnAction::WeaponPrev);
+			
+			/* ゲームがポーズ中なら入力を無効化する。*/
+			if (nsSystem::IsGamePaused())
+			{
+				/* ポーズ中はマウスカーソルを表示する。*/
+				fMouseDeltaX_ = 0.0f;
+				fMouseDeltaY_ = 0.0f;
 
-			/* カメラ旋回用のマウス移動量。*/
-			UpdateMouseLook();
+				/* ウィンドウがフォアグラウンドの時だけカーソルをロックする。*/
+				if (bCursorLocked_)
+				{
+					/* カーソルを表示に戻す。*/
+					ShowCursor(TRUE);
+					bCursorLocked_ = false;
+				}
+			}
 
+			else
+				UpdateMouseLook(); // カメラ旋回用のマウス移動量。
+
+
+			/* その他の入力。*/
 			bReloadTrigger_ = input_.IsTrigger(nsData::EnAction::Reload);
 			bInteractTrigger_ = input_.IsTrigger(nsData::EnAction::Interact);
 			bLightTrigger_ = input_.IsTrigger(nsData::EnAction::Light);
@@ -45,7 +66,12 @@ namespace nsApp
 			bShoveTrigger_ = input_.IsTrigger(nsData::EnAction::Shove);
 			bMainWeaponTrigger_ = input_.IsTrigger(nsData::EnAction::MainWeapon);
 			bSubWeaponTrigger_ = input_.IsTrigger(nsData::EnAction::SubWeapon);
+			bSprintPress_ = input_.IsPress(nsData::EnAction::Sprint);
+			bSprintTrigger_ = input_.IsTrigger(nsData::EnAction::Sprint);
+			bCrouchPress_ = input_.IsPress(nsData::EnAction::Crouch);
+			bCrouchTrigger_ = input_.IsTrigger(nsData::EnAction::Crouch);
 		}
+
 
 		PlayerInput::~PlayerInput()
 		{
@@ -53,6 +79,7 @@ namespace nsApp
 			if (bCursorLocked_)
 				ShowCursor(TRUE);
 		}
+
 
 		void PlayerInput::UpdateMouseLook()
 		{
@@ -86,15 +113,18 @@ namespace nsApp
 			SetCursorPos(center.x, center.y);
 		}
 
+
 		bool PlayerInput::IsKeyPress(int iVKey) const
 		{
 			return (GetAsyncKeyState(iVKey) & 0x8000) != 0;
 		}
 
+
 		bool PlayerInput::CheckTrigger(int iVKey, bool& bPrevPress)
 		{
 			return CheckTriggerFromPress(IsKeyPress(iVKey), bPrevPress);
 		}
+
 
 		bool PlayerInput::CheckTriggerFromPress(bool bIsPress, bool& bPrevPress)
 		{

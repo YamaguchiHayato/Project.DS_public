@@ -46,26 +46,31 @@ namespace nsApp
 				L"左右反転", L"カメラを左右に動かす向きを設定します。", INVERT_CHOICES },
 			{ OptionTab::Camera, OptionRowType::Gauge, SettingCategory::Camera, ToItem(CameraItem::Fov), 1.0f,
 				L"視野角", L"画面に映る範囲の広さを設定します。\n数値が大きいほど広く見えます。", nullptr },
+			{ OptionTab::Camera, OptionRowType::Gauge, SettingCategory::Camera, ToItem(CameraItem::ShakeScale), 100.0f,
+				L"カメラの揺れ", L"歩きや視点移動に伴うカメラの揺れの強さです。\n0 で無し、100 で標準です。", nullptr },
 
 			/* 操作。 */
-			{ OptionTab::Control, OptionRowType::Gauge, SettingCategory::Control, ToItem(ControlItem::Sensitivity), 10.0f,
-				L"マウス感度", L"マウスでのカメラ操作の感度を設定します。\n数値が大きいほど速く振り向きます。", nullptr },
-			{ OptionTab::Control, OptionRowType::Gauge, SettingCategory::Control, ToItem(ControlItem::AdsSensitivity), 10.0f,
-				L"覗き込み感度", L"銃を構えて覗き込んでいるときの感度を設定します。", nullptr },
 			{ OptionTab::Control, OptionRowType::Choice, SettingCategory::Control, ToItem(ControlItem::AdsToggle), 1.0f,
-				L"覗き込み操作", L"右クリックを押している間だけ覗き込むか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
-			{ OptionTab::Control, OptionRowType::Command, SettingCategory::Control, ToItem(OptionCommand::KeyConfig), 1.0f,
-				L"キー設定", L"キーの割り当てを変更します。", nullptr },
+			     L"覗き込み操作", L"右クリックを押している間だけ覗き込むか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
+			{ OptionTab::Control, OptionRowType::Choice, SettingCategory::Control, ToItem(ControlItem::SprintToggle), 1.0f,
+			     L"ダッシュ操作", L"ダッシュキーを押している間だけ走るか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
+			{ OptionTab::Control, OptionRowType::Choice, SettingCategory::Control, ToItem(ControlItem::CrouchToggle), 1.0f,
+			 	 L"しゃがみ操作", L"しゃがみキーを押している間だけしゃがむか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
+            { OptionTab::Control, OptionRowType::Command, SettingCategory::Control, ToItem(OptionCommand::KeyConfig), 1.0f,
+	             L"キー設定", L"キーの割り当てを変更します。", nullptr },
 
 			/* グラフィックス。 */
 			{ OptionTab::Video, OptionRowType::Gauge, SettingCategory::Video, ToItem(VideoItem::Brightness), 10.0f,
 				L"画面の明るさ", L"画面の明るさを設定します。\n暗い場所が見えすぎない程度がおすすめです。", nullptr },
+			{ OptionTab::Video, OptionRowType::Choice, SettingCategory::Video, ToItem(VideoItem::BloodEffect), 1.0f,
+				L"流血表現", L"命中時の血しぶきを表示します。\nOFF のときはモデルの赤点滅に切り替えます。", ON_OFF_CHOICES },
 			{ OptionTab::Video, OptionRowType::Choice, SettingCategory::Video, ToItem(VideoItem::WindowSize), 1.0f,
 				L"ウィンドウサイズ", L"ウィンドウの大きさを設定します。\n次回起動時に反映されます。", WINDOW_CHOICES },
 			{ OptionTab::Video, OptionRowType::Choice, SettingCategory::Video, ToItem(VideoItem::MotionBlur), 1.0f,
 				L"モーションブラー", L"視点を動かしたときの残像を設定します。\n酔いやすい場合は OFF にしてください。", ON_OFF_CHOICES },
 			{ OptionTab::Video, OptionRowType::Choice, SettingCategory::Video, ToItem(VideoItem::FrameRate), 1.0f,
 				L"フレームレート上限", L"1秒あたりの描画回数の上限を設定します。", FRAME_RATE_CHOICES },
+
 
 			/* サウンド。 */
 			{ OptionTab::Sound, OptionRowType::Choice, SettingCategory::Sound, ToItem(SoundItem::Mute), 1.0f,

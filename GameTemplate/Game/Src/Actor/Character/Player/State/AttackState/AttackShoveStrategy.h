@@ -23,6 +23,7 @@ namespace nsApp
 			void Execute(Player* pPlayer, float fDeltaTime) override;
 
 
+
 		private:
 			float workMotionRate_ = 0.0f;
 			bool workIsFatigued_ = false;

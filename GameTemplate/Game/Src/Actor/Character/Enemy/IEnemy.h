@@ -199,6 +199,23 @@ namespace nsApp
 			 * @return 待機中なら true。
 			 */
 			virtual bool IsPoolInactive() const = 0;
+
+			/**
+			 * @brief 流血OFF時の被弾赤点滅を始める。
+			 */
+			virtual void NotifyHitFlash() = 0;
+
+			/**
+			 * @brief 被弾赤点滅を1フレーム進める。
+			 * @param deltaTime 経過秒。
+			 */
+			virtual void UpdateHitFlash(float deltaTime) = 0;
+
+			/**
+			 * @brief 現在位置を設定する(突き飛ばしなど外部から動かす場合に使う)。
+			 * @param vPosition 設定する位置。
+			 */
+			virtual void SetPosition(const Vector3& vPosition) = 0;
 		};
 	}
 }

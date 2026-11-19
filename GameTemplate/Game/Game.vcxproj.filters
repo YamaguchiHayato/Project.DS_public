@@ -470,6 +470,8 @@
     <ClCompile Include="Src\UI\Loading\LoadingCircleSweep.cpp">
       <Filter>Src\UI\Loading</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Actor\Character\Enemy\EnemyHitFlash.cpp" />
+    <ClCompile Include="Src\UI\Pause\PauseUI.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
@@ -876,6 +878,9 @@
     <ClInclude Include="Src\UI\Loading\LoadingCircleSweep.h">
       <Filter>Src\UI\Loading</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Actor\Character\Enemy\EnemyHitFlash.h" />
+    <ClInclude Include="Src\UI\Pause\PauseEntry.h" />
+    <ClInclude Include="Src\UI\Pause\PauseUI.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Assets\shader\PMX_PS.hlsl" />
