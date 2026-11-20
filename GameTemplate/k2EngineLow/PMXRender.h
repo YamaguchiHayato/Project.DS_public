@@ -36,6 +36,9 @@ namespace nsK2EngineLow {
             // シーンの光で照らすとき用（PMX_PS.hlsl の g_lightParams 以降と同じ並び）
             DirectX::XMFLOAT4 lightParams;        // x=1ならシーンの光で照らす, y=屋内ボリュームの倍率, z=明るさの倍率
             alignas(16) unsigned char sceneLight[SCENE_LIGHT_BYTES]; // SceneLight の写し（model.fx と同じ並び）
+            DirectX::XMFLOAT4 rimParams;          // xyz=リムの色, w=リムの鋭さ（大きいほど細い）
+            DirectX::XMFLOAT4 hazeColor;          // xyz=もやの色, w=もやの濃さ（0 でかからない）
+            DirectX::XMFLOAT4 hazeParams;         // x=かかり始める距離, y=濃さが最大になる距離, z=かかり始める高さ, w=最大になる高さ
         };
 
         struct PSMaterial {
@@ -195,6 +198,16 @@ namespace nsK2EngineLow {
         /// リムライトの強さを設定する（0で無効）。キャラは1.0、ステージ/地面は0にする想定。
         void SetRimStrength(float s) { m_rimStrength = s; }
 
+        /// リムライトの色と鋭さを設定する。既定は白・5（細い縁）。逆光のシルエットで太く光らせるときは鋭さを下げる。
+        void SetRimLook(const DirectX::XMFLOAT3& color, float power) { m_rimParams = { color.x, color.y, color.z, power }; }
+
+        /**
+         * もや（空気に光が回った感じ）を設定する。遠くて高い所ほど、もやの色に寄る。
+         * colorAmount: xyz=色, w=濃さ（0 でかからない。既定）
+         * params: x=かかり始める距離, y=濃さが最大になる距離, z=かかり始める高さ, w=最大になる高さ（z>=w なら高さで変えない）
+         */
+        void SetHaze(const DirectX::XMFLOAT4& colorAmount, const DirectX::XMFLOAT4& params) { m_hazeColor = colorAmount; m_hazeParams = params; }
+
         /// 音楽経過時間（秒）でVMDフレームを同期する（VMDは30fps基準）
         void SyncToMusicTime(float musicTimeSec);
 
@@ -302,6 +315,9 @@ namespace nsK2EngineLow {
         bool m_physicsEnabled = true; // false にすると物理演算をスキップ
 
         float m_rimStrength = 1.0f; // リムライトの強さ（キャラ=1.0, ステージ/地面=0に設定）
+        DirectX::XMFLOAT4 m_rimParams = { 1.0f, 1.0f, 1.0f, 5.0f };	// リムの色(xyz)と鋭さ(w)。
+        DirectX::XMFLOAT4 m_hazeColor = { 0.0f, 0.0f, 0.0f, 0.0f };	// もやの色(xyz)と濃さ(w)。
+        DirectX::XMFLOAT4 m_hazeParams = { 0.0f, 1.0f, 0.0f, 0.0f };	// もやのかかり始め・最大の距離と高さ。
 
         bool m_enableCameraVMD = true; // デフォルトは有効
         bool m_ikEnabled = true;       // IK を解くか（false で FK のみ）

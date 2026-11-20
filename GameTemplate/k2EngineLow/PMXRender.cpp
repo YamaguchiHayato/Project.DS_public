@@ -950,6 +950,9 @@ void PMXRender::Draw(RenderContext& rc)
         Vector3 camPos = g_camera3D->GetPosition();
         vs.cameraPos = DirectX::XMFLOAT4(camPos.x, camPos.y, camPos.z, m_rimStrength);
     }
+    vs.rimParams = m_rimParams;
+    vs.hazeColor = m_hazeColor;
+    vs.hazeParams = m_hazeParams;
 
     // シーンの光で照らす（一人称の腕など、通常のモデルと並べて描くもの）
     if (m_sceneLighting) {

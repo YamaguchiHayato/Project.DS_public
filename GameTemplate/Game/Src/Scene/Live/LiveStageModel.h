@@ -48,6 +48,14 @@ namespace nsApp
 			 */
 			void ApplyTints(const std::vector<nsData::LiveStageTintCue>& vecTints, float fSecond);
 
+			/**
+			 * @brief ステージにかかるもやを設定する。毎フレーム呼んでよい。
+			 * @param vColor       もやの色。
+			 * @param fAmount      濃さ(0 でかからない)。
+			 * @param stLightStatus かかり始め・最大の距離と高さ(liveLight.json の haze)。
+			 */
+			void ApplyHaze(const Vector3& vColor, float fAmount, const nsData::LiveLightStatus& stLightStatus);
+
 
 		private:
 			nsData::WinningLiveStatus stStatus_;	//! 設定(置く位置・大きさ・隠す材質)。

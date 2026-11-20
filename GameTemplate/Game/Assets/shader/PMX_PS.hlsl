@@ -45,6 +45,11 @@ cbuffer VSPerDraw : register(b0)
     SpotLight g_spotLight[10];
     HemLight g_hemLight;
     float4x4 g_lightViewProj; // 使わない（並びを合わせるためだけに置く）
+
+    // ここから下は PMXRender::SetRimLook / SetHaze の値（PMXRender::VSPerDraw の末尾と同じ並び）
+    float4 g_rimParams;  // xyz=リムの色, w=リムの鋭さ（大きいほど細い）
+    float4 g_hazeColor;  // xyz=もやの色, w=もやの濃さ（0 でかからない）
+    float4 g_hazeParams; // x=かかり始める距離, y=最大になる距離, z=かかり始める高さ, w=最大になる高さ
 };
 
 cbuffer PSMaterial : register(b1)
@@ -53,9 +58,7 @@ cbuffer PSMaterial : register(b1)
     float4 g_filterParams; // x:明るさ, y:ボケ具合
 };
 
-// リムライトの調整値
-static const float3 RIM_COLOR = float3(1.0, 1.0, 1.0); // リムの色（白）
-static const float  RIM_POWER = 5.0;                   // 縁の鋭さ（大きいほど細い）
+// リムライトの調整値（色と鋭さは g_rimParams。既定は白・5）
 static const float  RIM_INTENSITY = 0.45;              // リムの強さ
 
 // スポットライトの調整値（model.fx と同じ値にしておくこと）
@@ -181,8 +184,22 @@ PSOutput PSMain(PSInput pin)
         float3 N = normalize(pin.worldNormal);
         float3 V = normalize(g_cameraPos.xyz - pin.worldPos); // 表面→カメラ方向
         float rim = 1.0f - saturate(dot(N, V));               // 縁ほど1に近づく
-        rim = pow(rim, RIM_POWER);
-        finalColor.rgb += RIM_COLOR * rim * RIM_INTENSITY * g_cameraPos.w;
+        rim = pow(rim, max(g_rimParams.w, 0.5f));
+        finalColor.rgb += g_rimParams.rgb * rim * RIM_INTENSITY * g_cameraPos.w;
+    }
+
+    // ==========================================
+    // もや：空気に光が回った感じ。カメラから遠く、高い所ほど、もやの色に寄せる（g_hazeColor.w が 0 なら何もしない）
+    // ==========================================
+    if (g_hazeColor.w > 0.0f)
+    {
+        float dist = distance(pin.worldPos, g_cameraPos.xyz);
+        float hazeRate = saturate((dist - g_hazeParams.x) / max(g_hazeParams.y - g_hazeParams.x, 1.0f));
+        if (g_hazeParams.w > g_hazeParams.z)
+        {
+            hazeRate *= saturate((pin.worldPos.y - g_hazeParams.z) / (g_hazeParams.w - g_hazeParams.z));
+        }
+        finalColor.rgb = lerp(finalColor.rgb, g_hazeColor.rgb, saturate(hazeRate * g_hazeColor.w));
     }
 
     // --- フォグ計算 (変更なし) ---

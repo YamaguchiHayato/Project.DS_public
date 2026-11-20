@@ -1055,6 +1055,9 @@ namespace nsApp
 				}
 			}
 
+			/* 縁の光ともやも、きっかけの値へ同じように近づける。*/
+			UpdateAirLook(pCue);
+
 			if (pCue != nullptr && pCue->bBeatFlash_)
 				fIntensity *= fBeatFlashBase_ + fBeatFlashPeak_ * expf(-Fraction(fBeat) * fBeatFlashDecay_);
 			fIntensity *= fDim_;
@@ -1106,6 +1109,45 @@ namespace nsApp
 			SetKeyLight(iKeyLeftSlot_, vLeftPosition, PickColor(vecColors, 0) * fColor);
 			SetKeyLight(iKeyRightSlot_, vRightPosition, PickColor(vecColors, 1) * fColor);
 			SetKeyLight(iKeyBackSlot_, vBackPosition, PickColor(vecColors, 2) * fColor);
+		}
+
+
+		void LiveLightShow::UpdateAirLook(const nsData::LiveLightCue* pCue)
+		{
+			/* きっかけに書かれていない項目は、既定(縁は白・強さ1・鋭さ5、もやは haze の設定)へ戻す。*/
+			AirLook stTarget;
+			stTarget.vHazeColor_ = Vector3(stStatus_.afHazeColor_[0], stStatus_.afHazeColor_[1], stStatus_.afHazeColor_[2]);
+			stTarget.fHaze_ = stStatus_.fHazeAmount_;
+			if (pCue != nullptr)
+			{
+				if (pCue->fRim_ >= 0.0f)
+					stTarget.fRim_ = pCue->fRim_;
+				if (pCue->fRimPower_ > 0.0f)
+					stTarget.fRimPower_ = pCue->fRimPower_;
+				if (pCue->vecRimColor_.size() >= 3)
+					stTarget.vRimColor_ = PickColor(pCue->vecRimColor_, 0);
+				if (pCue->fHaze_ >= 0.0f)
+					stTarget.fHaze_ = pCue->fHaze_;
+				if (pCue->vecHazeColor_.size() >= 3)
+					stTarget.vHazeColor_ = PickColor(pCue->vecHazeColor_, 0);
+			}
+
+			/* 最初は、きっかけの値にすぐ合わせる。*/
+			if (!bIsAirLookReady_)
+			{
+				stAirLook_ = stTarget;
+				bIsAirLookReady_ = true;
+				return;
+			}
+
+			/* 環境光と同じく、fade の秒数で近づける。*/
+			const float fFade = (pCue != nullptr) ? (std::max)(0.05f, pCue->fFade_) : 0.05f;
+			const float fRate = (std::min)(1.0f, fLastDeltaTime_ / fFade);
+			stAirLook_.vRimColor_.Lerp(fRate, stAirLook_.vRimColor_, stTarget.vRimColor_);
+			stAirLook_.fRim_ += (stTarget.fRim_ - stAirLook_.fRim_) * fRate;
+			stAirLook_.fRimPower_ += (stTarget.fRimPower_ - stAirLook_.fRimPower_) * fRate;
+			stAirLook_.vHazeColor_.Lerp(fRate, stAirLook_.vHazeColor_, stTarget.vHazeColor_);
+			stAirLook_.fHaze_ += (stTarget.fHaze_ - stAirLook_.fHaze_) * fRate;
 		}
 
 

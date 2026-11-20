@@ -22,6 +22,7 @@ namespace
 	const char* sFollowSpotNodeName_ = "followSpot";	//! フォロースポット(keyLight の中)。
 	const char* sFootLightNodeName_ = "footLight";	//! 足元の光(keyLight の中)。
 	const char* sEffectsNodeName_ = "effects";		//! 特効。
+	const char* sHazeNodeName_ = "haze";			//! ステージのモデルにかかるもや。
 	const char* sLaserTypeName_ = "laser";			//! 灯体の type でレーザーを表す名前。
 	const int iMaxFollowSpotCount_ = 3;				//! フォロースポットの最大数(シーンのスポットライトの空きの数)。
 
@@ -166,6 +167,11 @@ namespace
 		stOutCue.vecGroups_ = SplitWords(stFile.GetString("groups", ""));
 		stOutCue.fAmbient_ = stFile.GetFloat("ambient", stOutCue.fAmbient_);
 		stOutCue.fFollowSpot_ = stFile.GetFloat("followSpot", stOutCue.fFollowSpot_);
+		stOutCue.fRim_ = stFile.GetFloat("rim", stOutCue.fRim_);
+		stOutCue.fRimPower_ = stFile.GetFloat("rimPower", stOutCue.fRimPower_);
+		stOutCue.vecRimColor_ = nsApp::nsData::LiveLightTable::ParseColors(stFile.GetString("rimColor", ""));
+		stOutCue.fHaze_ = stFile.GetFloat("haze", stOutCue.fHaze_);
+		stOutCue.vecHazeColor_ = nsApp::nsData::LiveLightTable::ParseColors(stFile.GetString("hazeColor", ""));
 	}
 }
 
@@ -307,6 +313,23 @@ namespace nsApp
 					stStatus.fFootLightIntensity_ = stFile.GetFloat("intensity", stStatus.fFootLightIntensity_);
 					stFile.Leave();
 				}
+				stFile.Leave();
+			}
+
+			/* ステージのモデルにかかるもや。*/
+			if (stFile.Enter(sHazeNodeName_))
+			{
+				stStatus.fHazeAmount_ = stFile.GetFloat("amount", stStatus.fHazeAmount_);
+				const std::vector<float> vecColor = ParseColors(stFile.GetString("color", ""));
+				if (vecColor.size() >= 3)
+				{
+					for (int i = 0; i < 3; i++)
+						stStatus.afHazeColor_[i] = vecColor[i];
+				}
+				stStatus.fHazeStart_ = stFile.GetFloat("start", stStatus.fHazeStart_);
+				stStatus.fHazeEnd_ = stFile.GetFloat("end", stStatus.fHazeEnd_);
+				stStatus.fHazeBottom_ = stFile.GetFloat("bottom", stStatus.fHazeBottom_);
+				stStatus.fHazeTop_ = stFile.GetFloat("top", stStatus.fHazeTop_);
 				stFile.Leave();
 			}
 

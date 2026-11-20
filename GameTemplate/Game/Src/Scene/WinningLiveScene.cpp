@@ -425,6 +425,11 @@ namespace nsApp
 			UpdateLeadPositions();
 			stLightShow_.Update(fSecond, g_gameTime->GetFrameDeltaTime());
 			stStageModel_.ApplyTints(stLightStatus_.vecStageTints_, fSecond);
+
+			/* 照明のきっかけで決まる、踊り手の縁の光とステージのもや(逆光のシルエットや、光が空気に回った感じ)。*/
+			const LiveLightShow::AirLook& stAir = stLightShow_.GetAirLook();
+			stLineup_.SetRimLook(stAir.fRim_, stAir.vRimColor_, stAir.fRimPower_);
+			stStageModel_.ApplyHaze(stAir.vHazeColor_, stAir.fHaze_, stLightStatus_);
 		}
 
 

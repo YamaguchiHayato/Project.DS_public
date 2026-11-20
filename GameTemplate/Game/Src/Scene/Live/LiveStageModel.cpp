@@ -109,6 +109,18 @@ namespace nsApp
 		}
 
 
+		void LiveStageModel::ApplyHaze(const Vector3& vColor, float fAmount, const nsData::LiveLightStatus& stLightStatus)
+		{
+			if (!bIsRegistered_)
+				return;
+
+			/* 遠く(とステージの奥の高い所)ほど、もやの色に寄る。距離と高さはステージを置いた後の世界の単位。*/
+			stRender_.SetHaze(
+				DirectX::XMFLOAT4(vColor.x, vColor.y, vColor.z, (std::max)(0.0f, fAmount)),
+				DirectX::XMFLOAT4(stLightStatus.fHazeStart_, stLightStatus.fHazeEnd_, stLightStatus.fHazeBottom_, stLightStatus.fHazeTop_));
+		}
+
+
 		void LiveStageModel::ApplyTints(const std::vector<nsData::LiveStageTintCue>& vecTints, float fSecond)
 		{
 			if (!bIsRegistered_ || vecTints.empty())

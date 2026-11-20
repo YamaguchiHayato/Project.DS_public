@@ -99,6 +99,11 @@ namespace nsApp
 			std::vector<std::string> vecGroups_;	//! 効かせる灯体のまとまり。空なら全部。
 			float fFollowSpot_ = -1.0f;		//! このきっかけの間のフォロースポットの明るさの倍率(1つめのまとまりに効くきっかけだけ見る)。負なら 1。0 で消す。
 			float fAmbient_ = -1.0f;		//! このきっかけの間の環境光(1つめのまとまりに効くきっかけだけ見る)。負なら keyLight.ambient のまま。0 近くで、前から照らさずシルエットにする。
+			float fRim_ = -1.0f;			//! 踊り手の縁の光の強さの倍率(1つめのまとまりに効くきっかけだけ見る)。負なら 1。逆光のシルエットで上げる。
+			float fRimPower_ = -1.0f;		//! 縁の光の鋭さ(大きいほど細い)。負なら 5。太く光らせるときは 2 くらいまで下げる。
+			std::vector<float> vecRimColor_;	//! 縁の光の色(r, g, b)。空なら白。
+			float fHaze_ = -1.0f;			//! ステージにかかるもやの濃さ(0〜1。1つめのまとまりに効くきっかけだけ見る)。負なら haze.amount のまま。
+			std::vector<float> vecHazeColor_;	//! もやの色(r, g, b)。空なら haze.color のまま。
 		};
 
 		/**
@@ -160,6 +165,14 @@ namespace nsApp
 			float fAmbient_ = 0.12f;		//! ライブ中の環境光(暗いほど照明の色が目立つ)。
 			bool bIsBeamSpotEnabled_ = true;	//! 動くビームのうち2本に合わせて、踊り手を照らすスポットも動かすか(ビームが当たった所が色づく)。
 			float fBeamSpotIntensity_ = 1.2f;	//! そのスポットの明るさ。
+
+			/* ステージのモデルにかかるもや(winningLive の stage を置いたときだけ効く)。濃さと色は、きっかけの haze / hazeColor で変えられる。*/
+			float fHazeAmount_ = 0.0f;		//! 既定の濃さ(0〜1)。0 でかからない。
+			float afHazeColor_[3] = { 1.0f, 0.85f, 0.55f };	//! 既定の色。
+			float fHazeStart_ = 100.0f;		//! かかり始めるカメラからの距離。
+			float fHazeEnd_ = 1500.0f;		//! 濃さが最大になる距離。
+			float fHazeBottom_ = 0.0f;		//! かかり始める高さ。
+			float fHazeTop_ = 0.0f;			//! 濃さが最大になる高さ。bottom 以下なら高さで変えない。
 
 			/* センターの人を追うフォロースポット(シーンのスポットライト)。*/
 			int iFollowSpotCount_ = 3;		//! 追う人数(踊り手の並びの先頭から)。0 で使わない。最大3。
