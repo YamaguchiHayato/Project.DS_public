@@ -105,6 +105,13 @@ namespace nsApp
 			//! 右クリックを押した瞬間か(ADS=覗き込みの切り替え用)。
 			inline bool IsAdsTrigger() const { return bAdsTrigger_; }
 
+			//! Shift を押した瞬間か(スプリントの切り替え用)。
+			inline bool IsSprintTrigger() const { return bSprintTrigger_; }
+
+			//! Ctrl を押した瞬間か(しゃがみの切り替え用)。
+			inline bool IsCrouchTrigger() const { return bCrouchTrigger_; }
+
+
 		private:
 			/**
 			 * @brief キーが押されているかを判定する。
@@ -138,39 +145,41 @@ namespace nsApp
 
 		private:
 			Vector3 vMoveAxis_ = Vector3::Zero;			//! 移動方向。
-			Vector2 vAimScreenPos_ = { 0.0f, 0.0f };			//! マウスカーソル位置(スプライト空間)。
-			float fMouseDeltaX_ = 0.0f;						//! このフレームのマウス横移動量。
-			float fMouseDeltaY_ = 0.0f;						//! このフレームのマウス縦移動量。
-			bool bCursorLocked_ = false;						//! カーソルを非表示・固定中か。
+			Vector2 vAimScreenPos_ = { 0.0f, 0.0f };	//! マウスカーソル位置(スプライト空間)。
+			float fMouseDeltaX_ = 0.0f;					//! このフレームのマウス横移動量。
+			float fMouseDeltaY_ = 0.0f;					//! このフレームのマウス縦移動量。
+			bool bCursorLocked_ = false;				//! カーソルを非表示・固定中か。
 
 			bool bFirePress_ = false;					//! 左クリック押下中か。
 			bool bFireTrigger_ = false;					//! 左クリックを押した瞬間か。
-			bool bShoveTrigger_ = false;					//! Vキーを押した瞬間か(突き飛ばし)。
-			bool bAdsPress_ = false;						//! 右クリック押下中か(ADS)。
+			bool bShoveTrigger_ = false;				//! Vキーを押した瞬間か(突き飛ばし)。
+			bool bAdsPress_ = false;					//! 右クリック押下中か(ADS)。
 			bool bWeaponSwitchNextTrigger_ = false;		//! ホイール奥回転トリガー。
 			bool bWeaponSwitchPrevTrigger_ = false;		//! ホイール手前回転トリガー。
 			bool bReloadTrigger_ = false;				//! Rキートリガー。
 			bool bInteractTrigger_ = false;				//! Eキートリガー。
-			bool bLightTrigger_ = false;					//! Fキートリガー。
-			bool bPauseTrigger_ = false;					//! Escキートリガー。
+			bool bLightTrigger_ = false;				//! Fキートリガー。
+			bool bPauseTrigger_ = false;				//! Escキートリガー。
 			bool bHealPress_ = false;					//! H/4キー押下中か(メディキット。押し続けて使う)。
-			bool bThrowTrigger_ = false;					//! G/3キートリガー(投擲)。
+			bool bThrowTrigger_ = false;				//! G/3キートリガー(投擲)。
 			bool bQuickItemTrigger_ = false;			//! 5キートリガー(鎮痛剤・アドレナリン)。
 			bool bSprintPress_ = false;					//! Shift押下中か(スプリント)。
 			bool bCrouchPress_ = false;					//! Ctrl押下中か(しゃがみ)。
 			bool bMainWeaponTrigger_ = false;			//! 1キートリガー(メイン武器)。
 			bool bSubWeaponTrigger_ = false;			//! 2キートリガー(サブ武器)。
 
-			bool bPrevReloadPress_ = false;		//! 前回フレームのRキー押下状態。
-			bool bPrevInteractPress_ = false;	//! 前回フレームのEキー押下状態。
-			bool bPrevLightPress_ = false;		//! 前回フレームのFキー押下状態。
-			bool bPrevPausePress_ = false;		//! 前回フレームのEscキー押下状態。
-			bool bPrevThrowPress_ = false;		//! 前回フレームのG/3キー押下状態。
-			bool bPrevQuickItemPress_ = false;	//! 前回フレームの5キー押下状態。
-			bool bPrevShovePress_ = false;		//! 前回フレームのVキー押下状態。
-			bool bPrevMainWeaponPress_ = false;	//! 前回フレームの1キー押下状態。
-			bool bPrevSubWeaponPress_ = false;	//! 前回フレームの2キー押下状態。
-			bool bAdsTrigger_ = false;			//! 右クリックを押した瞬間か(ADS)。
+			bool bPrevReloadPress_ = false;				//! 前回フレームのRキー押下状態。
+			bool bPrevInteractPress_ = false;			//! 前回フレームのEキー押下状態。
+			bool bPrevLightPress_ = false;				//! 前回フレームのFキー押下状態。
+			bool bPrevPausePress_ = false;				//! 前回フレームのEscキー押下状態。
+			bool bPrevThrowPress_ = false;				//! 前回フレームのG/3キー押下状態。
+			bool bPrevQuickItemPress_ = false;			//! 前回フレームの5キー押下状態。
+			bool bPrevShovePress_ = false;				//! 前回フレームのVキー押下状態。
+			bool bPrevMainWeaponPress_ = false;			//! 前回フレームの1キー押下状態。
+			bool bPrevSubWeaponPress_ = false;			//! 前回フレームの2キー押下状態。
+			bool bAdsTrigger_ = false;					//! 右クリックを押した瞬間か(ADS)。
+			bool bSprintTrigger_ = false;				//! Shiftを押した瞬間か。
+			bool bCrouchTrigger_ = false;				//! Ctrlを押した瞬間か。
 		};
 	}
 }

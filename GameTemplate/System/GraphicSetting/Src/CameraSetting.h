@@ -13,7 +13,7 @@ namespace nsApp
 			InvertY,	//! 上下反転。0 通常 / 1 反転。
 			InvertX,	//! 左右反転。0 通常 / 1 反転。
 			Fov,		//! 視野角。度。
-			ShakeScale,	//! カメラの揺れの大きさ。0.0f 以上。
+			ShakeScale, //! カメラの揺れ。0 で無し、100 で標準。
 			Count
 		};
 

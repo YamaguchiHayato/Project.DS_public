@@ -330,20 +330,10 @@ namespace nsApp
 				}
 			}
 			else
-			{
 				stHitMarker_.SetText(L"");
-			}
 
 			if (fDamageTimer_ <= 0.0f)
-			{
 				stDamageText_.SetText(L"");
-			}
-
-			/* ポーズ中だけ中央にPAUSED表示。*/
-			if (nsSystem::IsGamePaused())
-				stPauseText_.SetText(L"- PAUSED -    [Esc] 再開    [Enter] タイトルへ");
-			else
-				stPauseText_.SetText(L"");
 		}
 
 

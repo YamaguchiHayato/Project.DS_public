@@ -237,6 +237,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Src\UI\Pause\PauseUI.cpp" />
     <ClCompile Include="Src\Actor\Character\Common\CharacterAnimBank.cpp" />
     <ClCompile Include="Src\Actor\Character\Common\CharacterMovement.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\BileGlob.cpp" />
@@ -363,6 +364,8 @@
     <ClCompile Include="Tracer.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Src\UI\Pause\PauseUI.h" />
+    <ClInclude Include="Src\UI\Pause\PauseEntry.h" />
     <ClInclude Include="Src\Actor\Character\Common\CharacterAnimBank.h" />
     <ClInclude Include="Src\Actor\Character\Common\CharacterMovement.h" />
     <ClInclude Include="Src\Actor\Character\Common\CharacterTransition.h" />

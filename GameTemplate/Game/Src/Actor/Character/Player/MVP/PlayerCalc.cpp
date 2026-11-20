@@ -59,31 +59,6 @@ namespace
 
 		return sinf(PI * (fValue - fStart) / (fEnd - fStart));
 	}
-
-
-	/**
-      * @brief 弾・突きで使う敵一覧を種別横断で集める。
-	 * @param out 出力先の敵一覧。
-	 */
-	void CollectActiveEnemies(std::vector<nsApp::nsActor::IEnemy*>& out)
-	{
-		out.clear();
-		for (auto* e : FindGOs<nsApp::nsActor::CommonEnemy>("commonEnemy"))
-		{
-			if (e != nullptr && !e->IsPoolInactive() && !e->IsDead())
-				out.push_back(e);
-		}
-		for (auto* e : FindGOs<nsApp::nsActor::BomberEnemy>("bomberEnemy"))
-		{
-			if (e != nullptr && !e->IsPoolInactive() && !e->IsDead())
-				out.push_back(e);
-		}
-		for (auto* e : FindGOs<nsApp::nsActor::BiteEnemy>("bileEnemy"))
-		{
-			if (e != nullptr && !e->IsPoolInactive() && !e->IsDead())
-				out.push_back(e);
-		}
-	}
 }
 
 
@@ -91,6 +66,30 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		void PlayerCalc::CollectActiveEnemies(std::vector<IEnemy*>& outEnemies)
+		{
+			outEnemies.clear();
+			for (CommonEnemy* pEnemy : FindGOs<CommonEnemy>("commonEnemy"))
+			{
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				outEnemies.push_back(pEnemy);
+			}
+			for (BomberEnemy* pEnemy : FindGOs<BomberEnemy>("bomberEnemy"))
+			{
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				outEnemies.push_back(pEnemy);
+			}
+			for (BiteEnemy* pEnemy : FindGOs<BiteEnemy>("bileEnemy"))
+			{
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				outEnemies.push_back(pEnemy);
+			}
+		}
+
+
 		float PlayerCalc::GetCurrentSpread() const
 		{
 			/* nullの場合、拡散無し。*/
@@ -185,40 +184,40 @@ namespace nsApp
 			/* nullの場合、処理しない。*/
 			if (pPlayer_ == nullptr)
 				return;
-
+			
+			/* いまのヒット情報をクリアして、敵を集める。*/
 			vecOutHits.clear();
-
-			/* 種別横断で集めてから、部位判定する。*/
 			std::vector<IEnemy*> enemies;
 			CollectActiveEnemies(enemies);
 
-			/* 手前から順に命中判定する。敵の中心を通る線を引き、当たった部位を拾う。*/
+			/* 敵の数だけループして、レイに触れる敵を拾う。*/
 			for (IEnemy* pEnemy : enemies)
 			{
-				workHit_ = HitEnemy();
-				if (!nsCombat::HitBoxSet::GetShared(pEnemy->GetModelType()).FindHitPart
-				(
-					vRayStart,
-					vRayDirection,
-					pPlayer_->GetPlayerStatus().fWeaponRange_,
-					pEnemy->GetPosition(),
-					workHit_.stResult_
-				))
+				/* nullの場合はスキップ。*/
+				if (pEnemy == nullptr)
 					continue;
 
+				/* レイに触れなければスキップ。*/
+				workHit_ = HitEnemy();
+				if (!nsCombat::HitBoxSet::GetShared(CharacterModelType::Common).FindHitPart(
+					vRayStart, vRayDirection, pPlayer_->GetPlayerStatus().fWeaponRange_, pEnemy->GetPosition(), workHit_.stResult_))
+					continue;
 
-				workHit_.pEnemy = pEnemy;	
+				/* 命中した敵を記録する。*/
+				workHit_.pEnemy_ = pEnemy;
 				vecOutHits.push_back(workHit_);
 			}
 
-			/* 手前から順に並べ、貫通できる数だけ残す。*/
-			std::sort(vecOutHits.begin(), vecOutHits.end(),[](const HitEnemy& stA, const HitEnemy& stB){ return stA.stResult_.fDistance_ < stB.stResult_.fDistance_;});
+			/* 距離の近い順にソートして、最大数までに絞る。*/
+			std::sort(vecOutHits.begin(), vecOutHits.end(), [](const HitEnemy& stA, const HitEnemy& stB) {
+				return stA.stResult_.fDistance_ < stB.stResult_.fDistance_;
+				});
 
-			/* 貫通できる数は最低1体は残す。*/
+			/* 最大数より多ければ切り捨てる。*/
 			if (iMaxCount < 1)
 				iMaxCount = 1;
 
-			/* 貫通できる数だけ残す。*/
+			/* 最大数より多ければ切り捨てる。*/
 			if (static_cast<int>(vecOutHits.size()) > iMaxCount)
 				vecOutHits.resize(iMaxCount);
 		}
@@ -249,7 +248,7 @@ namespace nsApp
 				workDamage_ = static_cast<int>(static_cast<float>(pWeapon->GetAttackPower())*(workHits_[workHitIndex_].stResult_.fDamageRate_* pWeapon->CalcFalloffRate(workHits_[workHitIndex_].stResult_.fDistance_)));
 
 				/* 頭に当たったかはUIと演出で使う。*/
-				pPlayer_->DealBulletDamage(workHits_[workHitIndex_].pEnemy,workDamage_,workHitPoint_,workShotDir_,workHits_[workHitIndex_].stResult_.enPart_ == nsCombat::EnHitPart::Head);
+				pPlayer_->DealBulletDamage(workHits_[workHitIndex_].pEnemy_,workDamage_,workHitPoint_,workShotDir_,workHits_[workHitIndex_].stResult_.enPart_ == nsCombat::EnHitPart::Head);
 			}
 
 			/* 見せるためのトレーサー(曳光弾)を一瞬だけ表示する。貫通したときは一番奥の敵まで伸びる。*/

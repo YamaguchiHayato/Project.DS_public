@@ -20,7 +20,7 @@ namespace nsApp
 
 	namespace nsActor
 	{
-		class CommonEnemy;	//! 前方宣言。
+		class IEnemy;	//! 前方宣言。
 
 		/**
 		 * @enum  EnViewMode
@@ -135,6 +135,15 @@ namespace nsApp
 			inline void SetHealing(bool bValue)
 			{
 				bIsHealing_ = bValue;
+			}
+
+			/**
+			 * @brief 
+			 * @param outEnemies 
+			 */
+			inline void CollectActiveEnemies(std::vector<IEnemy*>& outEnemies)
+			{
+				systems_.GetCalc().CollectActiveEnemies(outEnemies);
 			}
 
 			/**
@@ -300,17 +309,6 @@ namespace nsApp
 			{
 				vWeaponViewPos_ = vPos;
 			}
-
-			/**
-			 * @brief カメラ揺れのオプション倍率を設定する。
-			 * @param scale 0〜1。設定画面から反映する。
-			 */
-			inline void SetViewShakeScale(float scale)
-			{
-				fViewShakeScale_ = scale;
-			}
-
-
 
 			/* ゲッター。*/
 		public:
@@ -808,15 +806,6 @@ namespace nsApp
 			inline bool GetViewMuzzlePosition(int iIndex, Vector3& vOutPosition) const
 			{
 				return systems_.GetView().GetMuzzlePosition(iIndex, vOutPosition);
-			}
-
-			/**
-			 * @brief カメラ揺れのオプション倍率を取得する。
-			 * @return オプション倍率。
-			 */
-			inline float GetViewShakeScale() const
-			{
-				return fViewShakeScale_;
 			}
 	
 			/**
@@ -1399,7 +1388,6 @@ namespace nsApp
 			int iMedkitCount_ = 0;					//! 所持回復アイテム数(開始時の数はステータス表から入れる)。
 			int iPipeBombCount_ = 0;				//! 所持しているパイプ爆弾の数(開始時の数はステータス表から入れる)。
 			nsEvent::EventBus* pEventBus_ = nullptr; //! イベント発行先(生成時にFindGOで取得。無ければ発行しない)。
-			float fViewShakeScale_ = 1.0f;	//! オプションのカメラ揺れ倍率。Gameplay はこれだけ見る。
 		};
 	}
 }

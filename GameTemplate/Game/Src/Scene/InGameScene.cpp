@@ -12,6 +12,7 @@
 #include "Src/System/GamePause.h"
 #include "Src/Item/PipeBomb.h"
 #include "Src/InputObserver.h"
+#include "Src/UI/Pause/PauseUI.h"
 #include "GraphicsSetting.h" //! 別ソリューション。
 
 namespace
@@ -101,6 +102,13 @@ namespace nsApp
 			{
 				DeleteGO(pHud_);
 				pHud_ = nullptr;
+			}
+
+			/* ポーズメニューを破棄する。*/
+			if (pPauseUI_ != nullptr)
+			{
+				DeleteGO(pPauseUI_);
+				pPauseUI_ = nullptr;
 			}
 
 			/* エフェクト再生係の購読を解除する。*/
@@ -206,35 +214,34 @@ namespace nsApp
 			/* HUDを生成する(毎フレーム player を参照して数値を表示)。*/
 			pHud_ = NewGO<nsUI::InGameHud>(0, "inGameHud");
 
+			/* ポーズメニューを作成する。*/
+			pPauseUI_ = NewGO<nsUI::PauseUI>(0, "pauseUI");
+
 			/* 生成直後のプレイヤー位置へカメラを合わせる。*/
 			UpdateCamera();
-			if (pPlayer_ != nullptr)
-				pPlayer_->SetViewShakeScale(nsData::GraphicsSetting::Get().GetCamera().Get(nsData::CameraItem::ShakeScale));
-
 			return true;
 		}
 
 
 		void InGameScene::Update()
 		{
-			/* ポーズメニューの入力: Enterでタイトルへ戻る(エッジ検出)。*/
-			const bool enterTrigger = nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm);
-
-			/* ポーズ中はゲームを止め、タイトルへ戻る入力だけ受け付ける。*/
+			/* ポーズ中はゲームを止める。*/
 			if (nsSystem::IsGamePaused())
 			{
-				if (enterTrigger && pGameFlow_ != nullptr)
+				/* ポーズ中はポーズメニューを更新する。*/
+				if (pPauseUI_ != nullptr)
 				{
-					nsSystem::SetGamePaused(false);
-					pGameFlow_->ChangeScene(EnSceneID::Title);
+					/* ポーズメニューのコマンドを取得する。*/
+					const nsUI::EnPauseCommand command = pPauseUI_->PopCommand();
+					if (command == nsUI::EnPauseCommand::Title && pGameFlow_ != nullptr)
+					{
+						/* タイトルへ戻るときはポーズを解除してからシーン遷移する。*/
+						nsSystem::SetGamePaused(false);
+						pGameFlow_->ChangeScene(EnSceneID::Title);
+					}
 				}
 				return;
 			}
-
-			/* プレイヤーが居なければ何もしない。*/
-			if (pPlayer_ != nullptr)
-				pPlayer_->SetViewShakeScale(nsData::GraphicsSetting::Get().GetCamera().Get(nsData::CameraItem::ShakeScale));
-
 
 			/* 遊んでいる時間を数える(戦績に使う)。*/
 			fPlayTime_ += g_gameTime->GetFrameDeltaTime();
@@ -399,7 +406,6 @@ namespace nsApp
 				bResultRequested_ = true;
 			}
 		}
-
 
 		void InGameScene::CreatePlayer()
 		{

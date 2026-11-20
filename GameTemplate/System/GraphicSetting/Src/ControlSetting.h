@@ -13,6 +13,8 @@ namespace nsApp
 			Sensitivity,	//! マウス感度。倍率。
 			AdsSensitivity,	//! 覗き込み中の感度。倍率。
 			AdsToggle,		//! 覗き込み操作。0 押している間 / 1 切り替え。
+			SprintToggle,	//! ダッシュ。0 押している間 / 1 切り替え。
+			CrouchToggle,	//! しゃがみ。0 押している間 / 1 切り替え。
 			Vibration,		//! コントローラー振動。0 OFF / 1 ON。
 			Count
 		};
@@ -26,6 +28,7 @@ namespace nsApp
 		class ControlSetting : public SettingGroup<ControlItem>
 		{
 		public:
+			/* コンストラクタ。*/
 			ControlSetting();
 		};
 	}

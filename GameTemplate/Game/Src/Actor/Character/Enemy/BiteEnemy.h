@@ -71,30 +71,15 @@ namespace nsApp
 			}
 
 			/**
-			 * @brief モデルの種類を返す。
-			 * @return それぞれのゾンビンの種類。
+			 * @brief 流血OFF時の被弾赤点滅を始める。
+			 * @details 流血効果がオフのとき、敵が被弾したときに赤い点滅を表示する。
 			 */
-			CharacterModelType GetModelType() const override
-			{
-				return CharacterModelType::Bite;	// Bomber / Bite は各自の型
-			}
+			void NotifyHitFlash() override { hitFlash_.Notify(); }
 
 			/**
-			 * @brief 
+			 * @brief 被弾赤点滅を1フレーム進める。
 			 */
-			void NotifyHitFlash() override 
-			{
-				hitFlash_.Notify(); 
-			}
-
-			/**
-			 * @brief 
-			 * @param deltaTime 
-			 */
-			void UpdateHitFlash(float deltaTime) override 
-			{
-				hitFlash_.Update(stModel_, deltaTime); 
-			}
+			void UpdateHitFlash(float deltaTime) override { hitFlash_.Update(stModel_, deltaTime); }
 
 
 		public:
@@ -412,7 +397,7 @@ namespace nsApp
 			bool knockBackFinished_ = false; //! ノックバック終了。
 			bool poolInactive_ = true; //! プール待機中か。
 			bool vomitAnimStarted_ = false; //! 吐くモーションを再生したか。
-			EnemyHitFlash hitFlash_; //! ヒットフラッシュ。
+			EnemyHitFlash hitFlash_;	//! 流血OFF時の赤点滅。
 		};
 	}
 }

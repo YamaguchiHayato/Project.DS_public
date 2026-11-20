@@ -8,15 +8,19 @@ namespace nsApp
 {
 	namespace nsActor
 	{
-		/* 前方宣言。*/
 		class Player;
 		class Stage;
 		class CommonEnemy;
 	}
 
+	namespace nsUI
+	{
+		class InGameHud;
+		class PauseUI;
+	}
+
 	namespace nsEvent    { class EventBus; }		//! 前方宣言。
 	namespace nsRule     { class ResolveGameWinner; }	//! 前方宣言。
-	namespace nsUI       { class InGameHud; }		//! 前方宣言。
 	namespace nsDirector { class EnemyDirector; }	//! 前方宣言。
 
 	namespace nsScene
@@ -106,7 +110,6 @@ namespace nsApp
 			bool bReachPublished_ = false;	//! セーフルーム到達を発行済みか。
 
 			nsUI::InGameHud* pHud_ = nullptr;			//! HUD(HP/弾/目標/クロスヘア/ダウン表示)。
-			bool bPrevEnter_ = false;		//! 前フレームのEnter押下(ポーズ中のタイトル復帰用)。
 			bool bPrevViewKey_ = false;		//! 前フレームの視点切り替えキー押下。
 			bool bIsThirdPersonView_ = false;	//! 三人称(他人から見た姿)で表示しているか。
 			int iKillCount_ = 0;			//! この試合での撃破数。
@@ -114,6 +117,7 @@ namespace nsApp
 			float fBaseViewAngle_ = 0.0f;	//! 覗き込みの倍率を掛ける前の、もとの画角。
 			nsEffect::EffectList stEffectList_;			//! エフェクトの登録・再生・寿命管理。
 			nsEffect::EffectListener stEffectListener_;		//! 通知を購読してエフェクトを再生する係。
+			nsUI::PauseUI* pPauseUI_ = nullptr; //! ポーズメニュー。Esc で出して戻る／オプション／タイトルへ。
 		};
 	}
 }

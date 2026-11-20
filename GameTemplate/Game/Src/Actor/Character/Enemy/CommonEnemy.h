@@ -6,7 +6,7 @@
 #include "Src/Actor/Character/Enemy/Transition/EnemyTransition.h"
 #include "Src/System/RayTest/SightCheck.h"
 #include "Src/Data/EnemyStatus.h"
-#include "EnemyHitFlash.h"
+#include "EnemyHitFlash.h" 
 
 namespace nsApp
 {
@@ -69,22 +69,13 @@ namespace nsApp
 			}
 
 			/**
-			 * @brief モデルの種類を返す。
-			 * @return それぞれのゾンビの種類。
-			 */
-			CharacterModelType GetModelType() const override
-			{
-				return CharacterModelType::Common;	// Bomber / Bite は各自の型
-			}
-
-			/**
-			 * @brief ヒットフラッシュを通知する。
+			 * @brief 流血OFF時の被弾赤点滅を始める。
+			 * @details 流血効果がオフのとき、敵が被弾したときに赤い点滅を表示する。
 			 */
 			void NotifyHitFlash() override { hitFlash_.Notify(); }
 
 			/**
-			 * @brief 
-			 * @param deltaTime 
+			 * @brief 被弾赤点滅を1フレーム進める。
 			 */
 			void UpdateHitFlash(float deltaTime) override { hitFlash_.Update(stModel_, deltaTime); }
 
@@ -427,7 +418,7 @@ namespace nsApp
 			bool bDeathEffectPlayed_ = false; //! 死亡エフェクトを出したか。
 			bool bPoolInactive_ = true;	//! true ならプール待機中。
 			nsData::EnemyStatus stStatus_; //! TSV の Common 行。		
-			EnemyHitFlash hitFlash_; //! ヒットフラッシュ。
+			EnemyHitFlash hitFlash_;	//! 流血OFF時の赤点滅。
 		};
 	}
 }

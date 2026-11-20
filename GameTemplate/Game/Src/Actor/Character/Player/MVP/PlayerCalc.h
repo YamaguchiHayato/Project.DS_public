@@ -10,8 +10,8 @@ namespace nsApp
 
 	namespace nsActor
 	{
-		class IEnemy;
 		class Player;
+		class IEnemy;
 
 		/**
 		 * @struct HitEnemy
@@ -19,7 +19,7 @@ namespace nsApp
 		 */
 		struct HitEnemy
 		{
-			IEnemy* pEnemy = nullptr;			//! 命中した敵（非所有）。
+			IEnemy* pEnemy_ = nullptr;		//! 当たった敵。
 			nsCombat::HitResult stResult_;		//! 当たった部位と位置。
 		};
 
@@ -83,6 +83,12 @@ namespace nsApp
 			 * @details 移設元: Player::FireHitScan。
 			 */
 			void FireHitScan(nsWeapon::Weapon* pWeapon, const Vector3& vEyePos, const Vector3& vMuzzlePos, const Vector3& vAimDir);
+
+			/**
+			 * @brief 
+			 * @param 
+			 */
+			void CollectActiveEnemies(std::vector<IEnemy*>& outEnemies);
 
 
 		private:

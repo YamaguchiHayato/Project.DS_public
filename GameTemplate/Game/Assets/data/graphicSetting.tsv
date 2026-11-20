@@ -5,9 +5,11 @@ fov	60
 shakeScale	0
 sensitivity	1.5
 adsSensitivity	1
-adsToggle	0
+adsToggle	1
+sprintToggle	1
+crouchToggle	1
 vibration	1
-brightness	1.1
+brightness	1
 windowSize	2
 motionBlur	1
 bloodEffect	0
@@ -15,4 +17,4 @@ frameRate	1
 mute	0
 masterVolume	1
 bgmVolume	1
-seVolume	1
+seVolume	0.9

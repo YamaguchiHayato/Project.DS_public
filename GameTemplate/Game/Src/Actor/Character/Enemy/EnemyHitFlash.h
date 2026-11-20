@@ -8,28 +8,31 @@ namespace nsApp
 		/**
 		 * @file   EnemyHitFlash.h
 		 * @brief  流血OFF時の被弾赤点滅。
-		 * @autor Yamaguchi Hayato
-		 * @date  2026/11/17: 新規作成日。
+		 * @author Yamaguchi Hayato
+		 * @date   2026/11/18: 新規作成日。
 		 */
 		class EnemyHitFlash
 		{
 		public:
+			/*コンストラクタとデストラクタ。 */
+			EnemyHitFlash() = default;
+			~EnemyHitFlash() = default;
+
 			/**
-			 * @brief 被弾赤点滅の更新。
+			 * @brief 被弾したので点滅を始める。
 			 */
 			void Notify();
 
 			/**
-			 * @brief モデルの点滅を更新する。
-			 * @param modelType 点滅させるモデルの種類。
-			 * @param deltaTime 点滅時間を更新。
+			 * @brief 点滅を1フレーム進める。
+			 * @param model 対象モデル。
+			 * @param deltaTime 経過秒。
 			 */
-			void Update(CharacterModel& modelType, float deltaTime);
+			void Update(CharacterModel& model, float deltaTime);
 
 
 		private:
-			float timer_ = 0.0f; //! 点滅の残り時間。0で点滅なし。
-			ModelRender* pFlashModelRender_ = nullptr; //! 点滅させるモデルのレンダラー。
+			float timer_ = 0.0f;	//! 残り秒。0で消灯。
 		};
 	}
 }

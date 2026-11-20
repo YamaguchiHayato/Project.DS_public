@@ -13,6 +13,8 @@ namespace
 		{ "sensitivity",	0.1f,	2.0f,	0.1f,	1.0f },
 		{ "adsSensitivity",	0.1f,	2.0f,	0.1f,	1.0f },
 		{ "adsToggle",		0.0f,	1.0f,	1.0f,	0.0f },
+		{ "sprintToggle",	0.0f,	1.0f,	1.0f,	0.0f },	
+		{ "crouchToggle",	0.0f,	1.0f,	1.0f,	0.0f },	
 		{ "vibration",		0.0f,	1.0f,	1.0f,	1.0f },
 	};
 
@@ -25,6 +27,7 @@ namespace nsApp
 {
 	namespace nsData
 	{
+		/* ControlSetting のコンストラクタ。 */
 		ControlSetting::ControlSetting() : SettingGroup(CONTROL_TABLE){}
 	}
 }

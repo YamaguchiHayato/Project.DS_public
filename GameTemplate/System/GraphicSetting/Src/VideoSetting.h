@@ -10,11 +10,11 @@ namespace nsApp
 		 */
 		enum class VideoItem : unsigned char
 		{
-			Brightness,	 //! 画面の明るさ。倍率。
-			WindowSize,	 //! ウィンドウサイズ。0 1280x720 / 1 1600x900 / 2 1920x1080。
-			MotionBlur,	 //! モーションブラー。0 OFF / 1 ON。
-			BloodEffect, //! 流血表現。0 OFF / 1 ON。
-			FrameRate,	 //! フレームレート上限。0 30 / 1 60 / 2 無制限。
+			Brightness,	//! 画面の明るさ。倍率。
+			WindowSize,	//! ウィンドウサイズ。0 1280x720 / 1 1600x900 / 2 1920x1080。
+			MotionBlur,	//! モーションブラー。0 OFF / 1 ON。
+			BloodEffect,//! 流血表現。0 OFF / 1 ON。
+			FrameRate,	//! フレームレート上限。0 30 / 1 60 / 2 無制限。
 			Count
 		};
 

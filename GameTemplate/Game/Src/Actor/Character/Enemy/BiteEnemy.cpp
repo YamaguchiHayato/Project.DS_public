@@ -129,8 +129,8 @@ namespace nsApp
 			movement_.SetGravityEnabled(true);
 			ApplyModelTransform();
 
-			/* ヒットフラッシュを更新する。*/
-			UpdateHitFlash(g_gameTime->GetFrameDeltaTime());
+			/* 流血OFF時の赤点滅を進める。*/
+			UpdateHitFlash(deltaTime_);
 		}
 
 
