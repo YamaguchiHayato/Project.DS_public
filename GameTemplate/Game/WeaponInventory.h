@@ -97,6 +97,17 @@ namespace nsApp
 			 */
 			bool RefillReserveAmmoToAll();
 
+			/**
+			 * @brief 同じ銃を2丁そろえて二丁持ちにまとまったかを、1回だけ受け取る(演出を出すのに使う)。
+			 * @return まとまってから初めて呼んだときだけ true。読むと false に戻る。
+			 */
+			inline bool PopDualMerged()
+			{
+				const bool bIsMerged = bIsDualMerged_;
+				bIsDualMerged_ = false;
+				return bIsMerged;
+			}
+
 
 		/* ゲッター。*/
 		public:
@@ -168,6 +179,7 @@ namespace nsApp
 			Weapon			aWeapons_[iSlotNum_];				//! 枠ごとの所持武器。
 			bool			abHasWeapon_[iSlotNum_] = {};		//! その枠に武器が入っているか。
 			EnWeaponSlot	enCurrentSlot_ = EnWeaponSlot::Sub;	//! いま構えている区分。
+			bool			bIsDualMerged_ = false;				//! 二丁持ちにまとまって、まだ PopDualMerged で受け取られていないか。
 		};
 	}
 }

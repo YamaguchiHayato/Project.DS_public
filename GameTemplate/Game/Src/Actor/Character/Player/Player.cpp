@@ -33,6 +33,19 @@ namespace
 	const float kCapsuleHeight = 120.0f;	//! 移動用カプセルの高さ。
 	const float kHealEffectHeight = 80.0f;	//! 回復の演出を出す高さ(胸のあたり)。
 
+	/*
+	 * 二丁持ちになった瞬間の演出の時間割り(秒。演出が始まってからの時間)。
+	 *   0      〜 kDualGlowFull   : 今の銃が光に包まれていく
+	 *   kDualFlashStart 〜 kDualFlashFull : 画面が紫がかった黒に沈んでいく(沈みきった所で左手の銃を出す)
+	 *   kDualFlashFull 〜 kDualFlashHoldEnd : 沈んだまま
+	 *   kDualFlashHoldEnd 〜 kDualEnd : 画面が戻り、銃の光も引いて、二丁拳銃が見えてくる
+	 */
+	const float kDualGlowFull = 0.35f;		//! 銃が光に包まれきる時刻。
+	const float kDualFlashStart = 0.25f;	//! 画面が沈み始める時刻。
+	const float kDualFlashFull = 0.42f;		//! 画面が沈みきる時刻。ここで左手の銃を出す(闇の中で二丁に変わる)。
+	const float kDualFlashHoldEnd = 0.52f;	//! 画面が沈んだままでいる最後の時刻。
+	const float kDualEnd = 1.0f;			//! 演出が終わる時刻。
+
 	/* 即効アイテムの名前(player.json の startQuickItem に書く文字列)。*/
 	const char* sQuickItemPillsName_ = "Pills";				//! 鎮痛剤。
 	const char* sQuickItemAdrenalineName_ = "Adrenaline";	//! アドレナリン。
@@ -174,6 +187,23 @@ namespace nsApp
 				return;
 			}
 
+			/*
+			 * 同じ銃を2丁そろえて二丁持ちになったら、変身のような演出を始める
+			 * (銃の光は PlayerView、画面を沈める幕は InGameHud が、下の GetDual* を読んで描く)。
+			 * 効果音などを付けられるよう、出来事としても発行する。
+			 */
+			if (stWeaponInventory_.PopDualMerged())
+			{
+				fDualTransformTime_ = 0.0f;
+				PublishGameEvent(nsEvent::EnGameEvent::WeaponDualWielded, GetEyePosition());
+			}
+			else if (fDualTransformTime_ >= 0.0f)
+			{
+				fDualTransformTime_ += fDeltaTime;
+				if (fDualTransformTime_ > kDualEnd)
+					fDualTransformTime_ = -1.0f;
+			}
+
 			/* 2.視点を回す。倒れていても首は回せる(ダウン中にピストルで狙うため)。*/
 			systems_.GetUpdate().UpdateLook(stIntent_);
 
@@ -241,6 +271,43 @@ namespace nsApp
 			/* ヨー(水平)＋ピッチ(上下)から視線の単位ベクトルを作る。カメラと照準で共通。*/
 			const float fCosPitch = cosf(fPitch);
 			return Vector3(fCosPitch * sinf(fYaw), sinf(fPitch), fCosPitch * cosf(fYaw));
+		}
+
+
+		float Player::GetDualGlowRate() const
+		{
+			const float t = fDualTransformTime_;
+			if (t < 0.0f)
+				return 0.0f;
+
+			/* 光に包まれていく → 画面が沈んでいる間はそのまま → 画面が戻るのと一緒に消える。*/
+			if (t < kDualGlowFull)
+				return t / kDualGlowFull;
+			if (t < kDualFlashHoldEnd)
+				return 1.0f;
+			return (std::max)(0.0f, 1.0f - (t - kDualFlashHoldEnd) / (kDualEnd - kDualFlashHoldEnd));
+		}
+
+
+		float Player::GetDualFlashRate() const
+		{
+			const float t = fDualTransformTime_;
+			if (t < kDualFlashStart)
+				return 0.0f;
+
+			/* 沈んでいく → 沈んだまま → 戻っていく。*/
+			if (t < kDualFlashFull)
+				return (t - kDualFlashStart) / (kDualFlashFull - kDualFlashStart);
+			if (t < kDualFlashHoldEnd)
+				return 1.0f;
+			return (std::max)(0.0f, 1.0f - (t - kDualFlashHoldEnd) / (kDualEnd - kDualFlashHoldEnd));
+		}
+
+
+		bool Player::IsDualSwapHidden() const
+		{
+			/* 画面が沈みきるまでは、左手の銃を出さない。*/
+			return fDualTransformTime_ >= 0.0f && fDualTransformTime_ < kDualFlashFull;
 		}
 
 

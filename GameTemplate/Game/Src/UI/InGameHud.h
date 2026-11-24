@@ -84,6 +84,7 @@ namespace nsApp
 			FontRender stPauseText_;	//! ポーズ中の中央表示。
 			SpriteRender stDamageOverlay_;	//! 被弾したときに画面へ重ねる赤い幕。
 			SpriteRender stGrayOverlay_;	//! 白黒(次にダウンしたら死亡)のときに画面へ重ねる灰色の幕。
+			SpriteRender stDualFlashOverlay_;	//! 二丁持ちになった瞬間に画面全体を紫がかった黒に沈める幕。
 			SpriteRender stHealthBarBack_;	//! 体力バーの下地。
 			SpriteRender stHealthBarMain_;	//! 体力バーの恒久HPぶん。
 			SpriteRender stHealthBarTemp_;	//! 体力バーの一時体力ぶん(恒久HPの右に続けて描く)。

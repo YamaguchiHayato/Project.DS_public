@@ -75,6 +75,11 @@ static const float TREE_FADE = 0.3f;              // 点く時・消える時に
 /* キラキラ。*/
 static const float GLITTER_LIFE = 2.2f;           // 1粒が現れてから消えるまでの秒数(粒ごとに 0.7〜1.3 倍)
 
+/* 瘴気のもや。*/
+static const float SMOKE_LIFE = 1.4f;             // 1粒が湧いてから消えるまでの秒数(粒ごとに 0.7〜1.3 倍)
+static const float SMOKE_SWAY = 2.5f;             // 立ちのぼりながら横へゆらぐ幅(上ほど大きく揺れる)
+static const float SMOKE_GROW = 2.2f;             // 消えるまでに大きくなる倍率(湧いた時の大きさに足す)
+
 /* レーザーの太さ。遠くても画面上で数ピクセルの太さを保つ(細すぎるとちらついて消える)。*/
 static const float LASER_PIXEL_RATE = 0.0045f;    // カメラからの距離に対する帯の幅
 
@@ -185,7 +190,43 @@ VSOutput VSMain(VSInput vin)
         float3 color;
         float bright;
 
-        if (kind == 5)
+        if (kind == 6)
+        {
+            // 瘴気のもや: extent の箱の中から湧いて、ゆらゆら立ちのぼりながら広がって薄れ、消えるたびに湧き直す柔らかい粒。
+            // params.z は立ちのぼる速さ。duration を過ぎてから湧く粒は出さない(今出ている粒は消えきる)。
+            // position を毎フレーム動かすと(銃に付けるなど)、もや全体が一緒に動く。
+            float life = SMOKE_LIFE * (0.7f + 0.6f * Rand(seed, particle, 0u));
+            float phase = Rand(seed, particle, 1u) * life;
+            float run = elapsed + phase;
+            float cycle = floor(run / life);
+            float age = run - cycle * life;
+            float born = cycle * life - phase;
+            if (elapsed < 0.0f || born < 0.0f || born > em.duration)
+            {
+                o.pos = hidden;
+                return o;
+            }
+            uint key = particle + (uint)(cycle + 4096.0f) * PARTICLES_PER_EMITTER;
+            float t = age / life;
+            float3 start = em.position + (float3(Rand(seed, key, 2u), Rand(seed, key, 3u), Rand(seed, key, 4u)) * 2.0f - 1.0f) * em.extent;
+            float swayPhase = Rand(seed, key, 5u) * PI2;
+            float swaySpeed = 1.2f + 1.2f * Rand(seed, key, 6u);
+            p = start + float3(sin(age * swaySpeed + swayPhase) * SMOKE_SWAY * t, age * em.params.z, cos(age * swaySpeed * 0.8f + swayPhase) * SMOKE_SWAY * 0.7f * t);
+
+            // いつもカメラへ向く。上へ行くほど広がる。
+            axisA = g_camRight.xyz;
+            axisB = g_camUp.xyz;
+            float size = em.params.w * (0.6f + 0.6f * Rand(seed, key, 7u)) * (1.0f + SMOKE_GROW * t);
+            float2 quad = float2(vin.localPos.x, vin.localPos.y - 0.5f) * size;
+            p += axisA * quad.x + axisB * quad.y;
+
+            // 湧く時はすっと濃くなり、立ちのぼるにつれて薄れる。色は2色を粒ごとに混ぜる。
+            float envelope = smoothstep(0.0f, 0.15f, t) * pow(saturate(1.0f - t), 1.5f);
+            color = lerp(em.colorA.rgb, em.colorB.rgb, Rand(seed, key, 8u));
+            bright = em.colorA.a * envelope;
+            o.extra = float4(6.0f, 0.0f, 0.0f, 0.0f);
+        }
+        else if (kind == 5)
         {
             // キラキラ: extent の箱の中に、ふっと現れて、ゆっくり漂いながら瞬いて消える粒。消えるたびに別の場所に現れる。
             // params.z は漂う速さ(上へ)。duration を過ぎてから現れる粒は出さない(今出ている粒は消えきる)。

@@ -119,7 +119,13 @@ PSOutput PSMain(PSInput pin)
         // 特効の粒。0: 紙吹雪, 1: 金テープ は縁のくっきりした四角、2: 火花は先が明るく尾の消える帯、3: 雪は縁のぼけた丸。
         float2 q = pin.uv * 2.0f - 1.0f;
         float shape;
-        if (pin.extra.x > 4.5f)
+        if (pin.extra.x > 5.5f)
+        {
+            // 瘴気のもや: 芯の無い、ふんわり広がる丸(重なってもやになる)。
+            float r2 = dot(q, q);
+            shape = exp(-r2 * 3.5f) * saturate(1.0f - r2);
+        }
+        else if (pin.extra.x > 4.5f)
         {
             // キラキラ: 細い十字の光と、明るい芯。
             float2 a = abs(q);

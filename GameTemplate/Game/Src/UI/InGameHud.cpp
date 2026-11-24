@@ -83,6 +83,7 @@ namespace
 	const float fPulseCenter_ = 0.5f;					//! sin波(-1〜1)を0〜1へ均すための中心と振れ幅。
 	const Vector3 vOverlayColor_ = { 1.0f, 0.0f, 0.0f };	//! 被弾の幕の色(赤)。濃さは別に掛ける。
 	const Vector4 vGrayOverlayColor_ = { 0.45f, 0.45f, 0.45f, 0.35f };	//! 白黒のときに重ねる灰色の幕。色が抜けた感じを出す。
+	const Vector4 vDualFlashColor_ = { 0.09f, 0.01f, 0.14f, 0.9f };	//! 二丁持ちになった瞬間に画面全体を沈める幕(紫がかった黒。禁忌の武器らしく、光ではなく闇に沈めて戻す。w は一番濃いとき)。
 	const float fLowHpRate_ = 0.35f;						//! この割合を下回ると画面が脈打ち始める。
 	const float fLowHpPulseSpeed_ = 4.0f;					//! 脈打つ速さ。
 	const float fLowHpMaxAlpha_ = 0.30f;					//! 脈打つときの赤の濃さの上限。
@@ -232,6 +233,11 @@ namespace nsApp
 			stGrayOverlay_.Init(sWhiteSpritePath_, fOverlayWidth_, fOverlayHeight_);
 			stGrayOverlay_.SetMulColor({ vGrayOverlayColor_.x, vGrayOverlayColor_.y, vGrayOverlayColor_.z, 0.0f });
 			stGrayOverlay_.Update();
+
+			/* 二丁持ちになった瞬間に画面全体を紫がかった黒に沈める幕。最初は透明。*/
+			stDualFlashOverlay_.Init(sWhiteSpritePath_, fOverlayWidth_, fOverlayHeight_);
+			stDualFlashOverlay_.SetMulColor({ vDualFlashColor_.x, vDualFlashColor_.y, vDualFlashColor_.z, 0.0f });
+			stDualFlashOverlay_.Update();
 
 			/* ヒットマーカー(通常時は空)。*/
 			stHitMarker_.SetPosition(vHitMarkerPos_);
@@ -460,6 +466,10 @@ namespace nsApp
 			const float fGrayAlpha = pPlayer->IsBlackAndWhite() ? vGrayOverlayColor_.w : 0.0f;
 			stGrayOverlay_.SetMulColor({ vGrayOverlayColor_.x, vGrayOverlayColor_.y, vGrayOverlayColor_.z, fGrayAlpha });
 			stGrayOverlay_.Update();
+
+			/* 二丁持ちになった瞬間に画面を沈める濃さ(時間割りは Player が持つ)。*/
+			stDualFlashOverlay_.SetMulColor({ vDualFlashColor_.x, vDualFlashColor_.y, vDualFlashColor_.z, vDualFlashColor_.w * pPlayer->GetDualFlashRate() });
+			stDualFlashOverlay_.Update();
 		}
 
 
@@ -552,6 +562,9 @@ namespace nsApp
 			stPauseText_.Draw(rc);
 			stHitMarker_.Draw(rc);
 			stDamageText_.Draw(rc);
+
+			/* 二丁持ちになった瞬間の闇は、画面全体(UI も)を包むので最後に描く。*/
+			stDualFlashOverlay_.Draw(rc);
 		}
 	}
 }
