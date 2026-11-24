@@ -162,7 +162,9 @@ namespace nsApp
 						const float fRate = (pCurrent->fFade_ > 0.0f) ? (std::min)(1.0f, (fSecond - pCurrent->fTime_) / pCurrent->fFade_) : 1.0f;
 						vColor.Lerp(fRate, vFrom, vTo);
 					}
-					stRender_.SetMaterialColor(sName, DirectX::XMFLOAT4(vColor.x, vColor.y, vColor.z, 1.0f));
+					/* 明るさだけに掛けるかは、今のきっかけで決める(fade の途中では切り替えない)。*/
+					const bool bIsLuminance = (pCurrent != nullptr) && pCurrent->bIsLuminance_;
+					stRender_.SetMaterialColor(sName, DirectX::XMFLOAT4(vColor.x, vColor.y, vColor.z, 1.0f), bIsLuminance);
 				}
 			}
 		}

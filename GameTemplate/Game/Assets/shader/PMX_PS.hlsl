@@ -56,6 +56,7 @@ cbuffer PSMaterial : register(b1)
 {
     float4 g_diffuse;
     float4 g_filterParams; // x:明るさ, y:ボケ具合
+    float4 g_tintParams;   // x=1 ならテクスチャを明るさだけ(白黒)にしてから色を掛ける(PMXRender::SetMaterialColor の useLuminance)。y=1 なら加算で描く段
 };
 
 // リムライトの調整値（色と鋭さは g_rimParams。既定は白・5）
@@ -151,6 +152,12 @@ PSOutput PSMain(PSInput pin)
     // 切り抜きのテクスチャ（木の枝や柵など）の透明な所が奥行きを書くと、後ろの物が描かれずに背景の色の板が残る。
     clip(tex.a * g_diffuse.a - 0.05f);
 
+    // 材質の色を「明るさだけ」に掛ける指定なら、テクスチャを白黒にする(オレンジの電球をピンクにする、など)。
+    if (g_tintParams.x > 0.5f)
+    {
+        tex.rgb = dot(tex.rgb, float3(0.299f, 0.587f, 0.114f)).xxx;
+    }
+
     // 明るさ（g_filterParams.x）は色にだけ掛ける（透明度に掛けると、暗くしたモデルが透けてしまう）。
     float4 finalColor = tex * g_diffuse;
     finalColor.rgb *= g_filterParams.x;
@@ -199,7 +206,16 @@ PSOutput PSMain(PSInput pin)
         {
             hazeRate *= saturate((pin.worldPos.y - g_hazeParams.z) / (g_hazeParams.w - g_hazeParams.z));
         }
-        finalColor.rgb = lerp(finalColor.rgb, g_hazeColor.rgb, saturate(hazeRate * g_hazeColor.w));
+        float hazeAmount = saturate(hazeRate * g_hazeColor.w);
+        if (g_tintParams.y > 0.5f)
+        {
+            // 加算で描く光(LED パネルなど)は、もやの色に寄せると黒い所までもやの色が足されて板が浮く。遠いほど光を弱めるだけにする。
+            finalColor.rgb *= 1.0f - hazeAmount;
+        }
+        else
+        {
+            finalColor.rgb = lerp(finalColor.rgb, g_hazeColor.rgb, hazeAmount);
+        }
     }
 
     // --- フォグ計算 (変更なし) ---

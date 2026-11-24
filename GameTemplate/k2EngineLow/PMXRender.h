@@ -44,6 +44,7 @@ namespace nsK2EngineLow {
         struct PSMaterial {
             DirectX::XMFLOAT4 diffuse;
             DirectX::XMFLOAT4 filterParams; // ★追加: g_filterParams
+            DirectX::XMFLOAT4 tintParams = { 0.0f, 0.0f, 0.0f, 0.0f }; // x=1 ならテクスチャを明るさだけにしてから色を掛ける（SetMaterialColor の useLuminance）
         };
 
         struct MatGPU {
@@ -170,9 +171,11 @@ namespace nsK2EngineLow {
 
         // 名前が一致する材質の色に掛ける倍率（rgb: 色の倍率, a: 不透明度の倍率）。毎フレーム書き換えてよい。
         // ステージのイルミネーションの色を曲に合わせて変える（白→オレンジ）のに使う。
-        void SetMaterialColor(const std::string& name, const DirectX::XMFLOAT4& mul) {
-            for (auto& e : m_materialColors) if (e.first == name) { e.second = mul; return; }
-            m_materialColors.emplace_back(name, mul);
+        // useLuminance が true なら、テクスチャを明るさだけ（白黒）にしてから掛ける。
+        // テクスチャの色と遠い色（オレンジの電球をピンクに、など）は、そのまま掛けても出ないので、こちらを使う。
+        void SetMaterialColor(const std::string& name, const DirectX::XMFLOAT4& mul, bool useLuminance = false) {
+            for (auto& e : m_materialColors) if (e.name == name) { e.mul = mul; e.useLuminance = useLuminance; return; }
+            m_materialColors.push_back({ name, mul, useLuminance });
         }
 
         // 腕の基準姿勢の補正（AttachVMD のあとに呼ぶ）。motionArmAngleDeg はモーションが前提にする腕の角度
@@ -286,7 +289,12 @@ namespace nsK2EngineLow {
         const PMXPose* m_pose = nullptr;       // 外で作った姿勢（SetPose）。あれば VMD の代わりに使う
         bool m_sceneLighting = false;          // シーンの光で照らすか（SetSceneLighting）
         std::vector<std::string> m_hiddenMaterials; // 描かない材質の名前（SetHiddenMaterials）
-        std::vector<std::pair<std::string, DirectX::XMFLOAT4>> m_materialColors; // 材質の色の倍率（SetMaterialColor）
+        struct MaterialColor {
+            std::string name;                   // 材質の名前
+            DirectX::XMFLOAT4 mul;              // 色の倍率
+            bool useLuminance = false;          // テクスチャを明るさだけにしてから掛けるか
+        };
+        std::vector<MaterialColor> m_materialColors; // 材質の色の倍率（SetMaterialColor）
         float m_lightBoost = 1.0f;             // シーンの光で照らすときの明るさの倍率
 
     private:

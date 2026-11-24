@@ -80,6 +80,8 @@
 	 * ステージのモデル(winningLive の stage)の材質の色を、曲の途中で変える。ステージに描かれたイルミネーションの点灯・色替え用。
 	 *   "time" 時刻(秒)  "materials" 材質の名前の並び  "color" テクスチャの色に掛ける色(#ffffff で元のまま)
 	 *   "intensity" 明るさの倍率  "fade" 前の色から変わるのにかける秒数
+	 *   "luminance" true ならテクスチャを明るさだけ(白黒)にしてから色を掛ける。テクスチャの色と遠い色(オレンジの電球をピンクに)にするとき使う。
+	 *               このきっかけの時刻で切り替わる(fade の途中では切り替えない)
 	 * 例: { "time": 105.0, "materials": [ "tree_mt" ], "color": "#ffa040", "intensity": 1.3, "fade": 0.4 }
 	 */
 	"stageMaterials": [

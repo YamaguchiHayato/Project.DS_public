@@ -1007,10 +1007,12 @@ void PMXRender::Draw(RenderContext& rc)
         {
             // 材質の色の倍率（SetMaterialColor）があれば、送る色にだけ掛ける（元の色は残す）
             PSMaterial sendData = m.psData;
+            sendData.tintParams = { 0.0f, 0.0f, 0.0f, 0.0f }; // y=0: 不透明の段（もやの色に寄せる）
             for (const auto& e : m_materialColors) {
-                if (e.first != src.name) continue;
-                sendData.diffuse.x *= e.second.x; sendData.diffuse.y *= e.second.y;
-                sendData.diffuse.z *= e.second.z; sendData.diffuse.w *= e.second.w;
+                if (e.name != src.name) continue;
+                sendData.diffuse.x *= e.mul.x; sendData.diffuse.y *= e.mul.y;
+                sendData.diffuse.z *= e.mul.z; sendData.diffuse.w *= e.mul.w;
+                sendData.tintParams.x = e.useLuminance ? 1.0f : 0.0f;
                 break;
             }
             m.psCB->CopyToVRAM(&sendData);
@@ -1043,10 +1045,14 @@ void PMXRender::Draw(RenderContext& rc)
         {
             // 材質の色の倍率（SetMaterialColor）があれば、送る色にだけ掛ける（元の色は残す）
             PSMaterial sendData = m.psData;
+            // y=1: 加算の段。もやの色に寄せると、光っていない黒い所までもやの色が足されて板が浮くので、
+            //      シェーダーは代わりに、遠いほど光を弱める（もやに埋もれる）。
+            sendData.tintParams = { 0.0f, 1.0f, 0.0f, 0.0f };
             for (const auto& e : m_materialColors) {
-                if (e.first != src.name) continue;
-                sendData.diffuse.x *= e.second.x; sendData.diffuse.y *= e.second.y;
-                sendData.diffuse.z *= e.second.z; sendData.diffuse.w *= e.second.w;
+                if (e.name != src.name) continue;
+                sendData.diffuse.x *= e.mul.x; sendData.diffuse.y *= e.mul.y;
+                sendData.diffuse.z *= e.mul.z; sendData.diffuse.w *= e.mul.w;
+                sendData.tintParams.x = e.useLuminance ? 1.0f : 0.0f;
                 break;
             }
             m.psCB->CopyToVRAM(&sendData);

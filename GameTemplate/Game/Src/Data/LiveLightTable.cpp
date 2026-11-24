@@ -411,6 +411,7 @@ namespace nsApp
 					}
 					stTint.fIntensity_ = (std::max)(0.0f, stFile.GetFloat("intensity", stTint.fIntensity_));
 					stTint.fFade_ = (std::max)(0.0f, stFile.GetFloat("fade", stTint.fFade_));
+					stTint.bIsLuminance_ = stFile.GetBool("luminance", stTint.bIsLuminance_);
 					stFile.Leave();
 					if (!stTint.vecMaterials_.empty())
 						stStatus.vecStageTints_.push_back(stTint);
