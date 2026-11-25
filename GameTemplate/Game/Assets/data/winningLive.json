@@ -48,10 +48,24 @@
 	 *   "start" / "end"  出す時間(曲の秒。end が 0 なら最後まで)   "fade" 出る時に膨らませる・消える時にしぼませる秒数
 	 *   "bob" ふわふわ上下する幅   "bobSpeed" 1秒に何往復   "sway" 左右に首を振る角度(度)
 	 *   "brightness" 明るさ   "glowMaterials" 光らせる材質の名前の並び   "glow" その明るさの倍率(1 を超えるとにじむ)
-	 * 小物のモデルは Tools/live/makeprops.py で作れる(Assets/modelData/live/ の ghost.pmx・pumpkin.pmx。顔の材質は "glow")。
+	 *   "hideNear" 画面に大きく映りすぎたら隠すか(省略で true)。大きな画面など、大きく映ってよい小物は false
+	 * 小物の材質にも liveLight の stageScreens の映像が流れる(材質の名前で指す。大きな画面 screen.pmx の画面は "screen")。
+	 * 小物のモデルは Tools/live/makeprops.py で作れる(Assets/modelData/live/ の ghost.pmx・pumpkin.pmx・screen.pmx。かぼちゃの顔の材質は "glow")。
 	 * 例: { "model": "Assets/modelData/live/pumpkin.pmx", "position": [-20, 0, -8], "turn": 20, "start": 29.6, "end": 80.4, "glowMaterials": [ "glow" ], "glow": 2.5 }
 	 */
-	"props": [],
+	"props": [
+		/*
+		 * 発表用: ゾンビのゲームの勝利のライブなので、ハロウィンの飾りを添える(Tools/live/makeprops.py で作ったモデル。版権の素材は使っていない)。
+		 * 自動の並び(前から1・3・5…人の三角形)の外側の地面にかぼちゃ、左右と奥の上におばけを浮かせる。
+		 */
+		{ "model": "Assets/modelData/live/pumpkin.pmx", "position": [ -30, 0, 8 ],  "turn": 25,  "glowMaterials": [ "glow" ], "glow": 2.5 },
+		{ "model": "Assets/modelData/live/pumpkin.pmx", "position": [ 30, 0, 8 ],   "turn": -25, "glowMaterials": [ "glow" ], "glow": 2.5 },
+		{ "model": "Assets/modelData/live/pumpkin.pmx", "position": [ -52, 0, 32 ], "turn": 35,  "scale": 0.8, "glowMaterials": [ "glow" ], "glow": 2.5 },
+		{ "model": "Assets/modelData/live/pumpkin.pmx", "position": [ 52, 0, 32 ],  "turn": -35, "scale": 0.8, "glowMaterials": [ "glow" ], "glow": 2.5 },
+		{ "model": "Assets/modelData/live/ghost.pmx",   "position": [ -58, 20, 30 ], "turn": 25,  "bob": 1.5, "bobSpeed": 0.35, "sway": 15, "brightness": 0.9 },
+		{ "model": "Assets/modelData/live/ghost.pmx",   "position": [ 58, 23, 36 ],  "turn": -25, "bob": 1.5, "bobSpeed": 0.3,  "sway": 15, "brightness": 0.9 },
+		{ "model": "Assets/modelData/live/ghost.pmx",   "position": [ 0, 32, 80 ],   "bob": 1.2, "bobSpeed": 0.4,  "sway": 12, "brightness": 0.9, "scale": 1.2 }
+	],
 
 	"defaultModel":"Assets/modelData/title/player.pmx",        //! 既定のモデル(PMX)。
 	"defaultMotion": "Assets/modelData/title/Rabbit_Hole.vmd",  //! 既定の踊り(VMD)。
@@ -92,8 +106,8 @@
 	 * 曲の頭に無音がある(MV より前の部分がある)曲で、MV の始まりに合わせる。
 	 */
 	"opening": {
-		"blackUntil": 0.0,                                      //! 幕を開け始める曲の時刻(秒)。0 なら幕は使わない。
-		"fadeSecond": 1.0                                       //! 幕を溶かす秒数。
+		"blackUntil": 0.3,                                      //! 幕を開け始める曲の時刻(秒)。0 なら幕は使わない。
+		"fadeSecond": 1.5                                       //! 幕を溶かす秒数。
 	},
 
 	/*

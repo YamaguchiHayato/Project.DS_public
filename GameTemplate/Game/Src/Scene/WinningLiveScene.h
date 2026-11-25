@@ -133,6 +133,11 @@ namespace nsApp
 			void BeginFadeOut();
 
 			/**
+			 * @brief 奥のぼけのピントを、映っている踊り手に合わせる(liveLight の depthOfField)。毎フレーム呼ぶ。
+			 */
+			void UpdateDepthOfField();
+
+			/**
 			 * @brief 幕開けの黒い幕を、曲の時刻に合わせて溶かす(winningLive の opening)。ライブ中に毎フレーム呼ぶ。
 			 */
 			void UpdateOpening();
@@ -155,6 +160,7 @@ namespace nsApp
 			nsData::LiveLightStatus stLightStatus_;	//! liveLight.json の設定。
 			LiveLightShow stLightShow_;				//! 照明。
 			std::vector<Vector3> vecLeadPositions_;	//! フォロースポットで追う人の位置(毎フレーム使い回す)。
+			std::vector<Vector3> vecFocusPositions_;	//! 奥のぼけのピントを合わせる候補(全員の胸の位置。毎フレーム使い回す)。
 			LiveCameraMotion stCameraMotion_;		//! カメラのモーション(cameraMotion)。読めなければ正面の固定カメラ。
 			LiveStageModel stStageModel_;			//! ステージのモデル(stage)。書かれていなければ置かない。
 			LivePropSet stProps_;					//! ステージに置く小物(props)。
@@ -201,6 +207,7 @@ namespace nsApp
 			float fFadeTimer_ = 0.0f;				//! 暗転を始めてからの秒数。
 			float fFadeFromMusicRate_ = 1.0f;		//! 暗転を始めたときの曲の音量の倍率。
 			float fFadeFromCheerRate_ = 1.0f;		//! 暗転を始めたときの歓声の音量の倍率。
+			float fFadeFromAlpha_ = 0.0f;			//! 暗転を始めたときの幕の濃さ(幕開けの途中で抜けたとき、幕を薄くし直さない)。
 			SpriteRender stFadeSprite_;				//! 画面全体を覆う黒い幕。
 			float fFadeAlpha_ = 0.0f;				//! 黒い幕の濃さ(0〜1)。
 			bool bIsFadeWithCameraMotion_ = false;	//! 暗転の間もカメラのモーションで動かすか(ライブの途中で抜けたとき)。

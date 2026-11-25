@@ -1,6 +1,6 @@
-"""ウイニングライブの小物(おばけ・かぼちゃ)の PMX を、形の式から作る。
+"""ウイニングライブの小物(おばけ・かぼちゃ・大きな画面)の PMX を、形の式から作る。
 使い方: python makeprops.py 出力フォルダ
-  出力フォルダに ghost.pmx / pumpkin.pmx と、そのテクスチャ(ghost_body.png / pumpkin_skin.png)を書く。
+  出力フォルダに ghost.pmx / pumpkin.pmx / screen.pmx と、そのテクスチャ(ghost_body.png / pumpkin_skin.png / screen_led.png)を書く。
   大きさは MMD の単位(踊り手の背丈がおよそ 20)。おばけは高さ約 7、かぼちゃは直径約 6。正面は -Z。
   光は受けない前提(ステージのモデルと同じ)なので、陰はテクスチャに描き込んである。
   かぼちゃの顔の材質 "glow" は、winningLive の props の glow で明るくしてブルームで光らせる。
@@ -225,9 +225,46 @@ def make_pumpkin(out):
     P.write_pmx(mesh.finish(), os.path.join(out, 'pumpkin.pmx'))
 
 
+def make_screen(out):
+    """大きな画面: 横 16・縦 9 の LED の板(材質 "screen")と、まわりの黒い枠(材質 "frame")。下の辺が y=0、正面は -Z。
+    LED の粒のテクスチャを貼るので、liveLight の stageScreens で模様(放射・星など)を流すと LED の画面に見える。"""
+    W, H, F, D = 16.0, 9.0, 0.35, 0.3
+    mesh = Mesh('大きな画面')
+    screen = mesh.material('screen', (1.0, 1.0, 1.0), 'screen_led.png')
+    def quad(faces, p0, p1, p2, p3, n, uv=((0, 1), (1, 1), (1, 0), (0, 0))):
+        a = mesh.vertex(p0, n, uv[0]); b = mesh.vertex(p1, n, uv[1]); c = mesh.vertex(p2, n, uv[2]); d = mesh.vertex(p3, n, uv[3])
+        faces.append((a, b, c)); faces.append((a, c, d))
+    # 画面(-Z を向く面)。UV は左下 (0,1)、右上 (1,0)
+    quad(screen, (-W / 2, 0, 0), (W / 2, 0, 0), (W / 2, H, 0), (-W / 2, H, 0), (0, 0, -1))
+    frame = mesh.material('frame', (0.05, 0.05, 0.07))
+    x0, x1, y0, y1 = -W / 2 - F, W / 2 + F, -F, H + F
+    z0, z1 = -0.02, D
+    # 枠の前の4本と、後ろの板
+    quad(frame, (x0, y0, z0), (x1, y0, z0), (x1, 0, z0), (x0, 0, z0), (0, 0, -1))
+    quad(frame, (x0, H, z0), (x1, H, z0), (x1, y1, z0), (x0, y1, z0), (0, 0, -1))
+    quad(frame, (x0, 0, z0), (-W / 2, 0, z0), (-W / 2, H, z0), (x0, H, z0), (0, 0, -1))
+    quad(frame, (W / 2, 0, z0), (x1, 0, z0), (x1, H, z0), (W / 2, H, z0), (0, 0, -1))
+    quad(frame, (x1, y0, z1), (x0, y0, z1), (x0, y1, z1), (x1, y1, z1), (0, 0, 1))
+    quad(frame, (x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0), (-1, 0, 0))
+    quad(frame, (x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (1, 0, 0))
+    quad(frame, (x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (0, 1, 0))
+    quad(frame, (x0, y0, z1), (x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (0, -1, 0))
+    # LED の粒: 横 96・縦 54 個の丸い粒(粒と粒の間は暗い)
+    cols, rows, cell = 96, 54, 8
+    img = Image.new('RGB', (cols * cell, rows * cell), (18, 18, 22))
+    dr = ImageDraw.Draw(img)
+    for j in range(rows):
+        for i in range(cols):
+            cx, cy = i * cell + cell / 2, j * cell + cell / 2
+            dr.ellipse([cx - 2.6, cy - 2.6, cx + 2.6, cy + 2.6], fill=(255, 255, 255))
+    img.save(os.path.join(out, 'screen_led.png'))
+    P.write_pmx(mesh.finish(), os.path.join(out, 'screen.pmx'))
+
+
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '.'
     os.makedirs(out, exist_ok=True)
     make_ghost(out)
     make_pumpkin(out)
-    print('ghost.pmx / pumpkin.pmx ->', out)
+    make_screen(out)
+    print('ghost.pmx / pumpkin.pmx / screen.pmx ->', out)

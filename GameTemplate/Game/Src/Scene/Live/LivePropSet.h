@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include "Src/Data/WinningLiveTable.h"
+#include "Src/Data/LiveLightTable.h"
 
 namespace nsApp
 {
@@ -46,6 +47,13 @@ namespace nsApp
 			 * @param fSecond 曲の時刻(秒)。
 			 */
 			void Update(float fSecond);
+
+			/**
+			 * @brief 画面の映像のきっかけ(liveLight の stageScreens)を、小物の材質にも流す(大きな画面の小物など)。毎フレーム呼ぶ。
+			 * @param vecScreens 映像のきっかけ。材質の名前が合うものだけ効く。
+			 * @param fSecond    曲の時刻。
+			 */
+			void ApplyScreens(const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond);
 
 
 		private:

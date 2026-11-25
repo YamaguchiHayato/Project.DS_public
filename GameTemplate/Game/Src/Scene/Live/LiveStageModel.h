@@ -56,6 +56,14 @@ namespace nsApp
 			void ApplyScreens(const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond);
 
 			/**
+			 * @brief 画面の映像のきっかけを、指定の描画の材質に流す(ステージのモデルと小物で共通)。
+			 * @param stRender   流す先の描画。
+			 * @param vecScreens 映像のきっかけ(時刻の順)。材質の名前が合うものだけ効く。
+			 * @param fSecond    曲の時刻。
+			 */
+			static void ApplyScreensTo(PMXRender& stRender, const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond);
+
+			/**
 			 * @brief ステージにかかるもやを設定する。毎フレーム呼んでよい。
 			 * @param vColor       もやの色。
 			 * @param fAmount      濃さ(0 でかからない)。

@@ -23,6 +23,8 @@ namespace
 	const float fLiftPerDepthRate_ = 0.35f;		//! 並びの奥行きぶんだけカメラを持ち上げる割合。後ろの人が前の人に隠れないように。
 	const float fCameraNear_ = 0.1f;			//! カメラの手前の面。MMDの単位に合わせて本編より近くする。
 	const float fCameraFar_ = 4000.0f;			//! カメラの奥の面。ステージのモデル(街の背景など)を奥まで写せるよう遠くする。
+	const float fDofMinStart_ = 8.0f;			//! 奥のぼけ: ピントからぼけ始めるまでの奥行きの最小(寄りでも、隣の人までぼけないように)。
+	const float fDofMinFull_ = 30.0f;			//! 奥のぼけ: ぼけ始めてから最大になるまでの奥行きの最小。
 
 	/*
 	 * 曲。波形の番号は、ファイルごとに 900 番から順に割り当てる。
@@ -108,6 +110,9 @@ namespace nsApp
 			 */
 			if (g_renderingEngine == nullptr)
 				return;
+
+			/* 奥のぼけはライブだけのもの。ほかのシーンへ持ち越さない。*/
+			g_renderingEngine->SetDepthOfField(false, 0.0f, 0.0f, 0.0f, 0.0f);
 
 			/* 曲と歓声を止めて片付ける。*/
 			if (pMusic_ != nullptr)
@@ -450,6 +455,7 @@ namespace nsApp
 			stStageModel_.ApplyTints(stLightStatus_.vecStageTints_, fSecond);
 			stStageModel_.ApplyScreens(stLightStatus_.vecStageScreens_, fSecond);
 			stProps_.Update(fSecond);
+			stProps_.ApplyScreens(stLightStatus_.vecStageScreens_, fSecond);
 
 			/* 照明のきっかけで決まる、踊り手の縁の光とステージのもや(逆光のシルエットや、光が空気に回った感じ)。*/
 			const LiveLightShow::AirLook& stAir = stLightShow_.GetAirLook();
@@ -463,6 +469,50 @@ namespace nsApp
 			/* フォロースポットで追うセンターの人の位置を、照明へ渡す。*/
 			stLineup_.GetLeadPositions(stLightStatus_.iFollowSpotCount_, vecLeadPositions_);
 			stLightShow_.SetLeadPositions(vecLeadPositions_);
+			UpdateDepthOfField();
+		}
+
+
+		void WinningLiveScene::UpdateDepthOfField()
+		{
+			if (!stLightStatus_.bIsDofEnabled_)
+			{
+				g_renderingEngine->SetDepthOfField(false, 0.0f, 0.0f, 0.0f, 0.0f);
+				return;
+			}
+
+			/*
+			 * ピントは、カメラに映っている踊り手のうち、いちばん手前の人(胸の高さ)に合わせる。
+			 * 寄りのカットではその人がくっきり、引きのカットでは前の列から少し奥までがくっきり残る。
+			 */
+			stLineup_.GetLeadPositions(stLineup_.GetDancerCount(), vecFocusPositions_);
+			const Vector3 vEye = g_camera3D->GetPosition();
+			Vector3 vForward = g_camera3D->GetTarget() - vEye;
+			vForward.Normalize();
+			const float fCone = cosf(g_camera3D->GetViewAngle() * 0.6f);
+			float fFocus = -1.0f;
+			for (const Vector3& vPosition : vecFocusPositions_)
+			{
+				Vector3 vTo = vPosition - vEye;
+				const float fDistance = vTo.Length();
+				if (fDistance <= 0.01f)
+					continue;
+				vTo /= fDistance;
+				if (vTo.Dot(vForward) < fCone)
+					continue;
+				if (fFocus < 0.0f || fDistance < fFocus)
+					fFocus = fDistance;
+			}
+
+			/* 映っている人がいなければ、ぼかさない(背景だけのカットをぼかしきらない)。*/
+			if (fFocus < 0.0f)
+			{
+				g_renderingEngine->SetDepthOfField(false, 0.0f, 0.0f, 0.0f, 0.0f);
+				return;
+			}
+			const float fStart = (std::max)(fDofMinStart_, fFocus * stLightStatus_.fDofStartRate_);
+			const float fFull = (std::max)(fDofMinFull_, fFocus * stLightStatus_.fDofFullRate_);
+			g_renderingEngine->SetDepthOfField(true, fFocus, fStart, fFull, stLightStatus_.fDofStrength_);
 		}
 
 
@@ -551,6 +601,7 @@ namespace nsApp
 			fFadeTimer_ = 0.0f;
 			fFadeFromMusicRate_ = 1.0f;
 			fFadeFromCheerRate_ = fCheerRate_;
+			fFadeFromAlpha_ = fFadeAlpha_;
 			UpdateFadeOut(0.0f);
 		}
 
@@ -568,7 +619,7 @@ namespace nsApp
 			/* 幕を濃くし、曲と歓声を小さくする。*/
 			const float fFade = stStatus_.fEndingFadeSecond_;
 			const float fRate = (fFade > 0.0f) ? (std::min)(1.0f, fFadeTimer_ / fFade) : 1.0f;
-			fFadeAlpha_ = fRate;
+			fFadeAlpha_ = fFadeFromAlpha_ + (1.0f - fFadeFromAlpha_) * fRate;	/* 幕開けの途中なら、今の濃さから濃くする。*/
 			stFadeSprite_.SetMulColor({ 0.0f, 0.0f, 0.0f, fFadeAlpha_ });
 			stFadeSprite_.Update();
 			SetSoundRate(fFadeFromMusicRate_ * (1.0f - fRate), fFadeFromCheerRate_ * (1.0f - fRate));

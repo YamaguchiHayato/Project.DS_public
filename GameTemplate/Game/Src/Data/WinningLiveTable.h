@@ -50,6 +50,7 @@ namespace nsApp
 			float fBrightness_ = 1.0f;		//! 明るさの倍率。
 			std::vector<std::string> vecGlowMaterials_;	//! 光らせる材質の名前(かぼちゃの顔など)。
 			float fGlow_ = 2.0f;			//! 光らせる材質の明るさの倍率(1 を超えるとブルームでにじむ)。
+			bool bIsHideNear_ = true;		//! 画面に大きく映りすぎたら隠すか。大きな画面など、大きく映ってよい小物は false。
 		};
 
 		/**

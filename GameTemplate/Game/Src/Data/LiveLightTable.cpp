@@ -25,6 +25,7 @@ namespace
 	const char* sFootLightNodeName_ = "footLight";	//! 足元の光(keyLight の中)。
 	const char* sEffectsNodeName_ = "effects";		//! 特効。
 	const char* sHazeNodeName_ = "haze";			//! ステージのモデルにかかるもや。
+	const char* sDofNodeName_ = "depthOfField";		//! 被写界深度(奥のぼけ)。
 	const char* sLaserTypeName_ = "laser";			//! 灯体の type でレーザーを表す名前。
 	const int iMaxFollowSpotCount_ = 3;				//! フォロースポットの最大数(シーンのスポットライトの空きの数)。
 
@@ -144,6 +145,7 @@ namespace
 		stOutEffect.fSize_ = (std::max)(0.0f, stFile.GetFloat("size", stOutEffect.fSize_));
 		stOutEffect.vecColors_ = nsApp::nsData::LiveLightTable::ParseColors(stFile.GetString("colors", ""));
 		stOutEffect.bHasPosition_ = stFile.GetFloatArray("position", stOutEffect.afPosition_, 3);
+		stOutEffect.fWidthRate_ = (std::max)(0.01f, stFile.GetFloat("width", stOutEffect.fWidthRate_));
 	}
 
 	/**
@@ -319,6 +321,16 @@ namespace nsApp
 				stFile.Leave();
 			}
 
+			/* 被写界深度。*/
+			if (stFile.Enter(sDofNodeName_))
+			{
+				stStatus.bIsDofEnabled_ = stFile.GetBool("enabled", stStatus.bIsDofEnabled_);
+				stStatus.fDofStartRate_ = (std::max)(0.0f, stFile.GetFloat("start", stStatus.fDofStartRate_));
+				stStatus.fDofFullRate_ = (std::max)(0.01f, stFile.GetFloat("full", stStatus.fDofFullRate_));
+				stStatus.fDofStrength_ = (std::max)(0.0f, (std::min)(1.0f, stFile.GetFloat("strength", stStatus.fDofStrength_)));
+				stFile.Leave();
+			}
+
 			/* ステージのモデルにかかるもや。*/
 			if (stFile.Enter(sHazeNodeName_))
 			{
@@ -341,6 +353,7 @@ namespace nsApp
 			{
 				stStatus.bIsEffectEnabled_ = stFile.GetBool("enabled", stStatus.bIsEffectEnabled_);
 				stStatus.fEffectIntensity_ = stFile.GetFloat("intensity", stStatus.fEffectIntensity_);
+				stStatus.bIsAutoEffectKept_ = stFile.GetBool("keepAuto", stStatus.bIsAutoEffectKept_);
 				/* 書かれていれば(空の配列でも)丸ごと置き換える。空なら自動の演出に任せる。*/
 				if (stFile.HasArray(sCuesNodeName_))
 					stStatus.vecEffects_.clear();
@@ -363,6 +376,10 @@ namespace nsApp
 			{
 				stStatus.iAudienceCount_ = (std::max)(0, stFile.GetInt("count", stStatus.iAudienceCount_));
 				stStatus.fAudienceY_ = stFile.GetFloat("y", stStatus.fAudienceY_);
+				if (stFile.GetFloatArray("area", stStatus.afAudienceArea_, 4))
+					stStatus.bHasAudienceArea_ = true;
+				stStatus.fAudienceRise_ = stFile.GetFloat("rise", stStatus.fAudienceRise_);
+				stStatus.fAudienceIntensity_ = (std::max)(0.0f, stFile.GetFloat("intensity", stStatus.fAudienceIntensity_));
 				const std::vector<float> vecColor = ParseColors(stFile.GetString("colors", ""));
 				if (!vecColor.empty())
 					stStatus.vecAudienceColors_ = vecColor;

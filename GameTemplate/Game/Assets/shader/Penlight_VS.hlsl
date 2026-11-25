@@ -5,7 +5,7 @@ cbuffer PenlightGlobal : register(b0)
 {
     float4x4 g_viewProj;    // ビュー射影
     float4   g_camRight;    // カメラの右ベクトル(xyz)。ビルボードの横方向に使う
-    float4   g_timeParams;  // x:時間（揺れアニメ用）
+    float4   g_timeParams;  // x:時間（揺れアニメ用）, yzw: カメラの位置
 };
 
 // 1本分のインスタンスデータ
@@ -55,5 +55,12 @@ VSOutput VSMain(VSInput vin)
     vout.pos = mul(float4(worldPos, 1.0f), g_viewProj);
     vout.uv = vin.uv;
     vout.color = inst.color;
+
+    // カメラのすぐそばのペンライトは薄くして消す。カメラが客席の中にあるカットで、目の前のペンライトが
+    // 画面いっぱいの白い光の塊になる(奥のぼけでさらに広がる)のを防ぐ。
+    const float NEAR_HIDE = 12.0f;  // これより近いと消す
+    const float NEAR_FULL = 60.0f;  // これより遠いとそのままの明るさ
+    float camDistance = distance(inst.position, g_timeParams.yzw);
+    vout.color.a *= smoothstep(NEAR_HIDE, NEAR_FULL, camDistance);
     return vout;
 }

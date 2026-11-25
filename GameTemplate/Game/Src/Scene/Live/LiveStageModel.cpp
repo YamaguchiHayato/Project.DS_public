@@ -175,7 +175,16 @@ namespace nsApp
 			if (!bIsRegistered_ || vecScreens.empty())
 				return;
 
-			stRender_.SetScreenTime(fSecond);
+			ApplyScreensTo(stRender_, vecScreens, fSecond);
+		}
+
+
+		void LiveStageModel::ApplyScreensTo(PMXRender& stRender, const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond)
+		{
+			if (vecScreens.empty())
+				return;
+
+			stRender.SetScreenTime(fSecond);
 
 			/* 材質ごとに、始まっている最後のきっかけの模様にする(混ぜずに切り替える)。まだ始まっていなければ模様なし。*/
 			std::vector<std::string> vecDone;
@@ -214,7 +223,7 @@ namespace nsApp
 						stScreen.center = { pCurrent->afCenter_[0], pCurrent->afCenter_[1], pCurrent->afCenter_[2] };
 						stScreen.uvCenter = { pCurrent->afUvCenter_[0], pCurrent->afUvCenter_[1] };
 					}
-					stRender_.SetMaterialScreen(sName, stScreen);
+					stRender.SetMaterialScreen(sName, stScreen);
 				}
 			}
 		}

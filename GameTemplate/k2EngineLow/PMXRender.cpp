@@ -478,6 +478,11 @@ bool PMXRender::BuildPipelineState(DXGI_FORMAT rtvFmt, DXGI_FORMAT dsvFmt)
     };
 
     D3D12_BLEND_DESC blend = {};
+    // 色(RT0)は半透明で混ぜ、速度RT(RT1: 速度・カメラからの距離・ブラーの対象か)は混ぜずに上書きする。
+    // 距離は被写界深度が読む。混ぜると、速度の w(ブラーの対象か)が 0 の物は何も書かれず距離が抜けていた。
+    blend.IndependentBlendEnable = TRUE;
+    blend.RenderTarget[1].BlendEnable = FALSE;
+    blend.RenderTarget[1].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
     blend.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
     auto& rt = blend.RenderTarget[0];
     rt.BlendEnable = TRUE;
@@ -556,6 +561,8 @@ bool PMXRender::BuildPipelineState(DXGI_FORMAT rtvFmt, DXGI_FORMAT dsvFmt)
     rtAdd.SrcBlend = D3D12_BLEND_ONE;
     rtAdd.DestBlend = D3D12_BLEND_ONE; // 背景色にそのまま足し算する
     rtAdd.BlendOp = D3D12_BLEND_OP_ADD;
+    // 3. 光るポリゴンは速度RT(速度・距離)を書き換えない（後ろの物の距離を残す）。
+    descAdd.BlendState.RenderTarget[1].RenderTargetWriteMask = 0;
 
     s_psoAdd = new PipelineState();
     s_psoAdd->Init(descAdd);

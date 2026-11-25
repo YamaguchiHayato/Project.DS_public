@@ -87,6 +87,10 @@ python underfloor.py camera.vmd 30 stage.pmx 0.6 床の材質名,客席の床の
 | `stageScreens` | 画面の材質に流す映像(`tiles` 板ごとの色 / `stars` 星 / `radial` 放射)。`center`・`uvCenter` は `pmxmatext.py` で決める |
 | `effects` | 特効(紙吹雪・金テープ・火花・雪・並木・ツリー・キラキラ・地面のスモーク・炎・光の滝・三日月) |
 | `props`(live.json) | ステージに置く小物(おばけ・かぼちゃなど)。決めた時間だけ出し、ふわふわ揺らせる |
+| `props` の大きな画面 | `screen.pmx` を置き、材質 `screen` に `stageScreens` の映像を流す(大きく映ってもよいので `hideNear: false`) |
+| `depthOfField` | 奥のぼけ。踊り手にピントを合わせて奥をぼかす(並木やイルミネーションが光の玉になる)。`start` / `strength` で強さを決める |
+| `audience` の `area` / `intensity` | ペンライトを並べる範囲と明るさ。カメラが客席の中に入るカットがある曲は、明るさを下げる |
+| `opening`(live.json) | 曲の頭を黒い幕で隠し、MV の始まりに合わせて溶かす |
 
 詰めるときの目安(実際に撮って分かったこと):
 
@@ -154,4 +158,4 @@ MV と違う所は、理由と一緒に `live.json` の「MV と違う所と、�
 | `setsong.py` | `winningLive.local.json` の曲を書き換える |
 | `livecap6.py` | ライブを0.3秒ごとに撮る(上の一時パッチが要る) |
 | `gsheet.py` | 撮ったコマを一覧の画像に並べる |
-| `makeprops.py` | 小物(おばけ・かぼちゃ)の PMX を形の式から作る(`Game/Assets/modelData/live/` に出力済み。`props` で置く) |
+| `makeprops.py` | 小物(おばけ・かぼちゃ・大きな画面)の PMX を形の式から作る(`Game/Assets/modelData/live/` に出力済み。`props` で置く) |

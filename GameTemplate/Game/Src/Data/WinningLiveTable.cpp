@@ -179,6 +179,7 @@ namespace
 				stProp.fBrightness_ = (std::max)(0.0f, stFile.GetFloat("brightness", stProp.fBrightness_));
 				stFile.GetStringList("glowMaterials", stProp.vecGlowMaterials_);
 				stProp.fGlow_ = (std::max)(0.0f, stFile.GetFloat("glow", stProp.fGlow_));
+				stProp.bIsHideNear_ = stFile.GetBool("hideNear", stProp.bIsHideNear_);
 				stFile.Leave();
 				if (!stProp.sModelPath_.empty())
 					stStatus.vecProps_.push_back(stProp);

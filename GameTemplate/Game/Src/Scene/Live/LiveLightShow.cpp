@@ -1,4 +1,4 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include "LiveLightShow.h"
 #include <algorithm>
 #include <cmath>
@@ -476,7 +476,7 @@ namespace nsApp
 				const nsData::LiveAudienceSwitch& stSwitch = stStatus_.vecAudienceSwitches_[iSwitch];
 				const int iColorCount = static_cast<int>(stSwitch.vecColors_.size() / 3);
 				const Vector3 vColor = PickColor(stSwitch.vecColors_, static_cast<int>(vecAudienceColorPick_[i] * iColorCount));
-				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ * stSwitch.fIntensity_ };
+				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ * stSwitch.fIntensity_ * stStatus_.fAudienceIntensity_ };
 			}
 
 			if (bIsChanged)
@@ -633,10 +633,19 @@ namespace nsApp
 			{
 				PenlightRender::Instance stInstance;
 				stInstance.position = { fCenterX_ + (stUnit(stRandom) * 2.0f - 1.0f) * fHalfWidth, stStatus_.fAudienceY_, fEdgeZ - fAudienceGap_ - stUnit(stRandom) * fAudienceDepth };
+				if (stStatus_.bHasAudienceArea_)
+				{
+					/* 範囲が書かれていれば、その中に散らす。ステージ側(z1)から離れるほど rise だけ高くする(階段状の客席)。*/
+					const float* afArea = stStatus_.afAudienceArea_;
+					const float fNearZ = (std::max)(afArea[1], afArea[3]);
+					stInstance.position.x = afArea[0] + (afArea[2] - afArea[0]) * stUnit(stRandom);
+					stInstance.position.z = afArea[1] + (afArea[3] - afArea[1]) * stUnit(stRandom);
+					stInstance.position.y = stStatus_.fAudienceY_ + (fNearZ - stInstance.position.z) * stStatus_.fAudienceRise_;
+				}
 				stInstance.phase = stUnit(stRandom) * fTwoPi_;
 				const float fColorPick = stUnit(stRandom);
 				const Vector3 vColor = PickColor(stStatus_.vecAudienceColors_, static_cast<int>(fColorPick * iColorCount));
-				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ };
+				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ * stStatus_.fAudienceIntensity_ };
 				vecInstance.push_back(stInstance);
 			}
 
@@ -669,7 +678,7 @@ namespace nsApp
 		void LiveLightShow::BuildAutoCues(float fLiveSecond)
 		{
 			/* 特効のきっかけが書かれていなければ、照明の盛り上がりに合わせて特効も組む。*/
-			const bool bIsAutoEffect = stStatus_.vecEffects_.empty();
+			const bool bIsAutoEffect = stStatus_.vecEffects_.empty() || stStatus_.bIsAutoEffectKept_;	/* keepAuto なら、書いた特効に足す。*/
 			auto AddEffect = [this](float fTime, nsData::EnLiveEffect enType, bool bIsBack)
 				{
 					nsData::LiveEffectCue stEffect;
@@ -909,12 +918,13 @@ namespace nsApp
 				{
 					const Vector3 vColorA = PickColor(vecColors, 0);
 					const Vector3 vColorB = PickColor(vecColors, 1);
-					const float fCellWidth = fHalfRowWidth * 2.0f / static_cast<float>(iCount);
+					const float fFallHalfWidth = fHalfRowWidth * stEffect.fWidthRate_;
+					const float fCellWidth = fFallHalfWidth * 2.0f / static_cast<float>(iCount);
 					for (int i = 0; i < iCount; i++)
 					{
 						PlannedEmitter stPlan;
 						StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
-						const float fX = fCenterX_ - fHalfRowWidth + fCellWidth * (static_cast<float>(i) + 0.5f);
+						const float fX = fCenterX_ - fFallHalfWidth + fCellWidth * (static_cast<float>(i) + 0.5f);
 						stEmitter.position = { fX, fFallHeight_ * 0.5f, fBackEdgeZ + fFallBackGap_ };
 						stEmitter.extent = { fCellWidth * 0.5f, fFallHeight_ * 0.5f, fFallDepth_ };
 						stEmitter.startTime = stEffect.fTime_;
@@ -963,15 +973,16 @@ namespace nsApp
 				Vector3 vLaunch(0.0f, 1.0f, bIsColumn ? 0.0f : (stEffect.bIsBack_ ? -fEffectLaunchTilt_ : fEffectLaunchTilt_));
 				vLaunch.Normalize();
 
-				const float fCellWidth = fHalfRowWidth * 2.0f / static_cast<float>(iCount);
+				const float fRowHalfWidth = fHalfRowWidth * stEffect.fWidthRate_;	/* width で横幅を広げる(踊り手が少なくて狭いとき)。*/
+				const float fCellWidth = fRowHalfWidth * 2.0f / static_cast<float>(iCount);
 				for (int i = 0; i < iCount; i++)
 				{
 					PlannedEmitter stPlan;
 					StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
 					/* 炎は両端を含めて等間隔に置く(2本ならステージの左右の端。真ん中の踊り手に重ならないように)。*/
-					float fX = fCenterX_ - fHalfRowWidth + fCellWidth * (static_cast<float>(i) + 0.5f);
+					float fX = fCenterX_ - fRowHalfWidth + fCellWidth * (static_cast<float>(i) + 0.5f);
 					if (bIsFlame)
-						fX = (iCount == 1) ? fCenterX_ : fCenterX_ - fHalfRowWidth + fHalfRowWidth * 2.0f * static_cast<float>(i) / static_cast<float>(iCount - 1);
+						fX = (iCount == 1) ? fCenterX_ : fCenterX_ - fRowHalfWidth + fRowHalfWidth * 2.0f * static_cast<float>(i) / static_cast<float>(iCount - 1);
 					stEmitter.position = { fX, fEffectFloorLift_, fEdgeZ };
 					stEmitter.extent = bIsSpark ? DirectX::XMFLOAT3(0.3f, 0.0f, 0.3f)
 						: (bIsFlame ? DirectX::XMFLOAT3(fFlameBaseRadius_, 0.0f, fFlameBaseRadius_) : DirectX::XMFLOAT3(fCellWidth * 0.4f, 0.5f, 1.0f));

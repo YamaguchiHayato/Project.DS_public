@@ -81,7 +81,23 @@ float3 ScreenColor(float i)
 }
 
 // 画面の映像の色(テクスチャの明るさに掛ける前)。worldPos はワールドの位置、uv はテクスチャ座標。
-float3 ScreenPattern(float3 worldPos, float2 uv)
+// 画面の模様を描く平面の2次元座標。面の向き(法線のいちばん大きい軸)で、どの2軸を使うかを選ぶ。
+// 奥行き方向に長い帯(横を向いた面)でも、模様が引き伸ばされない。
+float2 ScreenPlane(float3 p, float3 n)
+{
+    float3 a = abs(n);
+    if (a.x >= a.y && a.x >= a.z)
+    {
+        return p.zy;
+    }
+    if (a.y >= a.z)
+    {
+        return p.xz;
+    }
+    return p.xy;
+}
+
+float3 ScreenPattern(float3 worldPos, float2 uv, float3 normal)
 {
     const int pattern = (int)(g_screenParams.x + 0.5f);
     const float time = g_screenParams.y;
@@ -116,7 +132,7 @@ float3 ScreenPattern(float3 worldPos, float2 uv)
     else if (pattern == 2)
     {
         // 星: 背景(色1)に、格子ごとに1つの星(色2。3つめ以降も混ぜる)を置いて瞬かせる。
-        float2 p = (worldPos.xy - g_screenCenter.xy) / scale;
+        float2 p = (ScreenPlane(worldPos, normal) - ScreenPlane(g_screenCenter.xyz, normal)) / scale;
         float2 cell = floor(p);
         float2 local = frac(p) - 0.5f;
         float r = ScreenHash(cell);
@@ -132,7 +148,7 @@ float3 ScreenPattern(float3 worldPos, float2 uv)
     else if (pattern == 3)
     {
         // 放射: 中心から回る光の筋(色2)と、外へ広がる輪(色3)を、背景(色1)の上に重ねる。
-        float2 d = (worldPos.xy - g_screenCenter.xy) / scale;
+        float2 d = (ScreenPlane(worldPos, normal) - ScreenPlane(g_screenCenter.xyz, normal)) / scale;
         float rad = length(d);
         float angle = atan2(d.y, d.x);
         float rays = pow(saturate(0.5f + 0.5f * cos(angle * 12.0f + time * speed)), 6.0f) * saturate(1.2f - rad * 0.15f);
@@ -248,7 +264,7 @@ PSOutput PSMain(PSInput pin)
     // 画面の映像: テクスチャの明るさ(LED の粒の明暗)に、手続きの模様の色を掛ける。
     if (g_screenParams.x > 0.5f)
     {
-        tex.rgb = dot(tex.rgb, float3(0.299f, 0.587f, 0.114f)) * ScreenPattern(pin.worldPos, pin.uv);
+        tex.rgb = dot(tex.rgb, float3(0.299f, 0.587f, 0.114f)) * ScreenPattern(pin.worldPos, pin.uv, pin.worldNormal);
     }
 
     // 明るさ（g_filterParams.x）は色にだけ掛ける（透明度に掛けると、暗くしたモデルが透けてしまう）。
@@ -345,7 +361,8 @@ PSOutput PSMain(PSInput pin)
     // エフェクト等でマスクしたい場合は zw 成分などをフラグに使うこともあります
     // ★変更: velocityのw成分(Alpha)にフラグを出力
     // 1.0なら対象、0.0なら除外
-    output.velocity = float4(velocity, 0.0f, g_filterParams.z);
+    // z: カメラからの距離(被写界深度が読む)
+    output.velocity = float4(velocity, distance(pin.worldPos, g_cameraPos.xyz), g_filterParams.z);
     
     return output;
 }

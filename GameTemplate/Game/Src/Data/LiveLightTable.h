@@ -84,6 +84,7 @@ namespace nsApp
 			float fPower_ = 0.0f;			//! 打ち出す速さ。0 なら種類ごとの既定。
 			float fSize_ = 0.0f;			//! 粒の大きさ。0 なら種類ごとの既定。
 			std::vector<float> vecColors_;	//! 色(1つめと2つめを使う。火花は熱い色と冷めた色)。空なら種類ごとの既定。
+			float fWidthRate_ = 1.0f;		//! 発生源を並べる横幅の倍率(紙吹雪・金テープ・火花・炎・光の滝)。踊り手が少なくて狭いとき、ステージの端まで広げる。
 			float afPosition_[3] = { 0.0f, 0.0f, 0.0f };	//! 置く位置(MMD の単位)。三日月だけが使う。bHasPosition_ が false なら種類ごとの既定の場所。
 			bool bHasPosition_ = false;		//! position が書かれていたか。
 		};
@@ -198,6 +199,12 @@ namespace nsApp
 			float fHazeBottom_ = 0.0f;		//! かかり始める高さ。
 			float fHazeTop_ = 0.0f;			//! 濃さが最大になる高さ。bottom 以下なら高さで変えない。
 
+			/* 被写界深度(奥のぼけ)。ピントはカメラに映っている踊り手のうち、いちばん手前の人に合わせる。*/
+			bool bIsDofEnabled_ = false;	//! 奥をぼかすか。
+			float fDofStartRate_ = 0.3f;	//! ピントからぼけ始めるまでの奥行き(ピントの距離に対する割合)。
+			float fDofFullRate_ = 1.5f;		//! ぼけ始めてから最大になるまでの奥行き(同上)。
+			float fDofStrength_ = 1.0f;		//! 最大のぼけの濃さ(0〜1)。
+
 			/* センターの人を追うフォロースポット(シーンのスポットライト)。*/
 			int iFollowSpotCount_ = 3;		//! 追う人数(踊り手の並びの先頭から)。0 で使わない。最大3。
 			float fFollowSpotIntensity_ = 1.1f;	//! 明るさ。
@@ -210,6 +217,10 @@ namespace nsApp
 			/* 客席のペンライト。*/
 			int iAudienceCount_ = 300;		//! ペンライトの本数。0 で出さない。
 			float fAudienceY_ = -3.0f;		//! 客席の高さ(ステージより少し低くする。ペンライトの先が床の高さを少し越える)。
+			float afAudienceArea_[4] = { 0.0f, 0.0f, 0.0f, 0.0f };	//! 客席の範囲 x0, z0, x1, z1(ワールド)。bHasAudienceArea_ が false なら踊り手の並びから決める。
+			bool bHasAudienceArea_ = false;	//! area が書かれていたか。
+			float fAudienceIntensity_ = 1.0f;	//! ペンライトの明るさの倍率(本数が多い・カメラが客席に入るときに下げる)。
+			float fAudienceRise_ = 0.0f;	//! 客席の段の上がり方(ステージから1離れるごとに高くする量。階段状の客席用)。
 			std::vector<float> vecAudienceColors_;	//! ペンライトの色の並び(r, g, b を3つずつ)。
 			std::vector<LiveAudienceSwitch> vecAudienceSwitches_;	//! 曲の途中でペンライトの色を変えるきっかけ(時刻の順)。
 
@@ -224,6 +235,7 @@ namespace nsApp
 			/* 特効。*/
 			bool bIsEffectEnabled_ = true;	//! 特効を出すか。
 			float fEffectIntensity_ = 1.0f;	//! 特効の明るさの倍率。
+			bool bIsAutoEffectKept_ = false;	//! 特効のきっかけを書いても、自動の演出の特効(火花・紙吹雪・金テープ)を残すか。
 			std::vector<LiveEffectCue> vecEffects_;	//! 特効のきっかけ(時刻の順)。空で cues も空なら、自動の演出の盛り上がりに合わせて出す。
 		};
 

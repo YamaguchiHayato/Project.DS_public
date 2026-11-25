@@ -1,5 +1,6 @@
 ﻿#include "stdafx.h"
 #include "LivePropSet.h"
+#include "LiveStageModel.h"
 #include <algorithm>
 #include <cmath>
 
@@ -132,6 +133,16 @@ namespace nsApp
 		}
 
 
+		void LivePropSet::ApplyScreens(const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond)
+		{
+			for (const std::unique_ptr<Prop>& pProp : vecProps_)
+			{
+				if (pProp->bIsInited && pProp->bIsReady)
+					LiveStageModel::ApplyScreensTo(pProp->stRender, vecScreens, fSecond);
+			}
+		}
+
+
 		void LivePropSet::Update(float fSecond)
 		{
 			for (const std::unique_ptr<Prop>& pProp : vecProps_)
@@ -154,7 +165,7 @@ namespace nsApp
 				const float fCameraDistance = (g_camera3D->GetPosition() - vCenter).Length();
 				const float fRadius = pProp->fRadius * s.fScale_;
 				const float fSeenAngle = (fCameraDistance > fRadius) ? 2.0f * asinf(fRadius / fCameraDistance) : 3.1415926f;
-				const bool bIsNearCamera = fSeenAngle > fScreenHideRate_ * (std::max)(0.01f, g_camera3D->GetViewAngle());
+				const bool bIsNearCamera = s.bIsHideNear_ && fSeenAngle > fScreenHideRate_ * (std::max)(0.01f, g_camera3D->GetViewAngle());
 
 				const bool bIsShown = fSecond >= s.fStartSecond_ && fRate > 0.0f && !bIsNearCamera;
 
