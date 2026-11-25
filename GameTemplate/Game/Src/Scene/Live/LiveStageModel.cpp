@@ -168,5 +168,55 @@ namespace nsApp
 				}
 			}
 		}
+
+
+		void LiveStageModel::ApplyScreens(const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond)
+		{
+			if (!bIsRegistered_ || vecScreens.empty())
+				return;
+
+			stRender_.SetScreenTime(fSecond);
+
+			/* 材質ごとに、始まっている最後のきっかけの模様にする(混ぜずに切り替える)。まだ始まっていなければ模様なし。*/
+			std::vector<std::string> vecDone;
+			for (const nsData::LiveStageScreenCue& stAny : vecScreens)
+			{
+				for (const std::string& sName : stAny.vecMaterials_)
+				{
+					if (std::find(vecDone.begin(), vecDone.end(), sName) != vecDone.end())
+						continue;
+					vecDone.push_back(sName);
+
+					const nsData::LiveStageScreenCue* pCurrent = nullptr;
+					for (const nsData::LiveStageScreenCue& stCue : vecScreens)
+					{
+						if (stCue.fTime_ > fSecond)
+							break;
+						if (std::find(stCue.vecMaterials_.begin(), stCue.vecMaterials_.end(), sName) != stCue.vecMaterials_.end())
+							pCurrent = &stCue;
+					}
+
+					PMXRender::MaterialScreen stScreen;
+					if (pCurrent != nullptr)
+					{
+						stScreen.pattern = pCurrent->fPattern_;
+						const int iColorCount = (std::min)(4, static_cast<int>(pCurrent->vecColors_.size() / 3));
+						stScreen.colorCount = (std::max)(1, iColorCount);
+						for (int i = 0; i < 4; i++)
+						{
+							const int k = (iColorCount > 0) ? (i % iColorCount) * 3 : -1;
+							stScreen.colors[i] = (k >= 0)
+								? DirectX::XMFLOAT4(pCurrent->vecColors_[k], pCurrent->vecColors_[k + 1], pCurrent->vecColors_[k + 2], 1.0f)
+								: DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+						}
+						stScreen.speed = pCurrent->fSpeed_;
+						stScreen.scale = pCurrent->fScale_;
+						stScreen.center = { pCurrent->afCenter_[0], pCurrent->afCenter_[1], pCurrent->afCenter_[2] };
+						stScreen.uvCenter = { pCurrent->afUvCenter_[0], pCurrent->afUvCenter_[1] };
+					}
+					stRender_.SetMaterialScreen(sName, stScreen);
+				}
+			}
+		}
 	}
 }

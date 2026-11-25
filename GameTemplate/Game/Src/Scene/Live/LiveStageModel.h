@@ -49,6 +49,13 @@ namespace nsApp
 			void ApplyTints(const std::vector<nsData::LiveStageTintCue>& vecTints, float fSecond);
 
 			/**
+			 * @brief 曲の時刻に合わせて、画面の材質に映像(手続きの模様)を流す(liveLight.json の stageScreens)。毎フレーム呼ぶ。
+			 * @param vecScreens 映像のきっかけ(時刻の順)。
+			 * @param fSecond    曲の時刻。
+			 */
+			void ApplyScreens(const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond);
+
+			/**
 			 * @brief ステージにかかるもやを設定する。毎フレーム呼んでよい。
 			 * @param vColor       もやの色。
 			 * @param fAmount      濃さ(0 でかからない)。

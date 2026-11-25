@@ -318,6 +318,7 @@
     <ClCompile Include="Src\Scene\Live\LiveCameraMotion.cpp" />
     <ClCompile Include="Src\Scene\Live\LiveTransition.cpp" />
     <ClCompile Include="Src\Scene\Live\LiveStageModel.cpp" />
+    <ClCompile Include="Src\Scene\Live\LivePropSet.cpp" />
     <ClCompile Include="Src\Scene\Live\LiveLightShow.cpp" />
     <ClCompile Include="Src\Data\WeaponStatusTable.cpp" />
     <ClCompile Include="Src\Effect\EffectList.cpp" />
@@ -458,6 +459,7 @@
     <ClInclude Include="Src\Scene\Live\LiveCameraMotion.h" />
     <ClInclude Include="Src\Scene\Live\LiveTransition.h" />
     <ClInclude Include="Src\Scene\Live\LiveStageModel.h" />
+    <ClInclude Include="Src\Scene\Live\LivePropSet.h" />
     <ClInclude Include="Src\Scene\Live\LiveLightShow.h" />
     <ClInclude Include="Src\Data\WeaponStatusTable.h" />
     <ClInclude Include="Src\Effect\EffectList.h" />

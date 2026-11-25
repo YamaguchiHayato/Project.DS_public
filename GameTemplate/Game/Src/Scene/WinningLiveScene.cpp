@@ -170,12 +170,15 @@ namespace nsApp
 			stLightStatus_ = nsData::LiveLightTable::Load(stStatus_.sSongFolder_);
 			stLineup_.Begin(stStatus_);
 			stStageModel_.Begin(stStatus_);
+			stProps_.Begin(stStatus_);
 
 			/* カメラのモーションは小さい(キーだけ)ので、ここで読み切る。*/
 			if (!stStatus_.sCameraMotionPath_.empty())
 			{
 				const float fCameraFps = (stStatus_.fCameraMotionFps_ > 0.0f) ? stStatus_.fCameraMotionFps_ : stStatus_.fDefaultMotionFps_;
 				stCameraMotion_.Load(stStatus_.sCameraMotionPath_, fCameraFps);
+				for (const nsData::LiveCameraShift& stShift : stStatus_.vecCameraShifts_)
+					stCameraMotion_.AddShift(stShift.fStartSecond_, stShift.fEndSecond_, stShift.afOffset_);
 			}
 			BeginLoadMusic();
 			return true;
@@ -275,13 +278,14 @@ namespace nsApp
 			/* 踊り手の読み込みを進める。何人そろったかを出しておく(ASCII だけにする。フォントに無い文字は落ちる)。*/
 			const bool bIsDancerLoading = stLineup_.UpdateLoading();
 			const bool bIsStageLoading = stStageModel_.UpdateLoading();
+			const bool bIsPropLoading = stProps_.UpdateLoading();
 			wchar_t aText[64] = {};
 			swprintf_s(aText, L"NOW LOADING  %d / %d", stLineup_.GetReadyCount(), stLineup_.GetDancerCount());
 			stLoadingFont_.SetText(aText);
 			SetCenterPosition(stLoadingFont_, fLoadingTopY_);
 
 			/* 全員とステージと曲がそろったら始める。*/
-			if (bIsDancerLoading || bIsStageLoading || !bIsMusicLoaded_)
+			if (bIsDancerLoading || bIsStageLoading || bIsPropLoading || !bIsMusicLoaded_)
 				return;
 
 			if (stMusicLoadThread_.joinable())
@@ -425,6 +429,8 @@ namespace nsApp
 			UpdateLeadPositions();
 			stLightShow_.Update(fSecond, g_gameTime->GetFrameDeltaTime());
 			stStageModel_.ApplyTints(stLightStatus_.vecStageTints_, fSecond);
+			stStageModel_.ApplyScreens(stLightStatus_.vecStageScreens_, fSecond);
+			stProps_.Update(fSecond);
 
 			/* 照明のきっかけで決まる、踊り手の縁の光とステージのもや(逆光のシルエットや、光が空気に回った感じ)。*/
 			const LiveLightShow::AirLook& stAir = stLightShow_.GetAirLook();

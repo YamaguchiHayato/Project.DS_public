@@ -303,7 +303,8 @@ void StageLightRender::Draw(RenderContext& rc)
     // 1. 背景（踊り手のいない所だけ）
     cb.colorA = s.backdropTop;
     cb.colorB = s.backdropBottom;
-    DrawOne(rc, DRAW_BACKDROP, cb, *m_psoBackdrop, false, 1);
+    if (s.drawBackdrop)
+        DrawOne(rc, DRAW_BACKDROP, cb, *m_psoBackdrop, false, 1);
 
     // 2. 床
     cb.colorA = s.floorColor;

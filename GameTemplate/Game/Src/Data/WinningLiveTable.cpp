@@ -13,6 +13,8 @@ namespace
 	const char* sMusicNodeName_ = "music";			//! 曲の設定。
 	const char* sEndingNodeName_ = "ending";		//! 終演の設定。
 	const char* sCheerNodeName_ = "cheer";			//! 歓声の設定(ending の中)。
+	const char* sCameraShiftsNodeName_ = "cameraShifts";	//! ある時間だけカメラをずらす設定の配列。
+	const char* sPropsNodeName_ = "props";			//! ステージに置く小物の配列。
 
 	/**
 	 * @brief 書かれていたときだけ数を読む(書かれていないことと 0 を区別したい項目用)。
@@ -120,6 +122,25 @@ namespace
 		stStatus.sCameraMotionPath_ = ResolvePath(sBaseDir, stFile.GetString("cameraMotion", ""), stStatus.sCameraMotionPath_);
 		stStatus.fCameraMotionFps_ = (std::max)(0.0f, stFile.GetFloat("cameraMotionFps", stStatus.fCameraMotionFps_));
 
+		/* ある時間だけカメラをずらす。dancers と同じく、書かれていれば(空の配列でも)丸ごと置き換える。*/
+		if (stFile.HasArray(sCameraShiftsNodeName_))
+		{
+			stStatus.vecCameraShifts_.clear();
+			const int iWritten = stFile.GetArraySize(sCameraShiftsNodeName_);
+			for (int i = 0; i < iWritten; i++)
+			{
+				if (!stFile.EnterArrayElement(sCameraShiftsNodeName_, i))
+					continue;
+				nsApp::nsData::LiveCameraShift stShift;
+				stShift.fStartSecond_ = stFile.GetFloat("start", stShift.fStartSecond_);
+				stShift.fEndSecond_ = stFile.GetFloat("end", stShift.fEndSecond_);
+				stFile.GetFloatArray("offset", stShift.afOffset_, 3);
+				stFile.Leave();
+				if (stShift.fEndSecond_ > stShift.fStartSecond_)
+					stStatus.vecCameraShifts_.push_back(stShift);
+			}
+		}
+
 		/* ステージのモデル。*/
 		if (stFile.Enter(sStageNodeName_))
 		{
@@ -132,6 +153,35 @@ namespace
 			if (stFile.GetStringList("hideMaterials", vecHidden))
 				stStatus.vecStageHiddenMaterials_ = vecHidden;
 			stFile.Leave();
+		}
+
+		/* ステージに置く小物。dancers と同じく、書かれていれば(空の配列でも)丸ごと置き換える。*/
+		if (stFile.HasArray(sPropsNodeName_))
+		{
+			stStatus.vecProps_.clear();
+			const int iWritten = stFile.GetArraySize(sPropsNodeName_);
+			for (int i = 0; i < iWritten; i++)
+			{
+				if (!stFile.EnterArrayElement(sPropsNodeName_, i))
+					continue;
+				nsApp::nsData::LivePropStatus stProp;
+				stProp.sModelPath_ = ResolvePath(sBaseDir, stFile.GetString("model", ""), "");
+				stFile.GetFloatArray("position", stProp.afPosition_, 3);
+				stProp.fScale_ = (std::max)(0.0001f, stFile.GetFloat("scale", stProp.fScale_));
+				stProp.fTurnDegree_ = stFile.GetFloat("turn", stProp.fTurnDegree_);
+				stProp.fStartSecond_ = stFile.GetFloat("start", stProp.fStartSecond_);
+				stProp.fEndSecond_ = (std::max)(0.0f, stFile.GetFloat("end", stProp.fEndSecond_));
+				stProp.fFadeSecond_ = (std::max)(0.0f, stFile.GetFloat("fade", stProp.fFadeSecond_));
+				stProp.fBobHeight_ = stFile.GetFloat("bob", stProp.fBobHeight_);
+				stProp.fBobSpeed_ = stFile.GetFloat("bobSpeed", stProp.fBobSpeed_);
+				stProp.fSwayDegree_ = stFile.GetFloat("sway", stProp.fSwayDegree_);
+				stProp.fBrightness_ = (std::max)(0.0f, stFile.GetFloat("brightness", stProp.fBrightness_));
+				stFile.GetStringList("glowMaterials", stProp.vecGlowMaterials_);
+				stProp.fGlow_ = (std::max)(0.0f, stFile.GetFloat("glow", stProp.fGlow_));
+				stFile.Leave();
+				if (!stProp.sModelPath_.empty())
+					stStatus.vecProps_.push_back(stProp);
+			}
 		}
 
 		/* 自動の並び。*/

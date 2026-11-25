@@ -44,7 +44,29 @@ namespace nsK2EngineLow {
         struct PSMaterial {
             DirectX::XMFLOAT4 diffuse;
             DirectX::XMFLOAT4 filterParams; // ★追加: g_filterParams
-            DirectX::XMFLOAT4 tintParams = { 0.0f, 0.0f, 0.0f, 0.0f }; // x=1 ならテクスチャを明るさだけにしてから色を掛ける（SetMaterialColor の useLuminance）
+            DirectX::XMFLOAT4 tintParams = { 0.0f, 0.0f, 0.0f, 0.0f }; // x=1 ならテクスチャを明るさだけにしてから色を掛ける（SetMaterialColor の useLuminance）、y=1 なら加算の段、z=1 ならリムライトを掛けない（目）
+            // 画面の映像（SetMaterialScreen）。PMX_PS.hlsl の g_screen* と同じ並び
+            DirectX::XMFLOAT4 screenParams = { 0.0f, 0.0f, 1.0f, 10.0f };   // x=模様（SCREEN_*。0 で使わない）, y=時刻（秒）, z=速さ, w=模様の大きさ（ワールドの単位）
+            DirectX::XMFLOAT4 screenCenter = { 0.0f, 0.0f, 0.0f, 1.0f };    // xyz=模様の中心（ワールド）, w=色の数（1〜4）
+            DirectX::XMFLOAT4 screenUv = { 0.5f, 0.5f, 0.0f, 0.0f };        // xy=板1枚の真ん中の UV（板ごとに色を変える模様で、どの板かを見分けるのに使う）
+            DirectX::XMFLOAT4 screenColors[4] = {};                         // 模様の色
+        };
+
+        // 画面の映像の模様（MaterialScreen::pattern）
+        static constexpr float SCREEN_NONE = 0.0f;      // 使わない（テクスチャのまま）
+        static constexpr float SCREEN_TILES = 1.0f;     // 板ごとに色を塗り分け、拍ごとに色を送る（LED パネルを並べた画面）
+        static constexpr float SCREEN_STARS = 2.0f;     // 背景の色に、瞬く星を散らす
+        static constexpr float SCREEN_RADIAL = 3.0f;    // 中心から放射状に回る光の筋と、広がる輪
+
+        // 材質に流す画面の映像（手続きで描く模様。テクスチャの明るさ（LED の粒）に掛ける）
+        struct MaterialScreen {
+            float pattern = SCREEN_NONE;                        // 模様（SCREEN_*）
+            DirectX::XMFLOAT4 colors[4] = {};                   // 色
+            int colorCount = 1;                                 // 色の数（1〜4）
+            float speed = 1.0f;                                 // 速さ（タイルは1秒に何回色を送るか、放射は回る速さ）
+            float scale = 10.0f;                                // 模様の大きさ（ワールドの単位。星の間隔・光の輪の間隔）
+            DirectX::XMFLOAT3 center = { 0.0f, 0.0f, 0.0f };    // 模様の中心（ワールド）
+            DirectX::XMFLOAT2 uvCenter = { 0.5f, 0.5f };        // 板1枚の真ん中の UV
         };
 
         struct MatGPU {
@@ -64,6 +86,7 @@ namespace nsK2EngineLow {
             bool isScreen = false; // ★追加
             bool isLightObject = false;      // 光るオブジェクトか？
             bool isTransparentLight = false; // 加算合成で描画する透明な光か？
+            bool isEye = false;              // 目の材質か？（リムライトを掛けない。瞳が白く光って色が消えるため）
             float baseEmission = 0.0f;       // 発光の基本パワー（CIRCLEなら0.1、Spotなら8.0 など）
         };
 
@@ -177,6 +200,15 @@ namespace nsK2EngineLow {
             for (auto& e : m_materialColors) if (e.name == name) { e.mul = mul; e.useLuminance = useLuminance; return; }
             m_materialColors.push_back({ name, mul, useLuminance });
         }
+
+        // 名前が一致する材質に、画面の映像（手続きの模様）を流す。pattern が SCREEN_NONE なら外す。毎フレーム書き換えてよい。
+        // 色は SetMaterialColor の倍率にさらに掛かる（模様の色をそのまま出すときは、倍率を白にする）。
+        void SetMaterialScreen(const std::string& name, const MaterialScreen& screen) {
+            for (auto& e : m_materialScreens) if (e.name == name) { e.screen = screen; return; }
+            m_materialScreens.push_back({ name, screen });
+        }
+        // 画面の映像を動かす時刻（秒）
+        void SetScreenTime(float time) { m_screenTime = time; }
 
         // 腕の基準姿勢の補正（AttachVMD のあとに呼ぶ）。motionArmAngleDeg はモーションが前提にする腕の角度
         // （水平から下へ何度。T ポーズ用なら 0）。A ポーズのモデルに T ポーズ用のモーションを流すとき用。
@@ -295,6 +327,13 @@ namespace nsK2EngineLow {
             bool useLuminance = false;          // テクスチャを明るさだけにしてから掛けるか
         };
         std::vector<MaterialColor> m_materialColors; // 材質の色の倍率（SetMaterialColor）
+        struct NamedScreen {
+            std::string name;                   // 材質の名前
+            MaterialScreen screen;              // 流す模様
+        };
+        std::vector<NamedScreen> m_materialScreens; // 材質に流す画面の映像（SetMaterialScreen）
+        float m_screenTime = 0.0f;             // 画面の映像を動かす時刻（SetScreenTime）
+        void ApplyScreen(const std::string& name, PSMaterial& data) const; // 材質の名前に合う画面の映像を、送る定数に入れる
         float m_lightBoost = 1.0f;             // シーンの光で照らすときの明るさの倍率
 
     private:

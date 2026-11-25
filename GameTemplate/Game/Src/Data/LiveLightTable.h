@@ -63,6 +63,10 @@ namespace nsApp
 			Trees,		//! イルミネーションの並木。ステージの左右と奥に、電球を巻いた木を並べて duration の間灯す。
 			XmasTree,	//! イルミネーションのクリスマスツリー。ステージの奥の真ん中に、円錐の大きな木を1本灯す。
 			Glitter,	//! キラキラ。踊り手のまわりに、十字に光る粒が現れて漂いながら瞬いて消える(締めの演出など)。
+			Fog,		//! 地面を這うスモーク。ステージと客席の床に、duration の間立ち込めてゆっくり流れる(始まった時にはもう立ち込めている)。
+			Flame,		//! 炎の柱。床の前(または奥)の縁から、duration の間炎を噴き上げる。
+			Fall,		//! 光の滝。踊り手の後ろの高い所から、尾を引く光の粒が duration の間流れ落ち続ける。
+			Moon,		//! 三日月。空(position。省略で奥の右上)に、duration の間出す。
 			Num,		//! 種類の数。
 		};
 
@@ -80,6 +84,8 @@ namespace nsApp
 			float fPower_ = 0.0f;			//! 打ち出す速さ。0 なら種類ごとの既定。
 			float fSize_ = 0.0f;			//! 粒の大きさ。0 なら種類ごとの既定。
 			std::vector<float> vecColors_;	//! 色(1つめと2つめを使う。火花は熱い色と冷めた色)。空なら種類ごとの既定。
+			float afPosition_[3] = { 0.0f, 0.0f, 0.0f };	//! 置く位置(MMD の単位)。三日月だけが使う。bHasPosition_ が false なら種類ごとの既定の場所。
+			bool bHasPosition_ = false;		//! position が書かれていたか。
 		};
 
 		/**
@@ -132,6 +138,23 @@ namespace nsApp
 			float fIntensity_ = 1.0f;		//! 明るさの倍率(色にさらに掛ける)。
 			float fFade_ = 0.3f;			//! 前の色から変わるのにかける秒数。
 			bool bIsLuminance_ = false;		//! テクスチャを明るさだけ(白黒)にしてから色を掛けるか。テクスチャの色と遠い色(オレンジの電球をピンクに)にするとき使う。このきっかけの時刻で切り替わる。
+		};
+
+		/**
+		 * @struct LiveStageScreenCue
+		 * @brief  ステージのモデルの画面の材質に、手続きで描く映像(模様)を流す(liveLight.json の stageScreens の1要素)。
+		 *         テクスチャの明るさ(LED の粒)に模様の色を掛ける。この時刻で切り替わる(混ぜない)。
+		 */
+		struct LiveStageScreenCue
+		{
+			float fTime_ = 0.0f;			//! 切り替える時刻(秒)。
+			std::vector<std::string> vecMaterials_;	//! 効かせる材質の名前。
+			float fPattern_ = 0.0f;			//! 模様(PMXRender::SCREEN_*。0 で映像を止めてテクスチャのまま)。
+			std::vector<float> vecColors_;	//! 色(r, g, b を3つずつ。最大4色)。
+			float fSpeed_ = 1.0f;			//! 速さ。
+			float fScale_ = 10.0f;			//! 模様の大きさ(ワールドの単位)。
+			float afCenter_[3] = { 0.0f, 20.0f, 0.0f };	//! 模様の中心(ワールド)。
+			float afUvCenter_[2] = { 0.5f, 0.5f };		//! 板1枚の真ん中の UV(板ごとの色で使う)。
 		};
 
 		/**
@@ -192,6 +215,7 @@ namespace nsApp
 
 			/* ステージのモデルの材質の色(winningLive の stage を置いたときだけ効く)。*/
 			std::vector<LiveStageTintCue> vecStageTints_;	//! 時刻の順。
+			std::vector<LiveStageScreenCue> vecStageScreens_;	//! 画面の材質に流す映像(時刻の順)。
 
 			/* 灯体ときっかけ。*/
 			std::vector<LiveLightRig> vecRigs_;	//! 灯体のまとまり。

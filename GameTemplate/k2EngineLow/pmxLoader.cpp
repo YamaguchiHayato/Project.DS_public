@@ -461,6 +461,7 @@ bool PMXLoader::LoadFromFile(const std::string& path, PMXModel& outModel)
         // memo（文字列）
         std::string memo = readString(ifs, header.global[0]);
         if (!ifs.good()) { DebugPrint("ERROR: read memo failed at material %d\n", mi); return false; }
+        mat.memo = memo;
 
         // faceCount
         int32_t faceCount = 0;

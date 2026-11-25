@@ -56,8 +56,95 @@ cbuffer PSMaterial : register(b1)
 {
     float4 g_diffuse;
     float4 g_filterParams; // x:明るさ, y:ボケ具合
-    float4 g_tintParams;   // x=1 ならテクスチャを明るさだけ(白黒)にしてから色を掛ける(PMXRender::SetMaterialColor の useLuminance)。y=1 なら加算で描く段
+    float4 g_tintParams;   // x=1 ならテクスチャを明るさだけ(白黒)にしてから色を掛ける(PMXRender::SetMaterialColor の useLuminance)。y=1 なら加算で描く段。z=1 なら目(リムを掛けない)
+    // 画面の映像(PMXRender::SetMaterialScreen)。手続きで描いた模様を、テクスチャの明るさ(LED の粒)に掛ける。
+    float4 g_screenParams; // x=模様(0:無し 1:板ごとの色 2:星 3:放射), y=時刻(秒), z=速さ, w=模様の大きさ(ワールド)
+    float4 g_screenCenter; // xyz=模様の中心(ワールド), w=色の数(1〜4)
+    float4 g_screenUv;     // xy=板1枚の真ん中の UV
+    float4 g_screenColors[4];
 };
+
+// 0..1 の乱数(2次元)
+float ScreenHash(float2 p)
+{
+    p = frac(p * float2(123.34f, 456.21f));
+    p += dot(p, p + 45.32f);
+    return frac(p.x * p.y);
+}
+
+// 色の並び(g_screenColors)の i 番目(色の数で回す)
+float3 ScreenColor(float i)
+{
+    int count = max(1, (int)(g_screenCenter.w + 0.5f));
+    int k = (int)fmod(max(0.0f, floor(i)), (float)count);
+    return g_screenColors[k].rgb;
+}
+
+// 画面の映像の色(テクスチャの明るさに掛ける前)。worldPos はワールドの位置、uv はテクスチャ座標。
+float3 ScreenPattern(float3 worldPos, float2 uv)
+{
+    const int pattern = (int)(g_screenParams.x + 0.5f);
+    const float time = g_screenParams.y;
+    const float speed = g_screenParams.z;
+    const float scale = max(0.01f, g_screenParams.w);
+    float3 result = float3(1.0f, 1.0f, 1.0f);
+
+    if (pattern == 1)
+    {
+        // 板ごとの色: どの板もテクスチャの同じ所を使っているので、UV の傾き(偏微分)から「この板の真ん中」のワールド位置を求め、
+        // それを板の名札にして色を選ぶ。拍ごとに(speed 回/秒)、板ごとにずれた順で隣の色へ送る。
+        float3 dpx = ddx(worldPos);
+        float3 dpy = ddy(worldPos);
+        float2 dux = ddx(uv);
+        float2 duy = ddy(uv);
+        float det = dux.x * duy.y - dux.y * duy.x;
+        float3 center = worldPos;
+        if (abs(det) > 1.0e-12f)
+        {
+            // dP = J dUV を解いて J を求め、真ん中の UV までの差ぶん動かす。
+            float2 inv0 = float2(duy.y, -dux.y) / det;   // d(px,py)/du
+            float2 inv1 = float2(-duy.x, dux.x) / det;   // d(px,py)/dv
+            float3 dPdu = dpx * inv0.x + dpy * inv0.y;
+            float3 dPdv = dpx * inv1.x + dpy * inv1.y;
+            float2 du = g_screenUv.xy - uv;
+            center = worldPos + dPdu * du.x + dPdv * du.y;
+        }
+        float id = ScreenHash(floor(center.xy / scale + 0.5f) + floor(center.z / scale + 0.5f) * 0.37f);
+        float step = floor(time * speed + id * 3.0f);
+        result = ScreenColor(step + floor(id * 4.0f));
+    }
+    else if (pattern == 2)
+    {
+        // 星: 背景(色1)に、格子ごとに1つの星(色2。3つめ以降も混ぜる)を置いて瞬かせる。
+        float2 p = (worldPos.xy - g_screenCenter.xy) / scale;
+        float2 cell = floor(p);
+        float2 local = frac(p) - 0.5f;
+        float r = ScreenHash(cell);
+        float2 offset = (float2(ScreenHash(cell + 7.1f), ScreenHash(cell + 3.3f)) - 0.5f) * 0.5f;
+        float2 q = (local - offset) / (0.25f + 0.2f * r);
+        // 5つの角の星形(角度で半径を揺らす)
+        float angle = atan2(q.y, q.x) + r * 6.2831853f;
+        float star = 1.0f - smoothstep(0.35f, 0.45f, length(q) / (0.55f + 0.45f * pow(abs(cos(angle * 2.5f)), 3.0f)));
+        float twinkle = 0.55f + 0.45f * sin(time * speed * (2.0f + 3.0f * r) + r * 40.0f);
+        float3 starColor = ScreenColor(1.0f + floor(r * max(1.0f, g_screenCenter.w - 1.0f)));
+        result = lerp(ScreenColor(0.0f), starColor, saturate(star * twinkle));
+    }
+    else if (pattern == 3)
+    {
+        // 放射: 中心から回る光の筋(色2)と、外へ広がる輪(色3)を、背景(色1)の上に重ねる。
+        float2 d = (worldPos.xy - g_screenCenter.xy) / scale;
+        float rad = length(d);
+        float angle = atan2(d.y, d.x);
+        float rays = pow(saturate(0.5f + 0.5f * cos(angle * 12.0f + time * speed)), 6.0f) * saturate(1.2f - rad * 0.15f);
+        float rings = pow(saturate(0.5f + 0.5f * cos((rad - time * speed * 0.8f) * 3.0f)), 8.0f);
+        float core = exp(-rad * rad * 0.6f);
+        float3 c = ScreenColor(0.0f);
+        c = lerp(c, ScreenColor(1.0f), saturate(rays + core));
+        c = lerp(c, ScreenColor(2.0f), rings * 0.6f);
+        result = c;
+    }
+    return result;
+}
 
 // リムライトの調整値（色と鋭さは g_rimParams。既定は白・5）
 static const float  RIM_INTENSITY = 0.45;              // リムの強さ
@@ -158,6 +245,12 @@ PSOutput PSMain(PSInput pin)
         tex.rgb = dot(tex.rgb, float3(0.299f, 0.587f, 0.114f)).xxx;
     }
 
+    // 画面の映像: テクスチャの明るさ(LED の粒の明暗)に、手続きの模様の色を掛ける。
+    if (g_screenParams.x > 0.5f)
+    {
+        tex.rgb = dot(tex.rgb, float3(0.299f, 0.587f, 0.114f)) * ScreenPattern(pin.worldPos, pin.uv);
+    }
+
     // 明るさ（g_filterParams.x）は色にだけ掛ける（透明度に掛けると、暗くしたモデルが透けてしまう）。
     float4 finalColor = tex * g_diffuse;
     finalColor.rgb *= g_filterParams.x;
@@ -185,8 +278,9 @@ PSOutput PSMain(PSInput pin)
     // ==========================================
     // ★リムライト：視線と法線が垂直なほど縁を光らせる（フレネル風）
     //   g_cameraPos.w がリム強度（キャラ=1.0、ステージ/地面=0）
+    //   目の材質（g_tintParams.z=1）には掛けない。瞳が白く光って色が消えるため。
     // ==========================================
-    if (g_cameraPos.w > 0.0f)
+    if (g_cameraPos.w > 0.0f && g_tintParams.z < 0.5f)
     {
         float3 N = normalize(pin.worldNormal);
         float3 V = normalize(g_cameraPos.xyz - pin.worldPos); // 表面→カメラ方向

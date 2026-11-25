@@ -31,6 +31,40 @@ namespace nsApp
 		};
 
 		/**
+		 * @struct LivePropStatus
+		 * @brief  ステージに置く小物1つ(winningLive.json の props の1要素)。おばけ・かぼちゃなど、MV の飾り用。
+		 *         決めた時間だけ出し(出入りは大きさで膨らませる・しぼませる)、ふわふわ上下させたり回したりできる。光は受けない(ステージと同じ)。
+		 */
+		struct LivePropStatus
+		{
+			std::string sModelPath_;		//! モデル(PMX)。
+			float afPosition_[3] = { 0.0f, 0.0f, 0.0f };	//! 置く位置(MMD の単位)。
+			float fScale_ = 1.0f;			//! 大きさの倍率。
+			float fTurnDegree_ = 0.0f;		//! 向き(度)。0 で正面(カメラの方)を向く。
+			float fStartSecond_ = 0.0f;		//! 出す時刻(曲の秒)。
+			float fEndSecond_ = 0.0f;		//! 消す時刻(曲の秒)。0 なら最後まで出す。
+			float fFadeSecond_ = 0.5f;		//! 出る時に膨らませる・消える時にしぼませる秒数。
+			float fBobHeight_ = 0.0f;		//! ふわふわ上下する幅(0 で動かない)。
+			float fBobSpeed_ = 0.5f;		//! 上下する速さ(1秒に何往復)。
+			float fSwayDegree_ = 0.0f;		//! 左右に首を振る角度(度。上下と一緒に揺れる)。
+			float fBrightness_ = 1.0f;		//! 明るさの倍率。
+			std::vector<std::string> vecGlowMaterials_;	//! 光らせる材質の名前(かぼちゃの顔など)。
+			float fGlow_ = 2.0f;			//! 光らせる材質の明るさの倍率(1 を超えるとブルームでにじむ)。
+		};
+
+		/**
+		 * @struct LiveCameraShift
+		 * @brief  カメラのモーションの、ある時間だけカメラをずらす(winningLive.json の cameraShifts の1要素)。
+		 *         別のゲームのステージ用に作られたカメラが、置いたステージのモデルの床や壁の中に入るときに使う。
+		 */
+		struct LiveCameraShift
+		{
+			float fStartSecond_ = 0.0f;		//! ずらし始める踊りの時刻(秒)。カットの頭に合わせると、途中で絵が飛ばない。
+			float fEndSecond_ = 0.0f;		//! ずらし終える踊りの時刻(秒。この時刻はもうずらさない)。
+			float afOffset_[3] = { 0.0f, 0.0f, 0.0f };	//! ずらす量(MMD の単位)。カメラの位置と注視点を同じだけ動かす。
+		};
+
+		/**
 		 * @struct WinningLiveStatus
 		 * @brief  ウイニングライブ全体の設定(Assets/data/winningLive.json)。
 		 */
@@ -73,6 +107,7 @@ namespace nsApp
 			/* カメラのモーション(VMD)。空か読めなければ、全員が入る正面の固定カメラ。曲の時刻で動かす。*/
 			std::string sCameraMotionPath_;
 			float fCameraMotionFps_ = 0.0f;		//! カメラの VMD の1秒あたりのフレーム数。0 なら defaultMotionFps。
+			std::vector<LiveCameraShift> vecCameraShifts_;	//! ある時間だけカメラをずらす(ステージのモデルの中に入るカットを逃がす)。
 
 			/*
 			 * ステージのモデル(PMX)。空なら置かない(照明の床と背景だけ)。
@@ -84,6 +119,7 @@ namespace nsApp
 			float fStageTurnDegree_ = 0.0f;	//! 向き(度)。
 			float fStageBrightness_ = 1.0f;	//! 明るさの倍率(テクスチャの色に掛ける)。
 			std::vector<std::string> vecStageHiddenMaterials_;	//! 描かない材質の名前(テクスチャが無くて白い板になるものなど)。
+			std::vector<LivePropStatus> vecProps_;	//! ステージに置く小物(おばけ・かぼちゃなど)。
 
 			/* 自動の並び。位置が書かれていない人は、前から1人・3人・5人…と後ろへ広がる列に並べる。*/
 			int iRowGrowth_ = 2;			//! 1列下がるごとに増やす人数。
