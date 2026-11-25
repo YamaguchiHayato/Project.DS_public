@@ -12,6 +12,7 @@ namespace
 	const char* sStageNodeName_ = "stage";			//! ステージのモデルの設定。
 	const char* sMusicNodeName_ = "music";			//! 曲の設定。
 	const char* sEndingNodeName_ = "ending";		//! 終演の設定。
+	const char* sOpeningNodeName_ = "opening";		//! 幕開けの設定。
 	const char* sCheerNodeName_ = "cheer";			//! 歓声の設定(ending の中)。
 	const char* sCameraShiftsNodeName_ = "cameraShifts";	//! ある時間だけカメラをずらす設定の配列。
 	const char* sPropsNodeName_ = "props";			//! ステージに置く小物の配列。
@@ -200,6 +201,14 @@ namespace
 			stStatus.sMusicPath_ = ResolvePath(sBaseDir, stFile.GetString("path", ""), stStatus.sMusicPath_);
 			stStatus.fMusicVolume_ = stFile.GetFloat("volume", stStatus.fMusicVolume_);
 			stStatus.fMusicOffset_ = stFile.GetFloat("offset", stStatus.fMusicOffset_);
+			stFile.Leave();
+		}
+
+		/* 幕開け。秒数は負にしない。*/
+		if (stFile.Enter(sOpeningNodeName_))
+		{
+			stStatus.fOpeningBlackSecond_ = (std::max)(0.0f, stFile.GetFloat("blackUntil", stStatus.fOpeningBlackSecond_));
+			stStatus.fOpeningFadeSecond_ = (std::max)(0.0f, stFile.GetFloat("fadeSecond", stStatus.fOpeningFadeSecond_));
 			stFile.Leave();
 		}
 

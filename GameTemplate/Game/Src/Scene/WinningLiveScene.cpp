@@ -1,4 +1,4 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include "WinningLiveScene.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/InputObserver.h"
@@ -355,6 +355,7 @@ namespace nsApp
 		{
 			enPhase_ = EnPhase::Live;
 			fLiveSecond_ = 0.0f;
+			UpdateOpening();	/* 幕開けの幕を使う曲は、最初のフレームから隠しておく。*/
 
 			/* 照明を組む。踊り手は照明の色の光を受けるようにする。ライブの長さは曲か、いちばん長い踊り。*/
 			const bool bHasMusic = iMusicWaveNumber_ >= 0 && g_soundEngine->GetWaveFileBank().FindWaveFile(iMusicWaveNumber_);
@@ -378,6 +379,23 @@ namespace nsApp
 			/* 曲が無ければ時計で進め、いちばん遅く踊り終わったら終わる。*/
 			stLightShow_.Begin(stLightStatus_, vMin, vMax, fLiveEndSecond_);
 			stLiveClock_.Start();
+		}
+
+
+		void WinningLiveScene::UpdateOpening()
+		{
+			/* 幕開けの黒い幕。決めた時刻までは真っ黒、そこから fadeSecond で溶かす。幕を使わない曲では何もしない。*/
+			const float fBlack = stStatus_.fOpeningBlackSecond_;
+			if (fBlack <= 0.0f)
+				return;
+			const float fFade = stStatus_.fOpeningFadeSecond_;
+			const float fRate = (fLiveSecond_ < fBlack) ? 1.0f
+				: ((fFade > 0.0f) ? (std::max)(0.0f, 1.0f - (fLiveSecond_ - fBlack) / fFade) : 0.0f);
+			if (fRate == fFadeAlpha_)
+				return;
+			fFadeAlpha_ = fRate;
+			stFadeSprite_.SetMulColor({ 0.0f, 0.0f, 0.0f, fFadeAlpha_ });
+			stFadeSprite_.Update();
 		}
 
 
@@ -405,6 +423,7 @@ namespace nsApp
 				fLiveSecond_ = static_cast<float>(stLiveClock_.GetElapsed());
 			}
 			ApplyLiveTime(fLiveSecond_, true);
+			UpdateOpening();
 
 			/* 終演を始める時刻が決めてあれば、そこで締める(MV のように曲の途中で終わる版)。*/
 			if (stStatus_.fEndingStartSecond_ > 0.0f && fLiveSecond_ >= stStatus_.fEndingStartSecond_)

@@ -133,6 +133,11 @@ namespace nsApp
 			void BeginFadeOut();
 
 			/**
+			 * @brief 幕開けの黒い幕を、曲の時刻に合わせて溶かす(winningLive の opening)。ライブ中に毎フレーム呼ぶ。
+			 */
+			void UpdateOpening();
+
+			/**
 			 * @brief 暗転を進め、真っ暗になったらタイトルへ切り替える。
 			 */
 			void UpdateFadeOut(float fDeltaTime);

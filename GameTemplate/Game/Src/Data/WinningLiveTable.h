@@ -146,6 +146,9 @@ namespace nsApp
 			float fEndingStartSecond_ = 0.0f;	//! 終演を始める曲の時刻(秒)。0 なら曲と全員の踊りが終わってから。MV のように曲の途中で締めるときに使う。
 			bool bIsEndingFinaleEnabled_ = true;	//! 白い全灯にするか。false なら照明はそれまでのきっかけのまま締める。
 			bool bIsEndingCameraPullEnabled_ = true;	//! 会場全体までカメラを引くか。false ならカメラのモーションのまま締める。
+			/* 幕開け。MV のように、曲の頭は黒い幕で隠しておき、決めた時刻から溶かして見せる。*/
+			float fOpeningBlackSecond_ = 0.0f;	//! 黒い幕を開け始める曲の時刻(秒)。0 なら幕は使わない。
+			float fOpeningFadeSecond_ = 1.0f;	//! 幕を溶かす秒数。
 			std::string sCheerPath_;			//! 歓声(wav)。空なら鳴らさない。
 			float fCheerVolume_ = 1.0f;			//! 歓声の音量(BGM の音量設定にさらに掛ける)。
 
