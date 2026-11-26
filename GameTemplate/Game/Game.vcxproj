@@ -469,6 +469,7 @@
     <ClInclude Include="Src\Effect\EffectListener.h" />
     <ClInclude Include="Src\System\GamePause.h" />
     <ClInclude Include="Src\System\ModelBounds.h" />
+    <ClInclude Include="Src\System\AnyKeyInput.h" />
     <ClInclude Include="Src\Item\PipeBomb.h" />
     <ClInclude Include="Src\Item\Pickup.h" />
     <ClInclude Include="Src\Item\PickupSpawner.h" />

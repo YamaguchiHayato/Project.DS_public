@@ -133,6 +133,13 @@ namespace nsApp
 			void BeginFadeOut();
 
 			/**
+			 * @brief 見出しと操作ガイドを出し入れする。最初は隠し、どれかキーを押したら少しの間出す。毎フレーム呼ぶ。
+			 * @param bIsAnyKeyTrigger どれかキーを押した瞬間か。
+			 * @param fDeltaTime       フレームの秒数。
+			 */
+			void UpdateOverlay(bool bIsAnyKeyTrigger, float fDeltaTime);
+
+			/**
 			 * @brief 奥のぼけのピントを、映っている踊り手に合わせる(liveLight の depthOfField)。毎フレーム呼ぶ。
 			 */
 			void UpdateDepthOfField();
@@ -226,6 +233,9 @@ namespace nsApp
 			float fSavedFar_ = 0.0f;		//! 来たときのカメラの奥の面。
 
 			float fInputGuardTimer_ = 0.0f;	//! リザルトで押した Enter で即抜けしないための受付猶予タイマー。
+			float fOverlayShowTimer_ = 0.0f;	//! 見出しと操作ガイドを出しておく残りの秒数。0 で隠していく。
+			float fOverlayAlpha_ = 0.0f;	//! 見出しと操作ガイドの濃さ(0〜1)。最初は隠しておく。
+			bool bWasAnyKeyPress_ = false;	//! 前のフレームにどれかキーが押されていたか(押した瞬間を知るため)。
 		};
 	}
 }

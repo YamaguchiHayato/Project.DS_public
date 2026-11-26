@@ -202,6 +202,7 @@ namespace
 			stStatus.sMusicPath_ = ResolvePath(sBaseDir, stFile.GetString("path", ""), stStatus.sMusicPath_);
 			stStatus.fMusicVolume_ = stFile.GetFloat("volume", stStatus.fMusicVolume_);
 			stStatus.fMusicOffset_ = stFile.GetFloat("offset", stStatus.fMusicOffset_);
+			stStatus.fStartSecond_ = (std::max)(0.0f, stFile.GetFloat("startSecond", stStatus.fStartSecond_));
 			stFile.Leave();
 		}
 

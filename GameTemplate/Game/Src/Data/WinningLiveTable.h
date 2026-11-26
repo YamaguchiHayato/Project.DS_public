@@ -132,6 +132,7 @@ namespace nsApp
 			std::string sMusicPath_;		//! 曲(wav)。空なら曲は流さず、いちばん長い踊りが終わるまで流す。
 			float fMusicVolume_ = 1.0f;		//! 曲の音量(BGM の音量設定にさらに掛ける)。
 			float fMusicOffset_ = 0.0f;		//! 曲の再生位置から踊りの時刻を引く秒数(曲の頭に無音があるときに合わせる)。
+			float fStartSecond_ = 0.0f;		//! ライブを始める曲の時刻(秒)。曲の頭の無音や前置きを飛ばす(踊り・カメラ・照明もその時刻から)。
 
 			/*
 			 * 終演。曲と全員の踊りが終わったら、決めポーズのまま
