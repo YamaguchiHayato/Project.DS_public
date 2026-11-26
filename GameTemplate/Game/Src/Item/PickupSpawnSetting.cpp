@@ -8,7 +8,10 @@ namespace
 	const char* sPosYColumn_ = "y";					//! 中心のY座標の列名。
 	const char* sPosZColumn_ = "z";					//! 中心のZ座標の列名。
 	const char* sRadiusColumn_ = "radius";			//! ばらつかせる半径の列名。
+	const char* sWidthColumn_ = "width";			//! 四角い範囲のX方向の幅の列名。
+	const char* sDepthColumn_ = "depth";			//! 四角い範囲のZ方向の奥行きの列名。
 	const char* sChanceColumn_ = "chance";			//! 出る確率の列名。
+	const char* sCountColumn_ = "count";			//! この行から置く数の列名。
 	const char cCandidateDelimiter_ = ',';			//! 候補どうしの区切り文字。
 
 	/**
@@ -63,12 +66,18 @@ namespace nsApp
 				table.GetFloat(row, sPosZColumn_)
 			);
 
-			/* ばらつきと確率を読む。空欄なら「その場所ちょうどに必ず置く」。*/
+			/* ばらつきと確率と数を読む。空欄なら「その場所ちょうどに1つ必ず置く」。*/
 			outSetting.fRadius_ = table.GetFloat(row, sRadiusColumn_, 0.0f);
+			outSetting.fWidth_ = table.GetFloat(row, sWidthColumn_, 0.0f);
+			outSetting.fDepth_ = table.GetFloat(row, sDepthColumn_, 0.0f);
 			outSetting.fChance_ = table.GetFloat(row, sChanceColumn_, 1.0f);
+			outSetting.iCount_ = table.GetInt(row, sCountColumn_, 1);
 
-			/* 半径が負の行は打ち間違いとみなして使わない。*/
-			return outSetting.fRadius_ >= 0.0f;
+			/* 広さが負の行と、置く数が1未満の行は打ち間違いとみなして使わない。*/
+			if (outSetting.fRadius_ < 0.0f || outSetting.fWidth_ < 0.0f || outSetting.fDepth_ < 0.0f)
+				return false;
+
+			return outSetting.iCount_ >= 1;
 		}
 	}
 }
