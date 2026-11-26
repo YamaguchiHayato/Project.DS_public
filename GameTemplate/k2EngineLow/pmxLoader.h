@@ -37,6 +37,7 @@ namespace nsK2EngineLow {
         std::string sphereTextureFile;
         uint8_t sphereMode;
         std::string toonTextureFile;
+        std::string memo;              // 材質のメモ（配布モデルは "Eye" "Eye_Around" など部位の名前を書いていることがある）
 
         // 追加しておくと後で便利
         float edgeColor[4];

@@ -36,11 +36,37 @@ namespace nsK2EngineLow {
             // シーンの光で照らすとき用（PMX_PS.hlsl の g_lightParams 以降と同じ並び）
             DirectX::XMFLOAT4 lightParams;        // x=1ならシーンの光で照らす, y=屋内ボリュームの倍率, z=明るさの倍率
             alignas(16) unsigned char sceneLight[SCENE_LIGHT_BYTES]; // SceneLight の写し（model.fx と同じ並び）
+            DirectX::XMFLOAT4 rimParams;          // xyz=リムの色, w=リムの鋭さ（大きいほど細い）
+            DirectX::XMFLOAT4 hazeColor;          // xyz=もやの色, w=もやの濃さ（0 でかからない）
+            DirectX::XMFLOAT4 hazeParams;         // x=かかり始める距離, y=濃さが最大になる距離, z=かかり始める高さ, w=最大になる高さ
         };
 
         struct PSMaterial {
             DirectX::XMFLOAT4 diffuse;
             DirectX::XMFLOAT4 filterParams; // ★追加: g_filterParams
+            DirectX::XMFLOAT4 tintParams = { 0.0f, 0.0f, 0.0f, 0.0f }; // x=1 ならテクスチャを明るさだけにしてから色を掛ける（SetMaterialColor の useLuminance）、y=1 なら加算の段、z=1 ならリムライトを掛けない（目）
+            // 画面の映像（SetMaterialScreen）。PMX_PS.hlsl の g_screen* と同じ並び
+            DirectX::XMFLOAT4 screenParams = { 0.0f, 0.0f, 1.0f, 10.0f };   // x=模様（SCREEN_*。0 で使わない）, y=時刻（秒）, z=速さ, w=模様の大きさ（ワールドの単位）
+            DirectX::XMFLOAT4 screenCenter = { 0.0f, 0.0f, 0.0f, 1.0f };    // xyz=模様の中心（ワールド）, w=色の数（1〜4）
+            DirectX::XMFLOAT4 screenUv = { 0.5f, 0.5f, 0.0f, 0.0f };        // xy=板1枚の真ん中の UV（板ごとに色を変える模様で、どの板かを見分けるのに使う）
+            DirectX::XMFLOAT4 screenColors[4] = {};                         // 模様の色
+        };
+
+        // 画面の映像の模様（MaterialScreen::pattern）
+        static constexpr float SCREEN_NONE = 0.0f;      // 使わない（テクスチャのまま）
+        static constexpr float SCREEN_TILES = 1.0f;     // 板ごとに色を塗り分け、拍ごとに色を送る（LED パネルを並べた画面）
+        static constexpr float SCREEN_STARS = 2.0f;     // 背景の色に、瞬く星を散らす
+        static constexpr float SCREEN_RADIAL = 3.0f;    // 中心から放射状に回る光の筋と、広がる輪
+
+        // 材質に流す画面の映像（手続きで描く模様。テクスチャの明るさ（LED の粒）に掛ける）
+        struct MaterialScreen {
+            float pattern = SCREEN_NONE;                        // 模様（SCREEN_*）
+            DirectX::XMFLOAT4 colors[4] = {};                   // 色
+            int colorCount = 1;                                 // 色の数（1〜4）
+            float speed = 1.0f;                                 // 速さ（タイルは1秒に何回色を送るか、放射は回る速さ）
+            float scale = 10.0f;                                // 模様の大きさ（ワールドの単位。星の間隔・光の輪の間隔）
+            DirectX::XMFLOAT3 center = { 0.0f, 0.0f, 0.0f };    // 模様の中心（ワールド）
+            DirectX::XMFLOAT2 uvCenter = { 0.5f, 0.5f };        // 板1枚の真ん中の UV
         };
 
         struct MatGPU {
@@ -60,6 +86,7 @@ namespace nsK2EngineLow {
             bool isScreen = false; // ★追加
             bool isLightObject = false;      // 光るオブジェクトか？
             bool isTransparentLight = false; // 加算合成で描画する透明な光か？
+            bool isEye = false;              // 目の材質か？（リムライトを掛けない。瞳が白く光って色が消えるため）
             float baseEmission = 0.0f;       // 発光の基本パワー（CIRCLEなら0.1、Spotなら8.0 など）
         };
 
@@ -167,10 +194,21 @@ namespace nsK2EngineLow {
 
         // 名前が一致する材質の色に掛ける倍率（rgb: 色の倍率, a: 不透明度の倍率）。毎フレーム書き換えてよい。
         // ステージのイルミネーションの色を曲に合わせて変える（白→オレンジ）のに使う。
-        void SetMaterialColor(const std::string& name, const DirectX::XMFLOAT4& mul) {
-            for (auto& e : m_materialColors) if (e.first == name) { e.second = mul; return; }
-            m_materialColors.emplace_back(name, mul);
+        // useLuminance が true なら、テクスチャを明るさだけ（白黒）にしてから掛ける。
+        // テクスチャの色と遠い色（オレンジの電球をピンクに、など）は、そのまま掛けても出ないので、こちらを使う。
+        void SetMaterialColor(const std::string& name, const DirectX::XMFLOAT4& mul, bool useLuminance = false) {
+            for (auto& e : m_materialColors) if (e.name == name) { e.mul = mul; e.useLuminance = useLuminance; return; }
+            m_materialColors.push_back({ name, mul, useLuminance });
         }
+
+        // 名前が一致する材質に、画面の映像（手続きの模様）を流す。pattern が SCREEN_NONE なら外す。毎フレーム書き換えてよい。
+        // 色は SetMaterialColor の倍率にさらに掛かる（模様の色をそのまま出すときは、倍率を白にする）。
+        void SetMaterialScreen(const std::string& name, const MaterialScreen& screen) {
+            for (auto& e : m_materialScreens) if (e.name == name) { e.screen = screen; return; }
+            m_materialScreens.push_back({ name, screen });
+        }
+        // 画面の映像を動かす時刻（秒）
+        void SetScreenTime(float time) { m_screenTime = time; }
 
         // 腕の基準姿勢の補正（AttachVMD のあとに呼ぶ）。motionArmAngleDeg はモーションが前提にする腕の角度
         // （水平から下へ何度。T ポーズ用なら 0）。A ポーズのモデルに T ポーズ用のモーションを流すとき用。
@@ -194,6 +232,16 @@ namespace nsK2EngineLow {
 
         /// リムライトの強さを設定する（0で無効）。キャラは1.0、ステージ/地面は0にする想定。
         void SetRimStrength(float s) { m_rimStrength = s; }
+
+        /// リムライトの色と鋭さを設定する。既定は白・5（細い縁）。逆光のシルエットで太く光らせるときは鋭さを下げる。
+        void SetRimLook(const DirectX::XMFLOAT3& color, float power) { m_rimParams = { color.x, color.y, color.z, power }; }
+
+        /**
+         * もや（空気に光が回った感じ）を設定する。遠くて高い所ほど、もやの色に寄る。
+         * colorAmount: xyz=色, w=濃さ（0 でかからない。既定）
+         * params: x=かかり始める距離, y=濃さが最大になる距離, z=かかり始める高さ, w=最大になる高さ（z>=w なら高さで変えない）
+         */
+        void SetHaze(const DirectX::XMFLOAT4& colorAmount, const DirectX::XMFLOAT4& params) { m_hazeColor = colorAmount; m_hazeParams = params; }
 
         /// 音楽経過時間（秒）でVMDフレームを同期する（VMDは30fps基準）
         void SyncToMusicTime(float musicTimeSec);
@@ -273,7 +321,19 @@ namespace nsK2EngineLow {
         const PMXPose* m_pose = nullptr;       // 外で作った姿勢（SetPose）。あれば VMD の代わりに使う
         bool m_sceneLighting = false;          // シーンの光で照らすか（SetSceneLighting）
         std::vector<std::string> m_hiddenMaterials; // 描かない材質の名前（SetHiddenMaterials）
-        std::vector<std::pair<std::string, DirectX::XMFLOAT4>> m_materialColors; // 材質の色の倍率（SetMaterialColor）
+        struct MaterialColor {
+            std::string name;                   // 材質の名前
+            DirectX::XMFLOAT4 mul;              // 色の倍率
+            bool useLuminance = false;          // テクスチャを明るさだけにしてから掛けるか
+        };
+        std::vector<MaterialColor> m_materialColors; // 材質の色の倍率（SetMaterialColor）
+        struct NamedScreen {
+            std::string name;                   // 材質の名前
+            MaterialScreen screen;              // 流す模様
+        };
+        std::vector<NamedScreen> m_materialScreens; // 材質に流す画面の映像（SetMaterialScreen）
+        float m_screenTime = 0.0f;             // 画面の映像を動かす時刻（SetScreenTime）
+        void ApplyScreen(const std::string& name, PSMaterial& data) const; // 材質の名前に合う画面の映像を、送る定数に入れる
         float m_lightBoost = 1.0f;             // シーンの光で照らすときの明るさの倍率
 
     private:
@@ -302,6 +362,9 @@ namespace nsK2EngineLow {
         bool m_physicsEnabled = true; // false にすると物理演算をスキップ
 
         float m_rimStrength = 1.0f; // リムライトの強さ（キャラ=1.0, ステージ/地面=0に設定）
+        DirectX::XMFLOAT4 m_rimParams = { 1.0f, 1.0f, 1.0f, 5.0f };	// リムの色(xyz)と鋭さ(w)。
+        DirectX::XMFLOAT4 m_hazeColor = { 0.0f, 0.0f, 0.0f, 0.0f };	// もやの色(xyz)と濃さ(w)。
+        DirectX::XMFLOAT4 m_hazeParams = { 0.0f, 1.0f, 0.0f, 0.0f };	// もやのかかり始め・最大の距離と高さ。
 
         bool m_enableCameraVMD = true; // デフォルトは有効
         bool m_ikEnabled = true;       // IK を解くか（false で FK のみ）

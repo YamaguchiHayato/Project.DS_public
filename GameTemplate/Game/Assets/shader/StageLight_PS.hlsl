@@ -116,10 +116,33 @@ PSOutput PSMain(PSInput pin)
 
     if (mode == 7)
     {
-        // 特効の粒。0: 紙吹雪, 1: 金テープ は縁のくっきりした四角、2: 火花は先が明るく尾の消える帯、3: 雪は縁のぼけた丸。
+        // 特効の粒。0: 紙吹雪, 1: 金テープ は縁のくっきりした四角、2: 火花(と光の滝)は先が明るく尾の消える帯、3: 雪は縁のぼけた丸。
+        // 7: 地面を這うスモーク、8: 炎の粒、10: 三日月。
         float2 q = pin.uv * 2.0f - 1.0f;
         float shape;
-        if (pin.extra.x > 5.5f)
+
+        if (pin.extra.x > 9.5f)
+        {
+            // 三日月: 丸から、右上へずらした丸をくり抜く。縁は少しぼかし、まわりにうっすら光の暈。
+            float disk = smoothstep(0.62f, 0.57f, length(q));
+            float cut = smoothstep(0.57f, 0.52f, length(q - float2(0.26f, 0.14f)));
+            float glow = exp(-dot(q, q) * 3.0f) * 0.12f;
+            shape = disk * (1.0f - cut) * 1.4f + glow;
+        }
+        else if (pin.extra.x > 7.5f)
+        {
+            // 炎の粒: 芯が明るく、まわりへ柔らかく広がる丸(重なって炎の柱になる)。
+            float r2 = dot(q, q);
+            shape = (exp(-r2 * 6.0f) * 1.2f + exp(-r2 * 2.0f) * 0.3f) * saturate(1.0f - r2);
+        }
+        else if (pin.extra.x > 6.5f)
+        {
+            // 地面を這うスモーク: 芯の無い、とても柔らかい丸の上半分だけ(粒の中心は床の近く。下半分は床に刺さるので消す)。
+            float r2 = dot(q, q);
+            shape = exp(-r2 * 2.5f) * saturate(1.0f - r2) * smoothstep(0.45f, 0.8f, pin.uv.y);
+        }
+        else if (pin.extra.x > 5.5f)
+
         {
             // 瘴気のもや: 芯の無い、ふんわり広がる丸(重なってもやになる)。
             float r2 = dot(q, q);

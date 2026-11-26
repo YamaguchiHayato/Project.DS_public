@@ -20,6 +20,9 @@ void nsK2EngineLow::RenderingEngine::Init()
 	// ※InitMainRenderTargetの後ならここでもOKです
 	InitMotionBlurSprite();
 
+	//被写界深度（モーションブラーの作業用バッファと書き戻しを使う）。
+	InitDepthOfField();
+
 	//ブルームの初期化。
 	m_bloom.Init(m_mainRenderingTarget);
 
@@ -184,6 +187,44 @@ void nsK2EngineLow::RenderingEngine::InitMotionBlurSprite()
 	m_copySprite.Init(copyData);
 }
 
+void nsK2EngineLow::RenderingEngine::InitDepthOfField()
+{
+	m_dofBlur[0].Init(&m_mainRenderingTarget.GetRenderTargetTexture());
+	m_dofBlur[1].Init(&m_dofBlur[0].GetBokeTexture());
+
+	SpriteInitData dofData;
+	dofData.m_width = g_graphicsEngine->GetFrameBufferWidth();
+	dofData.m_height = g_graphicsEngine->GetFrameBufferHeight();
+	dofData.m_fxFilePath = "Assets/shader/DepthOfField.fx";
+	dofData.m_vsEntryPointFunc = "VSMain";
+	dofData.m_psEntryPoinFunc = "PSMain";
+	dofData.m_textures[0] = &m_mainRenderingTarget.GetRenderTargetTexture();
+	dofData.m_textures[1] = &m_velocityRenderTarget.GetRenderTargetTexture();	// z にカメラからの距離
+	dofData.m_textures[2] = &m_dofBlur[0].GetBokeTexture();
+	dofData.m_textures[3] = &m_dofBlur[1].GetBokeTexture();
+	dofData.m_colorBufferFormat[0] = m_tempRenderTarget.GetColorBufferFormat();
+	m_dofSprite.Init(dofData);
+}
+
+void nsK2EngineLow::RenderingEngine::DepthOfFieldDraw(RenderContext& rc)
+{
+	// メインの絵をぼかす（1/2 → 1/4）。
+	m_dofBlur[0].ExecuteOnGPU(rc, 6.0f);
+	m_dofBlur[1].ExecuteOnGPU(rc, 6.0f);
+
+	// 距離に応じて混ぜた絵を作業用バッファへ描き、メインへ書き戻す（モーションブラーと同じ流れ）。
+	rc.WaitUntilToPossibleSetRenderTarget(m_tempRenderTarget);
+	rc.SetRenderTargetAndViewport(m_tempRenderTarget);
+	m_dofSprite.SetMulColor(m_dofParams);
+	m_dofSprite.Draw(rc);
+	rc.WaitUntilFinishDrawingToRenderTarget(m_tempRenderTarget);
+
+	rc.WaitUntilToPossibleSetRenderTarget(m_mainRenderingTarget);
+	rc.SetRenderTargetAndViewport(m_mainRenderingTarget);
+	m_copySprite.Draw(rc);
+	rc.WaitUntilFinishDrawingToRenderTarget(m_mainRenderingTarget);
+}
+
 void nsK2EngineLow::RenderingEngine::Execute(RenderContext& rc)
 {
 	//ライトカメラの更新。
@@ -220,6 +261,11 @@ void nsK2EngineLow::RenderingEngine::Execute(RenderContext& rc)
 
 	//ブルームの適用。
 	m_bloom.Render(rc, m_mainRenderingTarget);
+
+	//被写界深度（ブルームの後にかけて、光のにじみもぼかす）。
+	if (m_isDofEnabled) {
+		DepthOfFieldDraw(rc);
+	}
 
 	// ===========================================================
 	// ★ モーションブラー処理開始（isMotionBlurEnabled==false のとき丸ごとスキップ）

@@ -10,6 +10,7 @@
  *         自分の手元だけで変えたいときは、同じフォルダに winningLive.local.json を置く(.gitignore 済み)。
  *         このファイルを読んだあと、local に書いた項目だけを上書きする。dancers は書けば丸ごと置き換わる。
  *         local に "enabled": false と書くと local を丸ごと無視する(発表用に戻すときはこれだけ書き換える)。
+ *         新しい曲を足す手順・調べものと撮影の道具・曲のフォルダのひな形は Tools/live/(README.md)。
  *         リポジトリに入れない曲・モデル・モーションは Assets/local/ に置く(.gitignore 済み)。例:
  *           { "enabled": true, "music": { "path": "Assets/local/song.wav" }, "defaultModel": "Assets/local/models/a/a.pmx", "defaultMotion": "Assets/local/dance.vmd" }
  */
@@ -40,6 +41,32 @@
 		"model": ""
 	},
 
+	/*
+	 * ステージに置く小物(おばけ・かぼちゃなど、MV の飾り)。光は受けない(ステージと同じ)。画面の高さの4割より大きく映るときは隠す(カメラがすぐそばを通るときなど)。書けば(空の配列でも)丸ごと置き換わる。
+	 *   "model"    PMX のパス(曲の live.json なら、そのフォルダからの相対でも書ける)
+	 *   "position" 置く位置 [x, y, z](MMD の単位)   "scale" 大きさの倍率   "turn" 向き(度。0 で正面を向く)
+	 *   "start" / "end"  出す時間(曲の秒。end が 0 なら最後まで)   "fade" 出る時に膨らませる・消える時にしぼませる秒数
+	 *   "bob" ふわふわ上下する幅   "bobSpeed" 1秒に何往復   "sway" 左右に首を振る角度(度)
+	 *   "brightness" 明るさ   "glowMaterials" 光らせる材質の名前の並び   "glow" その明るさの倍率(1 を超えるとにじむ)
+	 *   "hideNear" 画面に大きく映りすぎたら隠すか(省略で true)。大きな画面など、大きく映ってよい小物は false
+	 * 小物の材質にも liveLight の stageScreens の映像が流れる(材質の名前で指す。大きな画面 screen.pmx の画面は "screen")。
+	 * 小物のモデルは Tools/live/makeprops.py で作れる(Assets/modelData/live/ の ghost.pmx・pumpkin.pmx・screen.pmx。かぼちゃの顔の材質は "glow")。
+	 * 例: { "model": "Assets/modelData/live/pumpkin.pmx", "position": [-20, 0, -8], "turn": 20, "start": 29.6, "end": 80.4, "glowMaterials": [ "glow" ], "glow": 2.5 }
+	 */
+	"props": [
+		/*
+		 * 発表用: ゾンビのゲームの勝利のライブなので、ハロウィンの飾りを添える(Tools/live/makeprops.py で作ったモデル。版権の素材は使っていない)。
+		 * 自動の並び(前から1・3・5…人の三角形)の外側の地面にかぼちゃ、左右と奥の上におばけを浮かせる。
+		 */
+		{ "model": "Assets/modelData/live/pumpkin.pmx", "position": [ -30, 0, 8 ],  "turn": 25,  "glowMaterials": [ "glow" ], "glow": 2.5 },
+		{ "model": "Assets/modelData/live/pumpkin.pmx", "position": [ 30, 0, 8 ],   "turn": -25, "glowMaterials": [ "glow" ], "glow": 2.5 },
+		{ "model": "Assets/modelData/live/pumpkin.pmx", "position": [ -52, 0, 32 ], "turn": 35,  "scale": 0.8, "glowMaterials": [ "glow" ], "glow": 2.5 },
+		{ "model": "Assets/modelData/live/pumpkin.pmx", "position": [ 52, 0, 32 ],  "turn": -35, "scale": 0.8, "glowMaterials": [ "glow" ], "glow": 2.5 },
+		{ "model": "Assets/modelData/live/ghost.pmx",   "position": [ -58, 20, 30 ], "turn": 25,  "bob": 1.5, "bobSpeed": 0.35, "sway": 15, "brightness": 0.9 },
+		{ "model": "Assets/modelData/live/ghost.pmx",   "position": [ 58, 23, 36 ],  "turn": -25, "bob": 1.5, "bobSpeed": 0.3,  "sway": 15, "brightness": 0.9 },
+		{ "model": "Assets/modelData/live/ghost.pmx",   "position": [ 0, 32, 80 ],   "bob": 1.2, "bobSpeed": 0.4,  "sway": 12, "brightness": 0.9, "scale": 1.2 }
+	],
+
 	"defaultModel":"Assets/modelData/title/player.pmx",        //! 既定のモデル(PMX)。
 	"defaultMotion": "Assets/modelData/title/Rabbit_Hole.vmd",  //! 既定の踊り(VMD)。
 	"defaultMotionFps": 30,                                     //! 踊りの VMD の1秒あたりのフレーム数。ふつうの MMD は 30、60fps 版の MMD で作ったものは 60。
@@ -51,6 +78,13 @@
 	/* カメラ。cameraMotion が空か読めなければ、全員が入る正面の固定カメラ。*/
 	"cameraMotion": "",                                         //! カメラの VMD。曲の時刻で動かす(位置・向き・画角)。
 	"cameraMotionFps": 0,                                       //! カメラの VMD の1秒あたりのフレーム数。0 なら defaultMotionFps と同じ。
+	/*
+	 * ある時間だけカメラをずらす。別のゲームのステージ用に作られたカメラが、置いたステージのモデルの床や壁の中に入るカットを逃がす。
+	 *   "start" / "end"  ずらす時間(踊りの時刻。秒)。カットの頭から終わりまでにすると、途中で絵が飛ばない
+	 *   "offset"         ずらす量 [x, y, z](MMD の単位)。カメラの位置と注視点を同じだけ動かす(向きは変えない)
+	 * 書けば(空の配列でも)丸ごと置き換わる。例 "cameraShifts": [ { "start": 62.17, "end": 65.10, "offset": [0, 7, 0] } ]
+	 */
+	"cameraShifts": [],
 
 	/* 位置が書かれていない人の並び。前から 1人・1+増分・1+増分×2…と後ろへ広がる列に並べる(増分2なら 1・3・5・7…)。*/
 	"formation": {
@@ -65,6 +99,15 @@
 		"path": "",                                             //! 曲(wav)。日本語を含まないパスにすること。
 		"volume": 1.0,                                          //! 音量(BGM の音量設定にさらに掛ける)。
 		"offset": 0.0                                           //! 曲の再生位置から踊りの時刻を引く秒数(曲の頭の無音ぶんを合わせる)。
+	},
+
+	/*
+	 * 幕開け。MV のように、曲の頭は黒い幕で隠しておき、blackUntil の時刻から fadeSecond かけて溶かして見せる。
+	 * 曲の頭に無音がある(MV より前の部分がある)曲で、MV の始まりに合わせる。
+	 */
+	"opening": {
+		"blackUntil": 0.3,                                      //! 幕を開け始める曲の時刻(秒)。0 なら幕は使わない。
+		"fadeSecond": 1.5                                       //! 幕を溶かす秒数。
 	},
 
 	/*

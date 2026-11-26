@@ -55,7 +55,7 @@ namespace nsK2EngineLow {
         {
             DirectX::XMFLOAT4X4 viewProj;
             DirectX::XMFLOAT4   camRight;   // xyz: カメラ右ベクトル
-            DirectX::XMFLOAT4   timeParams; // x: 時間
+            DirectX::XMFLOAT4   timeParams; // x: 時間, yzw: カメラの位置
         };
 
         struct QuadVertex { float pos[2]; float uv[2]; };

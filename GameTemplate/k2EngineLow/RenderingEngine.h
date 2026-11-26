@@ -115,6 +115,15 @@ namespace nsK2EngineLow {
 
 		Flashlight& GetFlashlight() { return m_flashlight; }
 
+		// 被写界深度（奥のぼけ）。ピントの距離より start 以上奥から ぼけ始め、さらに full 奥で最大になる（距離はカメラからのワールドの長さ）。
+		// PMX が速度RTの z にカメラからの距離を書くので、PMX の物だけ距離が分かる（何も描かれていない所はいちばん奥とみなす）。
+		// strength は最大のぼけの濃さ（0〜1）。enabled が false なら何もしない。毎フレーム設定してよい。
+		void SetDepthOfField(bool enabled, float focus, float start, float full, float strength)
+		{
+			m_isDofEnabled = enabled;
+			m_dofParams = { focus, start, full, strength };
+		}
+
 		// 3D画面の明るさを設定する。UIと文字には掛からない。
 		void SetSceneBrightness(float brightness)
 		{
@@ -126,6 +135,8 @@ namespace nsK2EngineLow {
 		void Init2DSprite();
 		void InitFinalSprite();
 		void InitMotionBlurSprite();
+		void InitDepthOfField();
+		void DepthOfFieldDraw(RenderContext& rc);
 		//モデルの描画。
 		void ModelDraw(RenderContext& rc);
 		void SpriteFontDraw(RenderContext& rc);
@@ -159,6 +170,12 @@ namespace nsK2EngineLow {
 		RenderTarget m_tempRenderTarget; // 作業用バッファ
 		Sprite m_motionBlurSprite;       // ブラー描画用
 		Sprite m_copySprite;             // 書き戻し用
+
+		// 被写界深度（SetDepthOfField）
+		bool m_isDofEnabled = false;
+		Vector4 m_dofParams = { 50.0f, 10.0f, 80.0f, 1.0f };	// ピントの距離, ぼけ始める奥行き, 最大になる奥行き, 濃さ
+		GaussianBlur m_dofBlur[2];       // メインの絵を、1/2 と 1/4 にぼかしたもの
+		Sprite m_dofSprite;              // 距離に応じて、くっきりとぼけを混ぜる
 
 		Flashlight m_flashlight;
 	};

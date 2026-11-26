@@ -83,6 +83,17 @@ namespace nsApp
 		}
 
 
+		void LiveCameraMotion::AddShift(float fStartSecond, float fEndSecond, const float afOffset[3])
+		{
+			Shift stShift;
+			stShift.fStartSecond = fStartSecond;
+			stShift.fEndSecond = fEndSecond;
+			for (int i = 0; i < 3; i++)
+				stShift.afOffset[i] = afOffset[i];
+			vecShifts_.push_back(stShift);
+		}
+
+
 		void LiveCameraMotion::Apply(float fSecond) const
 		{
 			if (vecKeys_.empty())
@@ -125,7 +136,15 @@ namespace nsApp
 			const Vector3 vForward = Rotate(0.0f, 0.0f, 1.0f);
 			const Vector3 vUp = Rotate(0.0f, 1.0f, 0.0f);
 
-			const Vector3 vEye = vInterest + vOffset;
+			/* ずらす時間に入っていれば、位置と注視点を同じだけ動かす(向きは変えない)。*/
+			Vector3 vShift = Vector3::Zero;
+			for (const Shift& stShift : vecShifts_)
+			{
+				if (fSecond >= stShift.fStartSecond && fSecond < stShift.fEndSecond)
+					vShift += Vector3(stShift.afOffset[0], stShift.afOffset[1], stShift.afOffset[2]);
+			}
+
+			const Vector3 vEye = vInterest + vOffset + vShift;
 			g_camera3D->SetPosition(vEye);
 			g_camera3D->SetTarget(vEye + vForward);
 			g_camera3D->SetUp(vUp);
