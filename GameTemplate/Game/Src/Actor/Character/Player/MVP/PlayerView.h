@@ -25,7 +25,7 @@ namespace nsApp
 		public:
 			/* コンストラクタとデストラクタ。*/
 			PlayerView() = default;
-			virtual ~PlayerView() = default;
+			virtual ~PlayerView();
 
 
 		public:
@@ -175,6 +175,22 @@ namespace nsApp
 			void LoadDualWeaponModelIfNeeded(nsWeapon::Weapon* pWeapon);
 
 			/**
+			 * @brief 手に持っている銃の光(リムライト)を決める。
+			 * @details 二丁持ちになった瞬間は紫の光で包んでちらつかせ、二丁拳銃を持っている間は縁をうっすら紫に脈打たせる。
+			 *          それ以外の銃は光らせない。PresentWeapon の最後に呼ぶ。
+			 */
+			void UpdateDualWeaponGlow();
+
+			/**
+			 * @brief 二丁拳銃の銃口から、紫の瘴気のもやを立ちのぼらせる。
+			 * @details 粒はライブの特効と同じ StageLightRender(EFFECT_SMOKE)で描く。二丁拳銃のときだけ描画エンジンへ登録し、
+			 *          変身の瞬間は濃く、持っている間は薄く出す。UpdateDualWeaponGlow から呼ぶ。
+			 * @param bIsDual       二丁拳銃を持っているか。
+			 * @param fTransformRate 変身の演出の強さ(0〜1。Player::GetDualGlowRate)。
+			 */
+			void UpdateCursedSmoke(bool bIsDual, float fTransformRate);
+
+			/**
 			 * @brief 自分の視点用に、銃を画面手前のビューモデルとして配置する。
 			 * @details 移設元: Player::UpdateViewWeaponModel。
 			 *          一人称の腕(PlayerViewModel)を読み込めなかったときだけ使う(銃だけが画面に浮く)。
@@ -285,6 +301,11 @@ namespace nsApp
 			ModelRender dualWeaponModel_;			//! 左手に持つ銃のモデル。
 			bool bDualWeaponModelLoaded_ = false;	//! 左手ぶんを読み込み済みか。
 			bool bDrawDualWeapon_ = false;			//! このフレーム、左手ぶんを描くか。
+			float fDualGlowTime_ = 0.0f;			//! 二丁拳銃の光を脈打たせ、ちらつかせるための時刻(秒)。
+			StageLightRender stCursedSmoke_;		//! 二丁拳銃から立ちのぼる瘴気のもや(ライブの特効と同じ粒の仕組み。背景・床・ビームは描かない)。
+			std::vector<StageLightRender::Emitter> vecSmokeEmitters_;	//! もやの発生源(両手の銃口)。
+			bool bIsSmokeInited_ = false;			//! もやの描画を初期化したか。
+			bool bIsSmokeRegistered_ = false;		//! もやを描画エンジンへ登録しているか(二丁拳銃のときだけ)。
 
 			PlayerViewModel viewModel_;				//! 一人称で見える腕(MMDモデル)。読み込めなければ銃だけを画面に出す。
 			bool isModelsBound_ = false; //! BindModels 済みか。

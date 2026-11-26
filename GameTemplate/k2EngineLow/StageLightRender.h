@@ -49,12 +49,14 @@ namespace nsK2EngineLow {
                                                         //   position: 根元, extent.x: 枝の広がり, extent.y: 高さ, extent.z: 形（0: 落葉樹, 1: 円錐のツリー）
         static constexpr float EFFECT_SMOKE = 6.0f;     // 瘴気のもや（extent の箱の中から湧いて、ゆらゆら立ちのぼりながら広がって薄れる柔らかい粒）
                                                         //   params.z: 立ちのぼる速さ, duration: 湧かせ続ける秒数。position を毎フレーム動かすと、もやも一緒に動く
+
         static constexpr float EFFECT_FOG = 7.0f;       // 地面を這うスモーク（extent の箱の中に、床から上だけ見える大きな柔らかい粒がゆっくり流れて入れ替わる。
                                                         //   始まった時にはもう立ち込めている。params.z: 流れる速さ, launch.xyz: 流れる向き, duration: 立ち込めている秒数）
         static constexpr float EFFECT_FLAME = 8.0f;     // 炎の柱（extent の床から、炎の粒が勢いよく立ちのぼって細くなりながら消える。params.z: 立ちのぼる速さ, duration: 噴き出す秒数）
         static constexpr float EFFECT_FALL = 9.0f;      // 光の滝（extent の箱の上から、尾を引く光の粒が真下へ流れ落ち続ける。始まった時にはもう流れている。
                                                         //   params.z: 落ちる速さ, params.w: 粒の太さ, duration: 流し続ける秒数）
         static constexpr float EFFECT_MOON = 10.0f;     // 三日月（position に、カメラを向く三日月を1つ。params.w: 大きさ, duration: 出している秒数）
+
         static constexpr int PARTICLES_PER_EMITTER = 1024;  // 発生源1つあたりの粒の最大数
         static constexpr int MAX_EMITTERS = 32;             // 一度に出せる発生源の数
 

@@ -120,6 +120,7 @@ PSOutput PSMain(PSInput pin)
         // 7: 地面を這うスモーク、8: 炎の粒、10: 三日月。
         float2 q = pin.uv * 2.0f - 1.0f;
         float shape;
+
         if (pin.extra.x > 9.5f)
         {
             // 三日月: 丸から、右上へずらした丸をくり抜く。縁は少しぼかし、まわりにうっすら光の暈。
@@ -141,6 +142,7 @@ PSOutput PSMain(PSInput pin)
             shape = exp(-r2 * 2.5f) * saturate(1.0f - r2) * smoothstep(0.45f, 0.8f, pin.uv.y);
         }
         else if (pin.extra.x > 5.5f)
+
         {
             // 瘴気のもや: 芯の無い、ふんわり広がる丸(重なってもやになる)。
             float r2 = dot(q, q);

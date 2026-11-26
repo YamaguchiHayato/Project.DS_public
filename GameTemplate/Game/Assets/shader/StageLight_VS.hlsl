@@ -80,6 +80,7 @@ static const float SMOKE_LIFE = 1.4f;             // 1粒が湧いてから消�
 static const float SMOKE_SWAY = 2.5f;             // 立ちのぼりながら横へゆらぐ幅(上ほど大きく揺れる)
 static const float SMOKE_GROW = 2.2f;             // 消えるまでに大きくなる倍率(湧いた時の大きさに足す)
 
+
 /* 地面を這うスモーク。*/
 static const float FOG_LIFE = 7.0f;               // 1粒が現れてから消えるまでの秒数(粒ごとに 0.7〜1.3 倍)
 static const float FOG_SWAY = 1.5f;               // ゆらぐ幅
@@ -207,6 +208,7 @@ VSOutput VSMain(VSInput vin)
         float3 axisB;   // 四角形の縦
         float3 color;
         float bright;
+
 
         if (kind == 10)
         {
@@ -341,6 +343,7 @@ VSOutput VSMain(VSInput vin)
             o.extra = float4(7.0f, 0.0f, 0.0f, 0.0f);
         }
         else if (kind == 6)
+
         {
             // 瘴気のもや: extent の箱の中から湧いて、ゆらゆら立ちのぼりながら広がって薄れ、消えるたびに湧き直す柔らかい粒。
             // params.z は立ちのぼる速さ。duration を過ぎてから湧く粒は出さない(今出ている粒は消えきる)。

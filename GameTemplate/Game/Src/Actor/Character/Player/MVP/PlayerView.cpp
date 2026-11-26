@@ -20,6 +20,42 @@ namespace
 	const float SPRINT_LOWER_DOWN = 18.0f;		//! スプリント中に銃を下げる距離。
 	const float ADS_ROLL_ANGLE = 1.5708f;		//! 覗き込み時に銃を倒す角度(ラジアン。約90度)。視界を塞がないよう横倒しにする。
 	const int HAND_BONE_NAME_MAX = 128;			//! ボーン名をワイド文字列へ変換するときの長さの上限。
+
+	/*
+	 * 二丁拳銃は「禁忌の武器」。変身の瞬間は紫の瘴気のような光に包まれて不規則にちらつき、
+	 * 持っている間も縁がうっすら紫に脈打つ(白や金の光だと聖なる武器・金メッキに見えた)。
+	 */
+	const float DUAL_GLOW_STRENGTH = 4.0f;		//! 変身の瞬間に銃を包む光の強さ(一番強いとき)。
+	const float DUAL_GLOW_POWER = 1.0f;			//! その光の絞り(小さいほど銃全体を包む)。
+	const Vector3 DUAL_GLOW_COLOR = { 0.62f, 0.12f, 1.0f };	//! その光の色(紫)。
+	const float DUAL_AURA_STRENGTH = 0.35f;		//! 二丁拳銃を持っている間の、縁の光の強さ(脈打つ一番強いとき)。0.9 では銃全体が紫に見え、変身の瞬間と見分けがつかなかった。
+	const float DUAL_AURA_POWER = 4.0f;			//! その光の絞り(縁だけを光らせる。2.5 では広がりすぎた)。
+	const float DUAL_AURA_PULSE_SPEED = 2.4f;	//! その光がゆっくり脈打つ速さ(ラジアン/秒)。
+
+	/* 二丁拳銃の銃口から立ちのぼる瘴気のもや(StageLightRender の EFFECT_SMOKE)。*/
+	const float SMOKE_MARGIN = 1.2f;					//! 湧く範囲の余裕(銃の中心から銃口までを包む箱に、各方向へ足す)。
+	const float SMOKE_RISE_SPEED = 9.0f;				//! 立ちのぼる速さ。
+	const float SMOKE_SIZE = 2.6f;						//! 湧いた時の粒の大きさ(上へ行くほど広がる)。
+	const float SMOKE_IDLE_COUNT = 60.0f;				//! 持っている間の粒の数(銃1丁あたり。銃全体から湧くので、銃口だけのときより多め)。
+	const float SMOKE_TRANSFORM_COUNT = 240.0f;			//! 変身の瞬間の粒の数。
+	const float SMOKE_IDLE_BRIGHT = 0.35f;				//! 持っている間の明るさ。
+	const float SMOKE_TRANSFORM_BRIGHT = 1.2f;			//! 変身の瞬間の明るさ。
+	const DirectX::XMFLOAT3 SMOKE_COLOR_A = { 0.55f, 0.15f, 0.95f };	//! もやの色1(紫)。
+	const DirectX::XMFLOAT3 SMOKE_COLOR_B = { 0.25f, 0.04f, 0.45f };	//! もやの色2(暗い紫)。粒ごとに混ぜる。
+	const float SMOKE_ENDLESS = 1.0e6f;					//! 湧かせ続ける秒数(実質ずっと)。
+
+	/**
+	 * @brief 呪いっぽい不規則なちらつき(0〜1)。周期の揃わない波を重ねて、ときどき大きく落とす。
+	 * @param fTime 時刻(秒)。
+	 */
+	float CursedFlicker(float fTime)
+	{
+		float fValue = 0.6f + 0.2f * sinf(fTime * 23.0f) + 0.12f * sinf(fTime * 37.3f + 1.7f) + 0.08f * sinf(fTime * 61.1f + 0.4f);
+		/* ときどき、ふっと光が抜ける。*/
+		if (sinf(fTime * 5.3f) + sinf(fTime * 8.9f + 2.1f) > 1.6f)
+			fValue *= 0.25f;
+		return (std::max)(0.0f, (std::min)(1.0f, fValue));
+	}
 }
 
 
@@ -27,6 +63,14 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		PlayerView::~PlayerView()
+		{
+			/* 瘴気のもやを描画エンジンに残さない(消えたオブジェクトを描こうとして落ちないように)。*/
+			if (bIsSmokeRegistered_)
+				g_renderingEngine->SetStageLightObject(nullptr);
+		}
+
+
 		void PlayerView::BindModels(const nsData::PlayerStatus& status, const Vector3& vPosition)
 		{
 			if (isModelsBound_)
@@ -190,6 +234,115 @@ namespace nsApp
 				UpdateArmsWeaponModel(pPlayer_->GetWeaponInventory().GetCurrentWeapon(), static_cast<int>(pPlayer_->GetEquippedType()));
 			else
 				UpdateViewWeaponModel(pPlayer_->GetWeaponInventory().GetCurrentWeapon(), static_cast<int>(pPlayer_->GetEquippedType()));
+
+			UpdateDualWeaponGlow();
+		}
+
+
+		void PlayerView::UpdateDualWeaponGlow()
+		{
+			fDualGlowTime_ += g_gameTime->GetFrameDeltaTime();
+			ModelRender& stRightModel = weaponModels_[static_cast<int>(pPlayer_->GetEquippedType())];
+
+			/*
+			 * 二丁持ちになった瞬間(変身)は、銃を紫の瘴気のような光で包み、不規則にちらつかせる。
+			 * 画面が紫がかった黒に沈んで戻ったあと、光と一緒に消える(時間割りは Player が持つ)。
+			 */
+			const float fTransform = pPlayer_->GetDualGlowRate();
+			const nsWeapon::Weapon* pWeapon = pPlayer_->GetWeaponInventory().GetCurrentWeapon();
+			const bool bIsDual = pWeapon != nullptr && pWeapon->IsDualWield();
+
+			/* 銃口から立ちのぼる瘴気のもや(二丁拳銃のときだけ)。*/
+			UpdateCursedSmoke(bIsDual, fTransform);
+
+			if (fTransform > 0.0f)
+			{
+				const float fStrength = DUAL_GLOW_STRENGTH * fTransform * (0.45f + 0.55f * CursedFlicker(fDualGlowTime_));
+				stRightModel.SetRimLight(fStrength, DUAL_GLOW_POWER, DUAL_GLOW_COLOR);
+				if (bDualWeaponModelLoaded_)
+					dualWeaponModel_.SetRimLight(fStrength, DUAL_GLOW_POWER, DUAL_GLOW_COLOR);
+				return;
+			}
+
+			/* 二丁拳銃を持っている間は、縁がうっすら紫にゆっくり脈打ち、ときどきちらつく。*/
+			if (bIsDual)
+			{
+				const float fPulse = 0.55f + 0.45f * sinf(fDualGlowTime_ * DUAL_AURA_PULSE_SPEED);
+				const float fStrength = DUAL_AURA_STRENGTH * fPulse * (0.6f + 0.4f * CursedFlicker(fDualGlowTime_ * 0.7f));
+				stRightModel.SetRimLight(fStrength, DUAL_AURA_POWER, DUAL_GLOW_COLOR);
+				if (bDualWeaponModelLoaded_)
+					dualWeaponModel_.SetRimLight(fStrength, DUAL_AURA_POWER, DUAL_GLOW_COLOR);
+				return;
+			}
+
+			/* それ以外の銃は光らせない(リムライト無し)。*/
+			stRightModel.SetRimLight(0.0f, 1.0f, Vector3::Zero);
+			if (bDualWeaponModelLoaded_)
+				dualWeaponModel_.SetRimLight(0.0f, 1.0f, Vector3::Zero);
+		}
+
+
+		void PlayerView::UpdateCursedSmoke(bool bIsDual, float fTransformRate)
+		{
+			/* 二丁拳銃でなければ描かない(描画エンジンからも外す。ライブなど、ほかの所が同じ口を使えるように)。*/
+			if (!bIsDual)
+			{
+				if (bIsSmokeRegistered_)
+				{
+					g_renderingEngine->SetStageLightObject(nullptr);
+					bIsSmokeRegistered_ = false;
+				}
+				return;
+			}
+
+			/* 初めて二丁拳銃になったときに、粒の描画を用意する。背景・床・LED ウォール・ビームは描かない。*/
+			if (!bIsSmokeInited_)
+			{
+				RenderTarget& stMainRenderTarget = g_renderingEngine->GetMainRenderTarget();
+				if (!stCursedSmoke_.Init(1, stMainRenderTarget.GetColorBufferFormat(), stMainRenderTarget.GetDepthBufferFormat()))
+					return;
+				StageLightRender::Settings& stSettings = stCursedSmoke_.GetSettings();
+				stSettings.drawBackdrop = false;
+				stSettings.drawFloor = false;
+				stSettings.drawWall = false;
+				stSettings.poolIntensity = 0.0f;
+				bIsSmokeInited_ = true;
+			}
+			if (!bIsSmokeRegistered_)
+			{
+				g_renderingEngine->SetStageLightObject(&stCursedSmoke_);
+				bIsSmokeRegistered_ = true;
+			}
+			stCursedSmoke_.SetTime(fDualGlowTime_);
+
+			/*
+			 * 両手の銃全体から湧かせる(銃の中心を真ん中に、銃口までの距離ぶん各方向へ広げた箱。握りから銃口までが入る)。
+			 * 変身の瞬間は濃く、持っている間は薄く。左の銃をまだ出していない間は右だけ。
+			 */
+			const float fCount = SMOKE_IDLE_COUNT + (SMOKE_TRANSFORM_COUNT - SMOKE_IDLE_COUNT) * fTransformRate;
+			const float fBright = SMOKE_IDLE_BRIGHT + (SMOKE_TRANSFORM_BRIGHT - SMOKE_IDLE_BRIGHT) * fTransformRate;
+			vecSmokeEmitters_.clear();
+			for (int i = 0; i < 2; i++)
+			{
+				if (i == 1 && pPlayer_->IsDualSwapHidden())
+					continue;
+
+				Vector3 vMuzzle;
+				if (i >= viewModel_.GetGunCount() || !GetMuzzlePosition(i, vMuzzle))
+					continue;
+				const Vector3& vGunCenter = viewModel_.GetGunPosition(i);
+
+				StageLightRender::Emitter stEmitter;
+				stEmitter.position = { vGunCenter.x, vGunCenter.y, vGunCenter.z };
+				stEmitter.startTime = 0.0f;
+				stEmitter.extent = { fabsf(vMuzzle.x - vGunCenter.x) + SMOKE_MARGIN, fabsf(vMuzzle.y - vGunCenter.y) + SMOKE_MARGIN, fabsf(vMuzzle.z - vGunCenter.z) + SMOKE_MARGIN };
+				stEmitter.duration = SMOKE_ENDLESS;
+				stEmitter.colorA = { SMOKE_COLOR_A.x, SMOKE_COLOR_A.y, SMOKE_COLOR_A.z, fBright };
+				stEmitter.colorB = { SMOKE_COLOR_B.x, SMOKE_COLOR_B.y, SMOKE_COLOR_B.z, static_cast<float>(i + 1) };
+				stEmitter.params = { StageLightRender::EFFECT_SMOKE, fCount, SMOKE_RISE_SPEED, SMOKE_SIZE };
+				vecSmokeEmitters_.push_back(stEmitter);
+			}
+			stCursedSmoke_.SetEmitters(vecSmokeEmitters_);
 		}
 
 
@@ -242,8 +395,8 @@ namespace nsApp
 			if (weaponModelLoaded_[static_cast<int>(pPlayer_->GetEquippedType())])
 				weaponModels_[static_cast<int>(pPlayer_->GetEquippedType())].Draw(rc);
 
-			/* 二丁持ちのときは左手ぶんも描く。*/
-			if (bDrawDualWeapon_ && bDualWeaponModelLoaded_)
+			/* 二丁持ちのときは左手ぶんも描く。二丁持ちになった瞬間の演出で、画面が沈みきるまでは出さない(闇の中で二丁に変わる)。*/
+			if (bDrawDualWeapon_ && bDualWeaponModelLoaded_ && !pPlayer_->IsDualSwapHidden())
 				dualWeaponModel_.Draw(rc);
 		}
 

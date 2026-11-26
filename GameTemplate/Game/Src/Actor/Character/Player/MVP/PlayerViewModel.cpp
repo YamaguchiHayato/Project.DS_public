@@ -47,6 +47,7 @@ namespace
 	const float SPRINT_LOWER_IN = 2.0f;				//! 走っている間に銃を内側へ寄せる距離。
 	const float DEPLOY_LOWER_DEGREE = 50.0f;		//! 持ち替えた直後に銃口を下げている角度(度)。
 	const float DEPLOY_LOWER_DOWN = 22.0f;			//! 持ち替えた直後に銃を下げている距離。
+	const float DUAL_SWAP_LEFT_DOWN = 45.0f;		//! 二丁持ちになった瞬間の演出で、左の銃を出すまで左手を下げておく距離(画面の外へ逃がす)。
 	const float KICK_PITCH_PER_UNIT = 0.7f;			//! 撃ったときの跳ね上がり(キックバック1あたりの角度、度)。
 	const float KICK_BACK_RATE = 0.6f;				//! 撃ったときに銃が手前へ下がる量(キックバックに対する割合)。
 	const float ADS_KICK_RATE = 0.4f;				//! 覗き込み中の跳ね上がりの割合。
@@ -508,7 +509,16 @@ namespace nsApp
 				BuildGunPlacement(stHold, stView, -1.0f, vLeftPosition, qLeftRotation);
 				const XMVECTOR vGrip = XMVectorSet(-stView.afGripRight_[0], stView.afGripRight_[1], stView.afGripRight_[2], 0.0f);
 				const XMVECTOR qHand = XMQuaternionNormalize(XMQuaternionMultiply(aqVpdWrist[1], FlipRotation(qLeftRotation)));
-				const XMVECTOR vAnchor = ToModel(XMVectorAdd(vLeftPosition, XMVector3Rotate(vGrip, qLeftRotation)));
+				XMVECTOR vLeftHand = XMVectorAdd(vLeftPosition, XMVector3Rotate(vGrip, qLeftRotation));
+
+				/*
+				 * 二丁持ちになった瞬間の演出で、画面が沈みきるまでは左の銃を出さない(PlayerView)。
+				 * そのあいだ左手だけが銃を握る形で浮いて見えないよう、画面の下へ下げて外へ逃がしておく。
+				 */
+				if (pPlayer_->IsDualSwapHidden())
+					vLeftHand = XMVectorAdd(vLeftHand, XMVectorSet(0.0f, -DUAL_SWAP_LEFT_DOWN, 0.0f, 0.0f));
+
+				const XMVECTOR vAnchor = ToModel(vLeftHand);
 				SolveArm(astArm_[1], CalcWristTarget(astArm_[1], vAnchor, qHand, stHold.fRightGripDepth_), qHand, avPole[1]);
 
 				avGunPosition_[1] = StoreVector3(vLeftPosition);

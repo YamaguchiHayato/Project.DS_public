@@ -816,6 +816,29 @@ namespace nsApp
 			{
 				return bIsHealing_;
 			}
+
+			/*
+			 * 二丁持ちになった瞬間の演出(約1秒)。今の銃が紫の瘴気のような光に包まれ → 画面が紫がかった黒に沈み → 戻ると二丁拳銃になっている(禁忌の武器)。
+			 * 時間割りは Player.cpp の kDual* に1か所で持ち、銃の光(PlayerView)と画面を沈める幕(InGameHud)はここを読む。
+			 */
+
+			/**
+			 * @brief 銃を包む光の強さ。光に包まれていき、画面が沈んで戻ったあとに消えていく。
+			 * @return 0〜1。演出中でなければ 0。
+			 */
+			float GetDualGlowRate() const;
+
+			/**
+			 * @brief 画面全体を紫がかった黒に沈める濃さ。銃が光に包まれきった所で一番濃くなり、そのあと引いていく。
+			 * @return 0〜1。演出中でなければ 0。
+			 */
+			float GetDualFlashRate() const;
+
+			/**
+			 * @brief 左手の銃をまだ隠しておくか(画面が沈みきるまでは1丁のまま見せ、闇の中で二丁に変わる)。
+			 * @return 隠すなら true。
+			 */
+			bool IsDualSwapHidden() const;
 	
 			/**
 			 * @brief 行動不能(ダウンまたは死亡)かどうか。
@@ -1388,6 +1411,7 @@ namespace nsApp
 			int iMedkitCount_ = 0;					//! 所持回復アイテム数(開始時の数はステータス表から入れる)。
 			int iPipeBombCount_ = 0;				//! 所持しているパイプ爆弾の数(開始時の数はステータス表から入れる)。
 			nsEvent::EventBus* pEventBus_ = nullptr; //! イベント発行先(生成時にFindGOで取得。無ければ発行しない)。
+			float fDualTransformTime_ = -1.0f;		//! 二丁持ちになった瞬間の演出が始まってからの時間(秒)。演出中でなければ負。
 		};
 	}
 }
