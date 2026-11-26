@@ -54,8 +54,27 @@ namespace nsK2EngineLow {
 
 	void SoundSource::Play(bool isLoop)
 	{
+		Play(isLoop, 0.0f);
+	}
+
+	void SoundSource::Play(bool isLoop, float startSecond)
+	{
 		if (m_isAvailable == false) {
 			return;
+		}
+		if (!m_isPlaying) {
+			// 始める位置をサンプルの数にする（曲の長さを超えないように）。
+			const WAVEFORMATEX* format = m_waveFile->GetFormat();
+			m_startSecond = 0.0f;
+			m_playBeginSample = 0;
+			if (format != nullptr && format->nSamplesPerSec > 0 && format->nBlockAlign > 0 && startSecond > 0.0f) {
+				const unsigned int totalSamples = m_waveFile->GetSize() / format->nBlockAlign;
+				const unsigned int begin = static_cast<unsigned int>(startSecond * format->nSamplesPerSec);
+				if (begin < totalSamples) {
+					m_playBeginSample = begin;
+					m_startSecond = static_cast<float>(begin) / static_cast<float>(format->nSamplesPerSec);
+				}
+			}
 		}
 		if (m_isPlaying) {
 			//再生中のものを再開する。
@@ -85,6 +104,7 @@ namespace nsK2EngineLow {
 		buffer.pAudioData = (BYTE*)buff;
 		buffer.Flags = XAUDIO2_END_OF_STREAM;  // tell the source voice not to expect any data after this buffer
 		buffer.AudioBytes = bufferSize;
+		buffer.PlayBegin = m_playBeginSample;	// 途中から再生するときの始まり（サンプル）。0 なら頭から
 		if (m_sourceVoice != nullptr && bufferSize > 0) {
 			//再生開始。
 			if (FAILED(m_sourceVoice->SubmitSourceBuffer(&buffer))) {

@@ -2,6 +2,7 @@
 #include "WinningLiveScene.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/InputObserver.h"
+#include "Src/System/AnyKeyInput.h"
 #include "Src/Scene/Live/LiveTransition.h"
 #include <cmath>
 #include <unordered_map>
@@ -45,6 +46,13 @@ namespace
 	const Vector4 vGuideColor_ = { 0.85f, 0.85f, 0.85f, 1.0f };	//! 操作ガイドと読み込み中の表示の色。
 
 	const float fInputGuardTime_ = 0.4f;	//! 入力を受け付けるまでの猶予(秒)。
+	/*
+	 * 見出し(WINNING LIVE)と操作ガイド(ENTER でタイトルへ)は、ライブの絵を邪魔しないよう最初は隠しておく。
+	 * どれかキーを押したら出し、何も押さずに fOverlayShowSecond_ たったら薄れて消える。
+	 */
+	const float fOverlayShowSecond_ = 4.0f;	//! 押してから出しておく秒数。
+	const float fOverlayFadeSecond_ = 0.4f;	//! 出る・消えるのにかける秒数。
+	const Vector4 vFontShadowColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };	//! 文字の影の色(濃さは文字に合わせる)。
 
 	/* 終演と暗転。*/
 	const float fEndingLiftRate_ = 0.6f;		//! 引いた先で、カメラをさらに持ち上げる高さ(背丈に対する倍率)。会場全体を見下ろす。
@@ -219,21 +227,73 @@ namespace nsApp
 			/* リザルトで押した Enter で即抜けしないよう、少しの間は受け付けない。読み込み中でも抜けられる。抜けるときも暗転を挟む。*/
 			fInputGuardTimer_ += fDeltaTime;
 			const bool bIsTransitioning = FindGO<LiveTransition>(LiveTransition::sObjectName_) != nullptr;
-			const bool bIsSkip = (fInputGuardTimer_ >= fInputGuardTime_) && !bIsTransitioning
+			const bool bIsInputReady = (fInputGuardTimer_ >= fInputGuardTime_) && !bIsTransitioning;
+
+			/*
+			 * Enter でタイトルへ抜けるのは、操作ガイドが出ているときだけ。
+			 * 隠れている間に押したキー(Enter も)は、文字を出すだけにする(うっかり抜けないように)。
+			 */
+			const bool bIsOverlayShown = fOverlayShowTimer_ > 0.0f;
+			const bool bIsSkip = bIsInputReady && bIsOverlayShown
 				&& nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm);
 			if (bIsSkip && enPhase_ != EnPhase::FadeOut && enPhase_ != EnPhase::Leaving)
 				BeginFadeOut();
+
+			const bool bIsAnyKeyPress = nsSystem::IsAnyKeyPress();
+			const bool bIsAnyKeyTrigger = bIsInputReady && bIsAnyKeyPress && !bWasAnyKeyPress_;
+			bWasAnyKeyPress_ = bIsAnyKeyPress;
+			UpdateOverlay(bIsAnyKeyTrigger, fDeltaTime);
+		}
+
+
+		void WinningLiveScene::UpdateOverlay(bool bIsAnyKeyTrigger, float fDeltaTime)
+		{
+			/* 押したら出しておく時間を数え直す。押さなければ減っていき、0 になったら薄れて消える。*/
+			if (bIsAnyKeyTrigger)
+				fOverlayShowTimer_ = fOverlayShowSecond_;
+			else
+				fOverlayShowTimer_ = (std::max)(0.0f, fOverlayShowTimer_ - fDeltaTime);
+
+			const float fTarget = (fOverlayShowTimer_ > 0.0f) ? 1.0f : 0.0f;
+			const float fStep = (fOverlayFadeSecond_ > 0.0f) ? fDeltaTime / fOverlayFadeSecond_ : 1.0f;
+			if (fOverlayAlpha_ < fTarget)
+				fOverlayAlpha_ = (std::min)(fTarget, fOverlayAlpha_ + fStep);
+			else
+				fOverlayAlpha_ = (std::max)(fTarget, fOverlayAlpha_ - fStep);
+
+			/* 文字と影の濃さを合わせる(影だけ残って黒い文字が見えないように)。*/
+			Vector4 vTitleColor = vTitleColor_;
+			vTitleColor.w *= fOverlayAlpha_;
+			stTitleFont_.SetColor(vTitleColor);
+			Vector4 vGuideColor = vGuideColor_;
+			vGuideColor.w *= fOverlayAlpha_;
+			stGuideFont_.SetColor(vGuideColor);
+			Vector4 vShadowColor = vFontShadowColor_;
+			vShadowColor.w *= fOverlayAlpha_;
+			stTitleFont_.SetShadowParam(true, 0.0f, vShadowColor);
+			stGuideFont_.SetShadowParam(true, 0.0f, vShadowColor);
 		}
 
 
 		void WinningLiveScene::Render(RenderContext& rc)
 		{
-			/* 踊り手は描画エンジンの専用パスが描く。ここでは文字と暗転の幕を描く(幕は文字ごと暗くするので最後)。*/
-			stTitleFont_.Draw(rc);
-			stGuideFont_.Draw(rc);
+			/*
+			 * 踊り手は描画エンジンの専用パスが描く。ここでは文字と暗転の幕を描く。
+			 * 見出しと操作ガイドは、出ているときだけ描く(最初は隠してある)。
+			 * ライブ中の幕(幕開け)は文字の下に敷き、真っ黒な間に押しても文字が見えるようにする。
+			 * 抜けるときの暗転は文字ごと暗くするので、文字の上に重ねる。
+			 */
 			if (enPhase_ == EnPhase::Loading)
 				stLoadingFont_.Draw(rc);
-			if (fFadeAlpha_ > 0.0f)
+			const bool bIsCurtainUnderText = enPhase_ == EnPhase::Live;
+			if (bIsCurtainUnderText && fFadeAlpha_ > 0.0f)
+				stFadeSprite_.Draw(rc);
+			if (fOverlayAlpha_ > 0.0f)
+			{
+				stTitleFont_.Draw(rc);
+				stGuideFont_.Draw(rc);
+			}
+			if (!bIsCurtainUnderText && fFadeAlpha_ > 0.0f)
 				stFadeSprite_.Draw(rc);
 		}
 
@@ -359,7 +419,7 @@ namespace nsApp
 		void WinningLiveScene::StartLive()
 		{
 			enPhase_ = EnPhase::Live;
-			fLiveSecond_ = 0.0f;
+			fLiveSecond_ = stStatus_.fStartSecond_;	/* 曲の頭を飛ばす曲は、その時刻から始める。*/
 			UpdateOpening();	/* 幕開けの幕を使う曲は、最初のフレームから隠しておく。*/
 
 			/* 照明を組む。踊り手は照明の色の光を受けるようにする。ライブの長さは曲か、いちばん長い踊り。*/
@@ -376,7 +436,7 @@ namespace nsApp
 				pMusic_ = NewGO<SoundSource>(0, "winningLiveMusic");
 				pMusic_->Init(iMusicWaveNumber_);
 				SetSoundRate(1.0f, 1.0f);
-				pMusic_->Play(false);
+				pMusic_->Play(false, stStatus_.fStartSecond_);
 				stLightShow_.Begin(stLightStatus_, vMin, vMax, pMusic_->GetTotalTime());
 				return;
 			}
@@ -425,7 +485,7 @@ namespace nsApp
 			else
 			{
 				stLiveClock_.Stop();
-				fLiveSecond_ = static_cast<float>(stLiveClock_.GetElapsed());
+				fLiveSecond_ = stStatus_.fStartSecond_ + static_cast<float>(stLiveClock_.GetElapsed());
 			}
 			ApplyLiveTime(fLiveSecond_, true);
 			UpdateOpening();
