@@ -11,6 +11,7 @@
 #include "Src/Director/EnemyDirector.h"
 #include "Src/System/GamePause.h"
 #include "Src/Item/PipeBomb.h"
+#include "Src/Item/Pickup.h"
 #include "Src/InputObserver.h"
 #include "Src/UI/Pause/PauseUI.h"
 #include "GraphicsSetting.h" //! 別ソリューション。
@@ -55,6 +56,7 @@ namespace
 	const char* sGoalBeaconModelPath_ = "Assets/modelData/preset/VolumePointLight.tkm";	//! ゴール目印(発光球)。
 	const float fSafeRoomMarkerScale_ = 80.0f;						//! ゴール目印の拡大率(遠くからでも見える大きさ)。
 	const float fSafeRoomMarkerHeight_ = 120.0f;					//! ゴール目印を目線あたりに浮かせる高さ。
+	const char* sPickupSpawnFilePath_ = "Assets/data/pickupSpawn_stage1.tsv";	//! 銃と物資の配置表(射撃場と同じステージなので同じ表を使う)。
 }
 
 
@@ -142,6 +144,10 @@ namespace nsApp
 			for (nsItem::PipeBomb* pPipeBomb : FindGOs<nsItem::PipeBomb>("pipeBomb"))
 				DeleteGO(pPipeBomb);
 
+			/* 撒いた物資と、持ち替えで落とした銃も片付ける(次の試合で二重に並ばないように)。*/
+			for (nsItem::Pickup* pPickup : FindGOs<nsItem::Pickup>("pickup"))
+				DeleteGO(pPickup);
+
 			/*
 			 * 地面のコライダを物理ワールドから取り除く。
 			 * PhysicsStaticObject はデストラクタで剛体を外さないため、
@@ -203,6 +209,9 @@ namespace nsApp
 			}
 			stSafeRoomModel_.Update();
 
+
+			/* ステージ全体へ銃と物資を撒く。床に合わせるレイを使うので、ステージの当たり判定を登録した後に呼ぶ。*/
+			SpawnPickups();
 
 			/* プレイヤーを生成する。*/
 			CreatePlayer();
@@ -416,6 +425,16 @@ namespace nsApp
 
 			/* プレイヤーの位置を開始位置にする。*/
 			pPlayer_->SetPosition(vPlayerStartPos_);
+		}
+
+
+		void InGameScene::SpawnPickups()
+		{
+			/*
+			 * 置く場所も中身も毎回抽選するので、ニューゲームのたびに落ちている銃が変わる。
+			 * どの区画に何を何個置くかは配置表で決める(リビルドは要らない)。
+			 */
+			stPickupSpawner_.Spawn(sPickupSpawnFilePath_);
 		}
 	}
 }
