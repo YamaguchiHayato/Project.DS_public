@@ -104,6 +104,14 @@ namespace nsApp
 			void SetSceneLighting(bool bIsEnabled, float fBoost);
 
 			/**
+			 * @brief 全員の縁の光(リムライト)を設定する。毎フレーム呼んでよい。
+			 * @param fStrength 強さの倍率(1 で今までどおり)。
+			 * @param vColor    色。
+			 * @param fPower    鋭さ(大きいほど細い。今までは 5)。
+			 */
+			void SetRimLook(float fStrength, const Vector3& vColor, float fPower);
+
+			/**
 			 * @brief 並びの先頭の何人か(センター)の、今の胸のあたりの位置。フォロースポットで追うのに使う。
 			 * @param iMax         何人ぶん求めるか。
 			 * @param vecOutPositions 位置(描画エンジンへ登録した人だけ、並びの順に)。

@@ -178,7 +178,8 @@ void PenlightRender::Draw(RenderContext& rc)
     Vector3 right = Cross(Vector3(0.0f, 1.0f, 0.0f), fwd);
     right.Normalize();
     cb.camRight = XMFLOAT4(right.x, right.y, right.z, 0.0f);
-    cb.timeParams = XMFLOAT4(m_time, 0.0f, 0.0f, 0.0f);
+    // yzw: カメラの位置（カメラのすぐそばのペンライトを薄くするのに使う）
+    cb.timeParams = XMFLOAT4(m_time, camPos.x, camPos.y, camPos.z);
     m_cb->CopyToVRAM(&cb);
 
     rc.SetRootSignature(*m_rootSig);

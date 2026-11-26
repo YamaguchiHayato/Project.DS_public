@@ -1,0 +1,46 @@
+/*
+ * 曲の照明のひな形。Assets/local/<曲>/light.json にコピーして書き換える。
+ * liveLight.json を読んだあと、ここに書いた項目だけを上書きする。書き方の説明は Assets/data/liveLight.json、手順は Tools/live/README.md。
+ *
+ * 時刻は wav の頭から(MV の時刻 + ずれ)。ずれの求め方は README の「MV と時刻を合わせる」。
+ *   MV  0.0 → 0.0   (場面の切り替わりを、MV の時刻と wav の時刻で並べて書いておく)
+ */
+{
+	"bpm": 120,
+	"beatOffset": 0.0,
+
+	/* ステージのモデルを置くなら、照明の床と LED ウォールは消す(モデルの地面と重なる)。*/
+	"stage": {
+		"floor": false,
+		"wall": { "enabled": false }
+	},
+
+	/* 衣装が白いと、踊り手に当てる光が強いと白く飛ぶ。まず 0.6〜0.7・環境光 0.24 あたりから。*/
+	"keyLight": {
+		"intensity": 0.7,
+		"ambient": 0.24,
+		"beamSpot": { "enabled": false },
+		"followSpot": { "intensity": 0.3 },
+		"footLight": { "intensity": 0.35 }
+	},
+
+	/* MV に客席が無ければ 0。*/
+	"audience": { "count": 0 },
+
+	/* 場面ごとの照明。最初に全部消してから、使うまとまりだけ点ける。*/
+	"cues": [
+		{ "time": 0.0, "pattern": "blackout", "fade": 0.0 },
+		{ "time": 0.0, "pattern": "still", "colors": "#ffffff", "intensity": 0.1, "fade": 0.0, "groups": "trussBack" }
+	],
+
+	/* ステージのモデルの材質の色(材質の名前は pmxmat.py で調べ、色を付けて撮り分けて確かめる)。*/
+	"stageMaterials": [],
+
+	/* ステージのモデルの画面に流す映像(tiles / stars / radial)。*/
+	"stageScreens": [],
+
+	/* 特効(confetti / tape / sparks / snow / trees / xmasTree / glitter / fog / flame / fall / moon)。*/
+	"effects": {
+		"cues": []
+	}
+}

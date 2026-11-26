@@ -63,6 +63,10 @@ namespace nsApp
 			Trees,		//! イルミネーションの並木。ステージの左右と奥に、電球を巻いた木を並べて duration の間灯す。
 			XmasTree,	//! イルミネーションのクリスマスツリー。ステージの奥の真ん中に、円錐の大きな木を1本灯す。
 			Glitter,	//! キラキラ。踊り手のまわりに、十字に光る粒が現れて漂いながら瞬いて消える(締めの演出など)。
+			Fog,		//! 地面を這うスモーク。ステージと客席の床に、duration の間立ち込めてゆっくり流れる(始まった時にはもう立ち込めている)。
+			Flame,		//! 炎の柱。床の前(または奥)の縁から、duration の間炎を噴き上げる。
+			Fall,		//! 光の滝。踊り手の後ろの高い所から、尾を引く光の粒が duration の間流れ落ち続ける。
+			Moon,		//! 三日月。空(position。省略で奥の右上)に、duration の間出す。
 			Num,		//! 種類の数。
 		};
 
@@ -80,6 +84,9 @@ namespace nsApp
 			float fPower_ = 0.0f;			//! 打ち出す速さ。0 なら種類ごとの既定。
 			float fSize_ = 0.0f;			//! 粒の大きさ。0 なら種類ごとの既定。
 			std::vector<float> vecColors_;	//! 色(1つめと2つめを使う。火花は熱い色と冷めた色)。空なら種類ごとの既定。
+			float fWidthRate_ = 1.0f;		//! 発生源を並べる横幅の倍率(紙吹雪・金テープ・火花・炎・光の滝)。踊り手が少なくて狭いとき、ステージの端まで広げる。
+			float afPosition_[3] = { 0.0f, 0.0f, 0.0f };	//! 置く位置(MMD の単位)。三日月だけが使う。bHasPosition_ が false なら種類ごとの既定の場所。
+			bool bHasPosition_ = false;		//! position が書かれていたか。
 		};
 
 		/**
@@ -99,6 +106,11 @@ namespace nsApp
 			std::vector<std::string> vecGroups_;	//! 効かせる灯体のまとまり。空なら全部。
 			float fFollowSpot_ = -1.0f;		//! このきっかけの間のフォロースポットの明るさの倍率(1つめのまとまりに効くきっかけだけ見る)。負なら 1。0 で消す。
 			float fAmbient_ = -1.0f;		//! このきっかけの間の環境光(1つめのまとまりに効くきっかけだけ見る)。負なら keyLight.ambient のまま。0 近くで、前から照らさずシルエットにする。
+			float fRim_ = -1.0f;			//! 踊り手の縁の光の強さの倍率(1つめのまとまりに効くきっかけだけ見る)。負なら 1。逆光のシルエットで上げる。
+			float fRimPower_ = -1.0f;		//! 縁の光の鋭さ(大きいほど細い)。負なら 5。太く光らせるときは 2 くらいまで下げる。
+			std::vector<float> vecRimColor_;	//! 縁の光の色(r, g, b)。空なら白。
+			float fHaze_ = -1.0f;			//! ステージにかかるもやの濃さ(0〜1。1つめのまとまりに効くきっかけだけ見る)。負なら haze.amount のまま。
+			std::vector<float> vecHazeColor_;	//! もやの色(r, g, b)。空なら haze.color のまま。
 		};
 
 		/**
@@ -126,6 +138,24 @@ namespace nsApp
 			float afColor_[3] = { 1.0f, 1.0f, 1.0f };	//! テクスチャの色に掛ける色(白で元の色のまま)。
 			float fIntensity_ = 1.0f;		//! 明るさの倍率(色にさらに掛ける)。
 			float fFade_ = 0.3f;			//! 前の色から変わるのにかける秒数。
+			bool bIsLuminance_ = false;		//! テクスチャを明るさだけ(白黒)にしてから色を掛けるか。テクスチャの色と遠い色(オレンジの電球をピンクに)にするとき使う。このきっかけの時刻で切り替わる。
+		};
+
+		/**
+		 * @struct LiveStageScreenCue
+		 * @brief  ステージのモデルの画面の材質に、手続きで描く映像(模様)を流す(liveLight.json の stageScreens の1要素)。
+		 *         テクスチャの明るさ(LED の粒)に模様の色を掛ける。この時刻で切り替わる(混ぜない)。
+		 */
+		struct LiveStageScreenCue
+		{
+			float fTime_ = 0.0f;			//! 切り替える時刻(秒)。
+			std::vector<std::string> vecMaterials_;	//! 効かせる材質の名前。
+			float fPattern_ = 0.0f;			//! 模様(PMXRender::SCREEN_*。0 で映像を止めてテクスチャのまま)。
+			std::vector<float> vecColors_;	//! 色(r, g, b を3つずつ。最大4色)。
+			float fSpeed_ = 1.0f;			//! 速さ。
+			float fScale_ = 10.0f;			//! 模様の大きさ(ワールドの単位)。
+			float afCenter_[3] = { 0.0f, 20.0f, 0.0f };	//! 模様の中心(ワールド)。
+			float afUvCenter_[2] = { 0.5f, 0.5f };		//! 板1枚の真ん中の UV(板ごとの色で使う)。
 		};
 
 		/**
@@ -161,6 +191,20 @@ namespace nsApp
 			bool bIsBeamSpotEnabled_ = true;	//! 動くビームのうち2本に合わせて、踊り手を照らすスポットも動かすか(ビームが当たった所が色づく)。
 			float fBeamSpotIntensity_ = 1.2f;	//! そのスポットの明るさ。
 
+			/* ステージのモデルにかかるもや(winningLive の stage を置いたときだけ効く)。濃さと色は、きっかけの haze / hazeColor で変えられる。*/
+			float fHazeAmount_ = 0.0f;		//! 既定の濃さ(0〜1)。0 でかからない。
+			float afHazeColor_[3] = { 1.0f, 0.85f, 0.55f };	//! 既定の色。
+			float fHazeStart_ = 100.0f;		//! かかり始めるカメラからの距離。
+			float fHazeEnd_ = 1500.0f;		//! 濃さが最大になる距離。
+			float fHazeBottom_ = 0.0f;		//! かかり始める高さ。
+			float fHazeTop_ = 0.0f;			//! 濃さが最大になる高さ。bottom 以下なら高さで変えない。
+
+			/* 被写界深度(奥のぼけ)。ピントはカメラに映っている踊り手のうち、いちばん手前の人に合わせる。*/
+			bool bIsDofEnabled_ = false;	//! 奥をぼかすか。
+			float fDofStartRate_ = 0.3f;	//! ピントからぼけ始めるまでの奥行き(ピントの距離に対する割合)。
+			float fDofFullRate_ = 1.5f;		//! ぼけ始めてから最大になるまでの奥行き(同上)。
+			float fDofStrength_ = 1.0f;		//! 最大のぼけの濃さ(0〜1)。
+
 			/* センターの人を追うフォロースポット(シーンのスポットライト)。*/
 			int iFollowSpotCount_ = 3;		//! 追う人数(踊り手の並びの先頭から)。0 で使わない。最大3。
 			float fFollowSpotIntensity_ = 1.1f;	//! 明るさ。
@@ -173,11 +217,16 @@ namespace nsApp
 			/* 客席のペンライト。*/
 			int iAudienceCount_ = 300;		//! ペンライトの本数。0 で出さない。
 			float fAudienceY_ = -3.0f;		//! 客席の高さ(ステージより少し低くする。ペンライトの先が床の高さを少し越える)。
+			float afAudienceArea_[4] = { 0.0f, 0.0f, 0.0f, 0.0f };	//! 客席の範囲 x0, z0, x1, z1(ワールド)。bHasAudienceArea_ が false なら踊り手の並びから決める。
+			bool bHasAudienceArea_ = false;	//! area が書かれていたか。
+			float fAudienceIntensity_ = 1.0f;	//! ペンライトの明るさの倍率(本数が多い・カメラが客席に入るときに下げる)。
+			float fAudienceRise_ = 0.0f;	//! 客席の段の上がり方(ステージから1離れるごとに高くする量。階段状の客席用)。
 			std::vector<float> vecAudienceColors_;	//! ペンライトの色の並び(r, g, b を3つずつ)。
 			std::vector<LiveAudienceSwitch> vecAudienceSwitches_;	//! 曲の途中でペンライトの色を変えるきっかけ(時刻の順)。
 
 			/* ステージのモデルの材質の色(winningLive の stage を置いたときだけ効く)。*/
 			std::vector<LiveStageTintCue> vecStageTints_;	//! 時刻の順。
+			std::vector<LiveStageScreenCue> vecStageScreens_;	//! 画面の材質に流す映像(時刻の順)。
 
 			/* 灯体ときっかけ。*/
 			std::vector<LiveLightRig> vecRigs_;	//! 灯体のまとまり。
@@ -186,6 +235,7 @@ namespace nsApp
 			/* 特効。*/
 			bool bIsEffectEnabled_ = true;	//! 特効を出すか。
 			float fEffectIntensity_ = 1.0f;	//! 特効の明るさの倍率。
+			bool bIsAutoEffectKept_ = false;	//! 特効のきっかけを書いても、自動の演出の特効(火花・紙吹雪・金テープ)を残すか。
 			std::vector<LiveEffectCue> vecEffects_;	//! 特効のきっかけ(時刻の順)。空で cues も空なら、自動の演出の盛り上がりに合わせて出す。
 		};
 

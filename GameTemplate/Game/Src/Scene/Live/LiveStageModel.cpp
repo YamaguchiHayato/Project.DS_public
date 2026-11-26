@@ -109,6 +109,18 @@ namespace nsApp
 		}
 
 
+		void LiveStageModel::ApplyHaze(const Vector3& vColor, float fAmount, const nsData::LiveLightStatus& stLightStatus)
+		{
+			if (!bIsRegistered_)
+				return;
+
+			/* 遠く(とステージの奥の高い所)ほど、もやの色に寄る。距離と高さはステージを置いた後の世界の単位。*/
+			stRender_.SetHaze(
+				DirectX::XMFLOAT4(vColor.x, vColor.y, vColor.z, (std::max)(0.0f, fAmount)),
+				DirectX::XMFLOAT4(stLightStatus.fHazeStart_, stLightStatus.fHazeEnd_, stLightStatus.fHazeBottom_, stLightStatus.fHazeTop_));
+		}
+
+
 		void LiveStageModel::ApplyTints(const std::vector<nsData::LiveStageTintCue>& vecTints, float fSecond)
 		{
 			if (!bIsRegistered_ || vecTints.empty())
@@ -150,7 +162,68 @@ namespace nsApp
 						const float fRate = (pCurrent->fFade_ > 0.0f) ? (std::min)(1.0f, (fSecond - pCurrent->fTime_) / pCurrent->fFade_) : 1.0f;
 						vColor.Lerp(fRate, vFrom, vTo);
 					}
-					stRender_.SetMaterialColor(sName, DirectX::XMFLOAT4(vColor.x, vColor.y, vColor.z, 1.0f));
+					/* 明るさだけに掛けるかは、今のきっかけで決める(fade の途中では切り替えない)。*/
+					const bool bIsLuminance = (pCurrent != nullptr) && pCurrent->bIsLuminance_;
+					stRender_.SetMaterialColor(sName, DirectX::XMFLOAT4(vColor.x, vColor.y, vColor.z, 1.0f), bIsLuminance);
+				}
+			}
+		}
+
+
+		void LiveStageModel::ApplyScreens(const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond)
+		{
+			if (!bIsRegistered_ || vecScreens.empty())
+				return;
+
+			ApplyScreensTo(stRender_, vecScreens, fSecond);
+		}
+
+
+		void LiveStageModel::ApplyScreensTo(PMXRender& stRender, const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond)
+		{
+			if (vecScreens.empty())
+				return;
+
+			stRender.SetScreenTime(fSecond);
+
+			/* 材質ごとに、始まっている最後のきっかけの模様にする(混ぜずに切り替える)。まだ始まっていなければ模様なし。*/
+			std::vector<std::string> vecDone;
+			for (const nsData::LiveStageScreenCue& stAny : vecScreens)
+			{
+				for (const std::string& sName : stAny.vecMaterials_)
+				{
+					if (std::find(vecDone.begin(), vecDone.end(), sName) != vecDone.end())
+						continue;
+					vecDone.push_back(sName);
+
+					const nsData::LiveStageScreenCue* pCurrent = nullptr;
+					for (const nsData::LiveStageScreenCue& stCue : vecScreens)
+					{
+						if (stCue.fTime_ > fSecond)
+							break;
+						if (std::find(stCue.vecMaterials_.begin(), stCue.vecMaterials_.end(), sName) != stCue.vecMaterials_.end())
+							pCurrent = &stCue;
+					}
+
+					PMXRender::MaterialScreen stScreen;
+					if (pCurrent != nullptr)
+					{
+						stScreen.pattern = pCurrent->fPattern_;
+						const int iColorCount = (std::min)(4, static_cast<int>(pCurrent->vecColors_.size() / 3));
+						stScreen.colorCount = (std::max)(1, iColorCount);
+						for (int i = 0; i < 4; i++)
+						{
+							const int k = (iColorCount > 0) ? (i % iColorCount) * 3 : -1;
+							stScreen.colors[i] = (k >= 0)
+								? DirectX::XMFLOAT4(pCurrent->vecColors_[k], pCurrent->vecColors_[k + 1], pCurrent->vecColors_[k + 2], 1.0f)
+								: DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+						}
+						stScreen.speed = pCurrent->fSpeed_;
+						stScreen.scale = pCurrent->fScale_;
+						stScreen.center = { pCurrent->afCenter_[0], pCurrent->afCenter_[1], pCurrent->afCenter_[2] };
+						stScreen.uvCenter = { pCurrent->afUvCenter_[0], pCurrent->afUvCenter_[1] };
+					}
+					stRender.SetMaterialScreen(sName, stScreen);
 				}
 			}
 		}

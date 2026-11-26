@@ -1,0 +1,56 @@
+/*
+ * 曲のフォルダのひな形(踊り手・曲・カメラ・ステージ・終演)。Assets/local/<曲>/live.json にコピーして書き換える。
+ * 書き方の説明は Assets/data/winningLive.json、手順は Tools/live/README.md。
+ * パスは "Assets/" で始まらなければ、このフォルダからの相対。
+ *
+ * 素材の作り(配布元の ReadMe と vmdinfo.py / pmxcheck.py で確かめて、ここに書いておく):
+ *   - 踊りの fps:        (30 / 60)
+ *   - T ポーズ用か:       (はい → defaultMotionArmAngle 0 / いいえ → 書かない)
+ *   - IK:                (IK OFF で作られていれば defaultIk false)
+ *   - 表情の重ね始め:     (配布元の指示があれば faceMotionFrame)
+ *   - 曲と踊りのずれ:     (曲の頭に無音があれば music.offset)
+ */
+/*
+ * MV と違う所と、その理由(撮って MV と並べて確かめたら書く)。
+ *   - カメラワーク:
+ *   - 衣装:
+ *   - まだ無い演出:
+ */
+{
+	"dancerCount": 1,
+	"physicsCount": 1,
+	"defaultMotionFps": 30,
+	"defaultIk": true,
+	/* "defaultMotionArmAngle": 0,     T ポーズ用の踊りを A ポーズのモデルで踊らせるとき */
+	/* "defaultMotionLegLength": 9.6,  踊りを作ったモデルより脚が短く、しゃがむと足が床に埋まるとき */
+
+	"cameraMotion": "camera.vmd",
+	"cameraMotionFps": 30,
+	/* カメラがステージのモデルの床の下に入るカットがあれば(underfloor.py で探す)、その間だけ持ち上げる。*/
+	"cameraShifts": [],
+
+	"music": { "path": "song.wav" },
+
+	/* MV のように曲の途中で締めるとき。曲の終わりまで踊るなら ending ごと消す(白い全灯・特効・カメラを引く既定の締め)。*/
+	"ending": {
+		"startSecond": 0.0,
+		"finale": false,
+		"cameraPull": false,
+		"effects": false,
+		"whiteSecond": 0.0,
+		"dimSecond": 0.5,
+		"fadeSecond": 1.5
+	},
+
+	/* ステージのモデル。無ければ model を空にする(照明の床・LED ウォールのステージになる。light.json の stage.floor / wall を true に)。*/
+	"stage": {
+		"model": "",
+		"scale": 0.6,
+		"brightness": 0.8,
+		"hideMaterials": []
+	},
+
+	"dancers": [
+		{ "model": "Assets/local/Model/<モデル>/<モデル>.pmx", "motion": "dance.vmd", "faceMotion": "face.vmd", "position": [0, 0, 0] }
+	]
+}

@@ -16,17 +16,21 @@ namespace
 	const char* sAudienceNodeName_ = "audience";	//! 客席のペンライト。
 	const char* sAudienceSwitchesNodeName_ = "switches";	//! 途中でペンライトの色を変えるきっかけ(audience の中)。
 	const char* sStageTintsNodeName_ = "stageMaterials";	//! ステージのモデルの材質の色を変えるきっかけ。
+	const char* sStageScreensNodeName_ = "stageScreens";	//! ステージのモデルの画面の材質に映像を流すきっかけ。
+	const char* sScreenPatternNameList_[] = { "none", "tiles", "stars", "radial" };	//! 画面の模様の名前(PMXRender::SCREEN_* の番号の順)。
 	const char* sRigsNodeName_ = "rigs";			//! 灯体のまとまりの配列。
 	const char* sCuesNodeName_ = "cues";			//! きっかけの配列。
 	const char* sBeamSpotNodeName_ = "beamSpot";	//! ビームに合わせて動くスポット(keyLight の中)。
 	const char* sFollowSpotNodeName_ = "followSpot";	//! フォロースポット(keyLight の中)。
 	const char* sFootLightNodeName_ = "footLight";	//! 足元の光(keyLight の中)。
 	const char* sEffectsNodeName_ = "effects";		//! 特効。
+	const char* sHazeNodeName_ = "haze";			//! ステージのモデルにかかるもや。
+	const char* sDofNodeName_ = "depthOfField";		//! 被写界深度(奥のぼけ)。
 	const char* sLaserTypeName_ = "laser";			//! 灯体の type でレーザーを表す名前。
 	const int iMaxFollowSpotCount_ = 3;				//! フォロースポットの最大数(シーンのスポットライトの空きの数)。
 
 	/* 特効の種類の名前。EnLiveEffect の並びと同じ順にすること。*/
-	const char* sEffectNameList_[] = { "confetti", "tape", "sparks", "snow", "trees", "xmasTree", "glitter" };
+	const char* sEffectNameList_[] = { "confetti", "tape", "sparks", "snow", "trees", "xmasTree", "glitter", "fog", "flame", "fall", "moon" };
 	static_assert(sizeof(sEffectNameList_) / sizeof(sEffectNameList_[0]) == static_cast<size_t>(nsApp::nsData::EnLiveEffect::Num), "特効の名前の数を EnLiveEffect に合わせること。");
 	const char* sDefaultAudienceColors_ = "#ff4fa0 #4fc3ff #ffffff #ffe14f #9c6bff";	//! ペンライトの既定の色。
 	const char* sDefaultCueColors_ = "#ffffff";		//! きっかけに色が書かれていないときの色。
@@ -140,6 +144,8 @@ namespace
 		stOutEffect.fPower_ = stFile.GetFloat("power", stOutEffect.fPower_);
 		stOutEffect.fSize_ = (std::max)(0.0f, stFile.GetFloat("size", stOutEffect.fSize_));
 		stOutEffect.vecColors_ = nsApp::nsData::LiveLightTable::ParseColors(stFile.GetString("colors", ""));
+		stOutEffect.bHasPosition_ = stFile.GetFloatArray("position", stOutEffect.afPosition_, 3);
+		stOutEffect.fWidthRate_ = (std::max)(0.01f, stFile.GetFloat("width", stOutEffect.fWidthRate_));
 	}
 
 	/**
@@ -166,6 +172,11 @@ namespace
 		stOutCue.vecGroups_ = SplitWords(stFile.GetString("groups", ""));
 		stOutCue.fAmbient_ = stFile.GetFloat("ambient", stOutCue.fAmbient_);
 		stOutCue.fFollowSpot_ = stFile.GetFloat("followSpot", stOutCue.fFollowSpot_);
+		stOutCue.fRim_ = stFile.GetFloat("rim", stOutCue.fRim_);
+		stOutCue.fRimPower_ = stFile.GetFloat("rimPower", stOutCue.fRimPower_);
+		stOutCue.vecRimColor_ = nsApp::nsData::LiveLightTable::ParseColors(stFile.GetString("rimColor", ""));
+		stOutCue.fHaze_ = stFile.GetFloat("haze", stOutCue.fHaze_);
+		stOutCue.vecHazeColor_ = nsApp::nsData::LiveLightTable::ParseColors(stFile.GetString("hazeColor", ""));
 	}
 }
 
@@ -310,11 +321,39 @@ namespace nsApp
 				stFile.Leave();
 			}
 
+			/* 被写界深度。*/
+			if (stFile.Enter(sDofNodeName_))
+			{
+				stStatus.bIsDofEnabled_ = stFile.GetBool("enabled", stStatus.bIsDofEnabled_);
+				stStatus.fDofStartRate_ = (std::max)(0.0f, stFile.GetFloat("start", stStatus.fDofStartRate_));
+				stStatus.fDofFullRate_ = (std::max)(0.01f, stFile.GetFloat("full", stStatus.fDofFullRate_));
+				stStatus.fDofStrength_ = (std::max)(0.0f, (std::min)(1.0f, stFile.GetFloat("strength", stStatus.fDofStrength_)));
+				stFile.Leave();
+			}
+
+			/* ステージのモデルにかかるもや。*/
+			if (stFile.Enter(sHazeNodeName_))
+			{
+				stStatus.fHazeAmount_ = stFile.GetFloat("amount", stStatus.fHazeAmount_);
+				const std::vector<float> vecColor = ParseColors(stFile.GetString("color", ""));
+				if (vecColor.size() >= 3)
+				{
+					for (int i = 0; i < 3; i++)
+						stStatus.afHazeColor_[i] = vecColor[i];
+				}
+				stStatus.fHazeStart_ = stFile.GetFloat("start", stStatus.fHazeStart_);
+				stStatus.fHazeEnd_ = stFile.GetFloat("end", stStatus.fHazeEnd_);
+				stStatus.fHazeBottom_ = stFile.GetFloat("bottom", stStatus.fHazeBottom_);
+				stStatus.fHazeTop_ = stFile.GetFloat("top", stStatus.fHazeTop_);
+				stFile.Leave();
+			}
+
 			/* 特効。*/
 			if (stFile.Enter(sEffectsNodeName_))
 			{
 				stStatus.bIsEffectEnabled_ = stFile.GetBool("enabled", stStatus.bIsEffectEnabled_);
 				stStatus.fEffectIntensity_ = stFile.GetFloat("intensity", stStatus.fEffectIntensity_);
+				stStatus.bIsAutoEffectKept_ = stFile.GetBool("keepAuto", stStatus.bIsAutoEffectKept_);
 				/* 書かれていれば(空の配列でも)丸ごと置き換える。空なら自動の演出に任せる。*/
 				if (stFile.HasArray(sCuesNodeName_))
 					stStatus.vecEffects_.clear();
@@ -337,6 +376,10 @@ namespace nsApp
 			{
 				stStatus.iAudienceCount_ = (std::max)(0, stFile.GetInt("count", stStatus.iAudienceCount_));
 				stStatus.fAudienceY_ = stFile.GetFloat("y", stStatus.fAudienceY_);
+				if (stFile.GetFloatArray("area", stStatus.afAudienceArea_, 4))
+					stStatus.bHasAudienceArea_ = true;
+				stStatus.fAudienceRise_ = stFile.GetFloat("rise", stStatus.fAudienceRise_);
+				stStatus.fAudienceIntensity_ = (std::max)(0.0f, stFile.GetFloat("intensity", stStatus.fAudienceIntensity_));
 				const std::vector<float> vecColor = ParseColors(stFile.GetString("colors", ""));
 				if (!vecColor.empty())
 					stStatus.vecAudienceColors_ = vecColor;
@@ -388,12 +431,45 @@ namespace nsApp
 					}
 					stTint.fIntensity_ = (std::max)(0.0f, stFile.GetFloat("intensity", stTint.fIntensity_));
 					stTint.fFade_ = (std::max)(0.0f, stFile.GetFloat("fade", stTint.fFade_));
+					stTint.bIsLuminance_ = stFile.GetBool("luminance", stTint.bIsLuminance_);
 					stFile.Leave();
 					if (!stTint.vecMaterials_.empty())
 						stStatus.vecStageTints_.push_back(stTint);
 				}
 				std::stable_sort(stStatus.vecStageTints_.begin(), stStatus.vecStageTints_.end(),
 					[](const LiveStageTintCue& a, const LiveStageTintCue& b) { return a.fTime_ < b.fTime_; });
+			}
+
+			/* ステージのモデルの画面に流す映像。書かれていれば(空の配列でも)丸ごと置き換える。*/
+			if (stFile.HasArray(sStageScreensNodeName_))
+			{
+				stStatus.vecStageScreens_.clear();
+				const int iScreenCount = stFile.GetArraySize(sStageScreensNodeName_);
+				for (int i = 0; i < iScreenCount; i++)
+				{
+					if (!stFile.EnterArrayElement(sStageScreensNodeName_, i))
+						continue;
+
+					LiveStageScreenCue stScreen;
+					stScreen.fTime_ = stFile.GetFloat("time", stScreen.fTime_);
+					stFile.GetStringList("materials", stScreen.vecMaterials_);
+					const std::string sPattern = stFile.GetString("pattern", sScreenPatternNameList_[0]);
+					for (int k = 0; k < static_cast<int>(sizeof(sScreenPatternNameList_) / sizeof(sScreenPatternNameList_[0])); k++)
+					{
+						if (sPattern == sScreenPatternNameList_[k])
+							stScreen.fPattern_ = static_cast<float>(k);
+					}
+					stScreen.vecColors_ = ParseColors(stFile.GetString("colors", "#ffffff"));
+					stScreen.fSpeed_ = stFile.GetFloat("speed", stScreen.fSpeed_);
+					stScreen.fScale_ = (std::max)(0.01f, stFile.GetFloat("scale", stScreen.fScale_));
+					stFile.GetFloatArray("center", stScreen.afCenter_, 3);
+					stFile.GetFloatArray("uvCenter", stScreen.afUvCenter_, 2);
+					stFile.Leave();
+					if (!stScreen.vecMaterials_.empty())
+						stStatus.vecStageScreens_.push_back(stScreen);
+				}
+				std::stable_sort(stStatus.vecStageScreens_.begin(), stStatus.vecStageScreens_.end(),
+					[](const LiveStageScreenCue& a, const LiveStageScreenCue& b) { return a.fTime_ < b.fTime_; });
 			}
 
 			/* 灯体。書かれていれば既定の灯体を丸ごと置き換える。*/

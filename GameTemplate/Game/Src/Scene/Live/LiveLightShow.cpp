@@ -1,4 +1,4 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include "LiveLightShow.h"
 #include <algorithm>
 #include <cmath>
@@ -182,7 +182,17 @@ namespace
 		{ 1, 600.0f, 0.0f, 0.45f, 1000, 0.0f, 1.5f, 0.3f, "#ffc35a #fff0c0" },
 		/* キラキラ。踊り手のまわりの箱。fPower は上へ漂う速さ。*/
 		{ 3, 600.0f, 0.6f, 1.6f, 150, 0.0f, 3.0f, 3.0f, "#ffffff #fff2cc" },
+		/* 地面を這うスモーク。発生源はステージと客席の床を前後に分けたもの。fPower は横へ流れる速さ、fSize は1粒の大きさ。*/
+		/* 加算で何百粒も重なるので明るさはごく低く(0.22 では地面が真っ白に飛んだ。2026-11-25 実機)。*/
+		{ 4, 600.0f, 1.2f, 10.0f, 160, 0.0f, 0.035f, 9.0f, "#9a90a8 #6e6680" },
+		/* 炎の柱。1つめが根元の熱い色、2つめが先の色。fPower は立ちのぼる速さ。*/
+		{ 2, 1.2f, 42.0f, 2.8f, 260, 0.0f, 1.4f, 0.8f, "#fff2b0 #ff4a10" },
+		/* 光の滝。踊り手の後ろ。count は横に並べる発生源の数。fPower は落ちる速さ、fSize は粒の太さ。*/
+		{ 2, 600.0f, 22.0f, 0.18f, 500, 0.0f, 1.1f, 4.0f, "#ffe9a8 #ffc24a" },
+		/* 三日月。fSize は大きさ。*/
+		{ 1, 600.0f, 0.0f, 34.0f, 1, 0.0f, 1.3f, 0.5f, "#fff3d2" },
 	};
+	static_assert(sizeof(aEffectDefault_) / sizeof(aEffectDefault_[0]) == static_cast<size_t>(nsApp::nsData::EnLiveEffect::Num), "特効の既定の数を EnLiveEffect に合わせること。");
 	const float fGlitterHeight_ = 26.0f;			//! キラキラを出す箱の高さ(床から。踊り手の背丈がおよそ20)。
 	const float fGlitterWidthRate_ = 1.2f;			//! キラキラを出す横幅(特効を並べる横幅に対する倍率)。
 	const float fTreeHeight_ = 34.0f;				//! 並木の高さ(踊り手の背丈がおよそ20)。
@@ -196,6 +206,16 @@ namespace
 	const float fSnowHeight_ = 60.0f;				//! 雪を降らせる箱の高さ(床から)。
 	const float fSnowWidthRate_ = 1.6f;				//! 雪を降らせる横幅(特効を並べる横幅に対する倍率。客席の上まで広げる)。
 	const float fSnowFrontReach_ = 25.0f;			//! 雪を降らせる範囲を、床の前の縁から客席側へ広げる距離。
+	const float fFogHeight_ = 1.5f;					//! スモークの粒の中心を散らす高さ(床から。粒の下半分は消すので、床すれすれに置く)。
+	const float fFogWidthRate_ = 2.2f;				//! スモークを立ち込めさせる横幅(特効を並べる横幅に対する倍率)。
+	const float fFogFrontReach_ = 30.0f;			//! スモークを、床の前の縁から客席側へ広げる距離。
+	const float fFlameBaseRadius_ = 0.8f;			//! 炎の柱の根元の広がり(半径)。
+	const float fFallHeight_ = 50.0f;				//! 光の滝の高さ(床から。奥の高いトラスのあたりから落とす)。
+	const float fFallBackGap_ = 4.0f;				//! 光の滝を、床の奥の縁から離す距離。
+	const float fFallDepth_ = 2.0f;					//! 光の滝の前後の厚み(半分)。
+	const float fMoonRight_ = 90.0f;				//! 三日月の既定の場所: 横の中心から右へ。
+	const float fMoonHeight_ = 150.0f;				//! 三日月の既定の場所: 高さ。
+	const float fMoonBack_ = 250.0f;				//! 三日月の既定の場所: 床の奥の縁からさらに奥へ。
 	const float fEffectLaunchTilt_ = 0.35f;			//! 紙吹雪・金テープを、ステージの奥(または手前)へ傾けて打ち出す割合。
 	const float fEffectEdgeInset_ = 1.0f;			//! 発生源を、床の縁から内側へ入れる距離。
 	const float fEffectFloorLift_ = 0.6f;			//! 発生源の高さ(床より少し上。紙吹雪の打ち出す位置のばらつきが床に潜らないように)。
@@ -456,7 +476,7 @@ namespace nsApp
 				const nsData::LiveAudienceSwitch& stSwitch = stStatus_.vecAudienceSwitches_[iSwitch];
 				const int iColorCount = static_cast<int>(stSwitch.vecColors_.size() / 3);
 				const Vector3 vColor = PickColor(stSwitch.vecColors_, static_cast<int>(vecAudienceColorPick_[i] * iColorCount));
-				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ * stSwitch.fIntensity_ };
+				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ * stSwitch.fIntensity_ * stStatus_.fAudienceIntensity_ };
 			}
 
 			if (bIsChanged)
@@ -613,10 +633,19 @@ namespace nsApp
 			{
 				PenlightRender::Instance stInstance;
 				stInstance.position = { fCenterX_ + (stUnit(stRandom) * 2.0f - 1.0f) * fHalfWidth, stStatus_.fAudienceY_, fEdgeZ - fAudienceGap_ - stUnit(stRandom) * fAudienceDepth };
+				if (stStatus_.bHasAudienceArea_)
+				{
+					/* 範囲が書かれていれば、その中に散らす。ステージ側(z1)から離れるほど rise だけ高くする(階段状の客席)。*/
+					const float* afArea = stStatus_.afAudienceArea_;
+					const float fNearZ = (std::max)(afArea[1], afArea[3]);
+					stInstance.position.x = afArea[0] + (afArea[2] - afArea[0]) * stUnit(stRandom);
+					stInstance.position.z = afArea[1] + (afArea[3] - afArea[1]) * stUnit(stRandom);
+					stInstance.position.y = stStatus_.fAudienceY_ + (fNearZ - stInstance.position.z) * stStatus_.fAudienceRise_;
+				}
 				stInstance.phase = stUnit(stRandom) * fTwoPi_;
 				const float fColorPick = stUnit(stRandom);
 				const Vector3 vColor = PickColor(stStatus_.vecAudienceColors_, static_cast<int>(fColorPick * iColorCount));
-				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ };
+				stInstance.color = { vColor.x, vColor.y, vColor.z, fAudienceIntensity_ * stStatus_.fAudienceIntensity_ };
 				vecInstance.push_back(stInstance);
 			}
 
@@ -649,7 +678,7 @@ namespace nsApp
 		void LiveLightShow::BuildAutoCues(float fLiveSecond)
 		{
 			/* 特効のきっかけが書かれていなければ、照明の盛り上がりに合わせて特効も組む。*/
-			const bool bIsAutoEffect = stStatus_.vecEffects_.empty();
+			const bool bIsAutoEffect = stStatus_.vecEffects_.empty() || stStatus_.bIsAutoEffectKept_;	/* keepAuto なら、書いた特効に足す。*/
 			auto AddEffect = [this](float fTime, nsData::EnLiveEffect enType, bool bIsBack)
 				{
 					nsData::LiveEffectCue stEffect;
@@ -829,6 +858,89 @@ namespace nsApp
 					continue;
 				}
 
+				/* 三日月は1つだけ。position が書かれていればそこ、無ければ奥の右上の空。*/
+				if (stEffect.enType_ == nsData::EnLiveEffect::Moon)
+				{
+					const Vector3 vColorA = PickColor(vecColors, 0);
+					PlannedEmitter stPlan;
+					StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
+					stEmitter.position = stEffect.bHasPosition_
+						? DirectX::XMFLOAT3(stEffect.afPosition_[0], stEffect.afPosition_[1], stEffect.afPosition_[2])
+						: DirectX::XMFLOAT3(fCenterX_ + fMoonRight_, fMoonHeight_, fBackEdgeZ + fMoonBack_);
+					stEmitter.extent = { 0.0f, 0.0f, 0.0f };
+					stEmitter.startTime = stEffect.fTime_;
+					stEmitter.duration = fDuration;
+					stEmitter.colorA = { vColorA.x, vColorA.y, vColorA.z, stDefault.fIntensity * s.fEffectIntensity_ };
+					stEmitter.colorB = { vColorA.x, vColorA.y, vColorA.z, static_cast<float>(uSeed) };
+					stEmitter.params = { StageLightRender::EFFECT_MOON, 1.0f, 0.0f, fSize };
+					stEmitter.launch = { 0.0f, 1.0f, 0.0f, 0.0f };
+					stPlan.fEndSecond_ = stEffect.fTime_ + fDuration + stDefault.fTailSecond;
+					stPlan.bIsSpark_ = false;
+					vecEmitterPlan_.push_back(stPlan);
+					uSeed += 7u;
+					continue;
+				}
+
+				/*
+				 * 地面を這うスモークは、雪と同じくステージと客席の床を前後に分けて発生源にする(place は使わない)。
+				 * 粒は床すれすれに置き、横(少し奥)へゆっくり流す。
+				 */
+				if (stEffect.enType_ == nsData::EnLiveEffect::Fog)
+				{
+					const Vector3 vColorA = PickColor(vecColors, 0);
+					const Vector3 vColorB = PickColor(vecColors, 1);
+					const float fNearZ = fFrontEdgeZ - fFogFrontReach_;
+					const float fSlabDepth = (fBackEdgeZ - fNearZ) / static_cast<float>(iCount);
+					Vector3 vDrift(1.0f, 0.0f, 0.25f);
+					vDrift.Normalize();
+					for (int i = 0; i < iCount; i++)
+					{
+						PlannedEmitter stPlan;
+						StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
+						stEmitter.position = { fCenterX_, fFogHeight_ * 0.5f, fNearZ + fSlabDepth * (static_cast<float>(i) + 0.5f) };
+						stEmitter.extent = { fHalfRowWidth * fFogWidthRate_, fFogHeight_ * 0.5f, fSlabDepth * 0.5f };
+						stEmitter.startTime = stEffect.fTime_;
+						stEmitter.duration = fDuration;
+						stEmitter.colorA = { vColorA.x, vColorA.y, vColorA.z, stDefault.fIntensity * s.fEffectIntensity_ };
+						stEmitter.colorB = { vColorB.x, vColorB.y, vColorB.z, static_cast<float>(uSeed) };
+						stEmitter.params = { StageLightRender::EFFECT_FOG, static_cast<float>(stDefault.iParticleCount), fPower, fSize };
+						stEmitter.launch = { vDrift.x, vDrift.y, vDrift.z, 0.0f };
+						stPlan.fEndSecond_ = stEffect.fTime_ + fDuration + stDefault.fTailSecond;
+						stPlan.bIsSpark_ = false;
+						vecEmitterPlan_.push_back(stPlan);
+						uSeed += 7u;
+					}
+					continue;
+				}
+
+				/* 光の滝は、踊り手の後ろ(床の奥の縁の少し奥)の高い所から落とす。横に count 個の発生源を並べる(place は使わない)。*/
+				if (stEffect.enType_ == nsData::EnLiveEffect::Fall)
+				{
+					const Vector3 vColorA = PickColor(vecColors, 0);
+					const Vector3 vColorB = PickColor(vecColors, 1);
+					const float fFallHalfWidth = fHalfRowWidth * stEffect.fWidthRate_;
+					const float fCellWidth = fFallHalfWidth * 2.0f / static_cast<float>(iCount);
+					for (int i = 0; i < iCount; i++)
+					{
+						PlannedEmitter stPlan;
+						StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
+						const float fX = fCenterX_ - fFallHalfWidth + fCellWidth * (static_cast<float>(i) + 0.5f);
+						stEmitter.position = { fX, fFallHeight_ * 0.5f, fBackEdgeZ + fFallBackGap_ };
+						stEmitter.extent = { fCellWidth * 0.5f, fFallHeight_ * 0.5f, fFallDepth_ };
+						stEmitter.startTime = stEffect.fTime_;
+						stEmitter.duration = fDuration;
+						stEmitter.colorA = { vColorA.x, vColorA.y, vColorA.z, stDefault.fIntensity * s.fEffectIntensity_ };
+						stEmitter.colorB = { vColorB.x, vColorB.y, vColorB.z, static_cast<float>(uSeed) };
+						stEmitter.params = { StageLightRender::EFFECT_FALL, static_cast<float>(stDefault.iParticleCount), fPower, fSize };
+						stEmitter.launch = { 0.0f, -1.0f, 0.0f, 0.0f };
+						stPlan.fEndSecond_ = stEffect.fTime_ + fDuration + fFallHeight_ / (std::max)(0.1f, fPower) * 1.5f;
+						stPlan.bIsSpark_ = false;
+						vecEmitterPlan_.push_back(stPlan);
+						uSeed += 7u;
+					}
+					continue;
+				}
+
 				if (stEffect.enType_ == nsData::EnLiveEffect::Snow)
 				{
 					const Vector3 vColorA = PickColor(vecColors, 0);
@@ -855,18 +967,25 @@ namespace nsApp
 					continue;
 				}
 
-				/* 紙吹雪・金テープは並びの上へ降るよう、奥(奥の縁からなら手前)へ傾けて打ち出す。火花は真上。*/
-				Vector3 vLaunch(0.0f, 1.0f, bIsSpark ? 0.0f : (stEffect.bIsBack_ ? -fEffectLaunchTilt_ : fEffectLaunchTilt_));
+				/* 紙吹雪・金テープは並びの上へ降るよう、奥(奥の縁からなら手前)へ傾けて打ち出す。火花と炎は真上。*/
+				const bool bIsFlame = stEffect.enType_ == nsData::EnLiveEffect::Flame;
+				const bool bIsColumn = bIsSpark || bIsFlame;
+				Vector3 vLaunch(0.0f, 1.0f, bIsColumn ? 0.0f : (stEffect.bIsBack_ ? -fEffectLaunchTilt_ : fEffectLaunchTilt_));
 				vLaunch.Normalize();
 
-				const float fCellWidth = fHalfRowWidth * 2.0f / static_cast<float>(iCount);
+				const float fRowHalfWidth = fHalfRowWidth * stEffect.fWidthRate_;	/* width で横幅を広げる(踊り手が少なくて狭いとき)。*/
+				const float fCellWidth = fRowHalfWidth * 2.0f / static_cast<float>(iCount);
 				for (int i = 0; i < iCount; i++)
 				{
 					PlannedEmitter stPlan;
 					StageLightRender::Emitter& stEmitter = stPlan.stEmitter_;
-					const float fX = fCenterX_ - fHalfRowWidth + fCellWidth * (static_cast<float>(i) + 0.5f);
+					/* 炎は両端を含めて等間隔に置く(2本ならステージの左右の端。真ん中の踊り手に重ならないように)。*/
+					float fX = fCenterX_ - fRowHalfWidth + fCellWidth * (static_cast<float>(i) + 0.5f);
+					if (bIsFlame)
+						fX = (iCount == 1) ? fCenterX_ : fCenterX_ - fRowHalfWidth + fRowHalfWidth * 2.0f * static_cast<float>(i) / static_cast<float>(iCount - 1);
 					stEmitter.position = { fX, fEffectFloorLift_, fEdgeZ };
-					stEmitter.extent = bIsSpark ? DirectX::XMFLOAT3(0.3f, 0.0f, 0.3f) : DirectX::XMFLOAT3(fCellWidth * 0.4f, 0.5f, 1.0f);
+					stEmitter.extent = bIsSpark ? DirectX::XMFLOAT3(0.3f, 0.0f, 0.3f)
+						: (bIsFlame ? DirectX::XMFLOAT3(fFlameBaseRadius_, 0.0f, fFlameBaseRadius_) : DirectX::XMFLOAT3(fCellWidth * 0.4f, 0.5f, 1.0f));
 					stEmitter.startTime = stEffect.fTime_;
 					stEmitter.duration = fDuration;
 
@@ -876,11 +995,13 @@ namespace nsApp
 					const Vector3 vColorB = PickColor(vecColors, iColorBase + 1);
 					stEmitter.colorA = { vColorA.x, vColorA.y, vColorA.z, stDefault.fIntensity * s.fEffectIntensity_ };
 					stEmitter.colorB = { vColorB.x, vColorB.y, vColorB.z, static_cast<float>(uSeed) };
-					stEmitter.params = { static_cast<float>(stEffect.enType_), static_cast<float>(stDefault.iParticleCount), fPower, fSize };
+					/* 紙吹雪・金テープ・火花は EnLiveEffect の番号がシェーダーの種類と同じ。炎は番号が違うので EFFECT_FLAME を入れる。*/
+					const float fKind = bIsFlame ? StageLightRender::EFFECT_FLAME : static_cast<float>(stEffect.enType_);
+					stEmitter.params = { fKind, static_cast<float>(stDefault.iParticleCount), fPower, fSize };
 					stEmitter.launch = { vLaunch.x, vLaunch.y, vLaunch.z, stDefault.fSpread };
 
 					stPlan.fEndSecond_ = stEffect.fTime_ + fDuration + stDefault.fTailSecond;
-					stPlan.bIsSpark_ = bIsSpark;
+					stPlan.bIsSpark_ = bIsColumn;	/* 火花と炎の間は、足元の光を橙に揺らす。*/
 					vecEmitterPlan_.push_back(stPlan);
 					uSeed += 7u;
 				}
@@ -1055,6 +1176,9 @@ namespace nsApp
 				}
 			}
 
+			/* 縁の光ともやも、きっかけの値へ同じように近づける。*/
+			UpdateAirLook(pCue);
+
 			if (pCue != nullptr && pCue->bBeatFlash_)
 				fIntensity *= fBeatFlashBase_ + fBeatFlashPeak_ * expf(-Fraction(fBeat) * fBeatFlashDecay_);
 			fIntensity *= fDim_;
@@ -1106,6 +1230,45 @@ namespace nsApp
 			SetKeyLight(iKeyLeftSlot_, vLeftPosition, PickColor(vecColors, 0) * fColor);
 			SetKeyLight(iKeyRightSlot_, vRightPosition, PickColor(vecColors, 1) * fColor);
 			SetKeyLight(iKeyBackSlot_, vBackPosition, PickColor(vecColors, 2) * fColor);
+		}
+
+
+		void LiveLightShow::UpdateAirLook(const nsData::LiveLightCue* pCue)
+		{
+			/* きっかけに書かれていない項目は、既定(縁は白・強さ1・鋭さ5、もやは haze の設定)へ戻す。*/
+			AirLook stTarget;
+			stTarget.vHazeColor_ = Vector3(stStatus_.afHazeColor_[0], stStatus_.afHazeColor_[1], stStatus_.afHazeColor_[2]);
+			stTarget.fHaze_ = stStatus_.fHazeAmount_;
+			if (pCue != nullptr)
+			{
+				if (pCue->fRim_ >= 0.0f)
+					stTarget.fRim_ = pCue->fRim_;
+				if (pCue->fRimPower_ > 0.0f)
+					stTarget.fRimPower_ = pCue->fRimPower_;
+				if (pCue->vecRimColor_.size() >= 3)
+					stTarget.vRimColor_ = PickColor(pCue->vecRimColor_, 0);
+				if (pCue->fHaze_ >= 0.0f)
+					stTarget.fHaze_ = pCue->fHaze_;
+				if (pCue->vecHazeColor_.size() >= 3)
+					stTarget.vHazeColor_ = PickColor(pCue->vecHazeColor_, 0);
+			}
+
+			/* 最初は、きっかけの値にすぐ合わせる。*/
+			if (!bIsAirLookReady_)
+			{
+				stAirLook_ = stTarget;
+				bIsAirLookReady_ = true;
+				return;
+			}
+
+			/* 環境光と同じく、fade の秒数で近づける。*/
+			const float fFade = (pCue != nullptr) ? (std::max)(0.05f, pCue->fFade_) : 0.05f;
+			const float fRate = (std::min)(1.0f, fLastDeltaTime_ / fFade);
+			stAirLook_.vRimColor_.Lerp(fRate, stAirLook_.vRimColor_, stTarget.vRimColor_);
+			stAirLook_.fRim_ += (stTarget.fRim_ - stAirLook_.fRim_) * fRate;
+			stAirLook_.fRimPower_ += (stTarget.fRimPower_ - stAirLook_.fRimPower_) * fRate;
+			stAirLook_.vHazeColor_.Lerp(fRate, stAirLook_.vHazeColor_, stTarget.vHazeColor_);
+			stAirLook_.fHaze_ += (stTarget.fHaze_ - stAirLook_.fHaze_) * fRate;
 		}
 
 

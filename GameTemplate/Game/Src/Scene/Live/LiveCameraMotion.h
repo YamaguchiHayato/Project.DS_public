@@ -54,6 +54,15 @@ namespace nsApp
 			 */
 			float GetEndSecond() const;
 
+			/**
+			 * @brief ある時間だけカメラをずらす(位置と注視点を同じだけ動かす)。重なった時間は足し合わせる。
+			 * @param fStartSecond ずらし始める時刻(秒。Apply に渡す時刻と同じ数え方)。
+			 * @param fEndSecond   ずらし終える時刻(秒。この時刻はもうずらさない)。
+			 * @param afOffset     ずらす量(MMD の単位)。
+			 * @note  別のゲームのステージ用に作られたカメラが、置いたステージのモデルの床の中に入るカットを逃がすのに使う。
+			 */
+			void AddShift(float fStartSecond, float fEndSecond, const float afOffset[3]);
+
 
 		private:
 			/**
@@ -79,9 +88,22 @@ namespace nsApp
 			static float EvalCurve(const uint8_t aCurve[4], float fRate);
 
 
+			/**
+			 * @struct Shift
+			 * @brief ある時間だけカメラをずらす量。
+			 */
+			struct Shift
+			{
+				float fStartSecond = 0.0f;		//! ずらし始める時刻(秒)。
+				float fEndSecond = 0.0f;		//! ずらし終える時刻(秒)。
+				float afOffset[3] = {};			//! ずらす量。
+			};
+
+
 		private:
-			std::vector<Key> vecKeys_;	//! キー(フレームの順)。
-			float fFps_ = 30.0f;		//! 1秒あたりのフレーム数。
+			std::vector<Key> vecKeys_;		//! キー(フレームの順)。
+			std::vector<Shift> vecShifts_;	//! ある時間だけカメラをずらす量(AddShift)。
+			float fFps_ = 30.0f;			//! 1秒あたりのフレーム数。
 		};
 	}
 }
