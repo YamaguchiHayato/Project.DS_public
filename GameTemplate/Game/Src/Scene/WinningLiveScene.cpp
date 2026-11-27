@@ -1,7 +1,8 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include "WinningLiveScene.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/InputObserver.h"
+#include "Src/System/AnyKeyInput.h"
 #include "Src/Scene/Live/LiveTransition.h"
 #include <cmath>
 #include <unordered_map>
@@ -23,6 +24,8 @@ namespace
 	const float fLiftPerDepthRate_ = 0.35f;		//! 並びの奥行きぶんだけカメラを持ち上げる割合。後ろの人が前の人に隠れないように。
 	const float fCameraNear_ = 0.1f;			//! カメラの手前の面。MMDの単位に合わせて本編より近くする。
 	const float fCameraFar_ = 4000.0f;			//! カメラの奥の面。ステージのモデル(街の背景など)を奥まで写せるよう遠くする。
+	const float fDofMinStart_ = 8.0f;			//! 奥のぼけ: ピントからぼけ始めるまでの奥行きの最小(寄りでも、隣の人までぼけないように)。
+	const float fDofMinFull_ = 30.0f;			//! 奥のぼけ: ぼけ始めてから最大になるまでの奥行きの最小。
 
 	/*
 	 * 曲。波形の番号は、ファイルごとに 900 番から順に割り当てる。
@@ -43,6 +46,13 @@ namespace
 	const Vector4 vGuideColor_ = { 0.85f, 0.85f, 0.85f, 1.0f };	//! 操作ガイドと読み込み中の表示の色。
 
 	const float fInputGuardTime_ = 0.4f;	//! 入力を受け付けるまでの猶予(秒)。
+	/*
+	 * 見出し(WINNING LIVE)と操作ガイド(ENTER でタイトルへ)は、ライブの絵を邪魔しないよう最初は隠しておく。
+	 * どれかキーを押したら出し、何も押さずに fOverlayShowSecond_ たったら薄れて消える。
+	 */
+	const float fOverlayShowSecond_ = 4.0f;	//! 押してから出しておく秒数。
+	const float fOverlayFadeSecond_ = 0.4f;	//! 出る・消えるのにかける秒数。
+	const Vector4 vFontShadowColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };	//! 文字の影の色(濃さは文字に合わせる)。
 
 	/* 終演と暗転。*/
 	const float fEndingLiftRate_ = 0.6f;		//! 引いた先で、カメラをさらに持ち上げる高さ(背丈に対する倍率)。会場全体を見下ろす。
@@ -109,6 +119,9 @@ namespace nsApp
 			if (g_renderingEngine == nullptr)
 				return;
 
+			/* 奥のぼけはライブだけのもの。ほかのシーンへ持ち越さない。*/
+			g_renderingEngine->SetDepthOfField(false, 0.0f, 0.0f, 0.0f, 0.0f);
+
 			/* 曲と歓声を止めて片付ける。*/
 			if (pMusic_ != nullptr)
 			{
@@ -170,12 +183,15 @@ namespace nsApp
 			stLightStatus_ = nsData::LiveLightTable::Load(stStatus_.sSongFolder_);
 			stLineup_.Begin(stStatus_);
 			stStageModel_.Begin(stStatus_);
+			stProps_.Begin(stStatus_);
 
 			/* カメラのモーションは小さい(キーだけ)ので、ここで読み切る。*/
 			if (!stStatus_.sCameraMotionPath_.empty())
 			{
 				const float fCameraFps = (stStatus_.fCameraMotionFps_ > 0.0f) ? stStatus_.fCameraMotionFps_ : stStatus_.fDefaultMotionFps_;
 				stCameraMotion_.Load(stStatus_.sCameraMotionPath_, fCameraFps);
+				for (const nsData::LiveCameraShift& stShift : stStatus_.vecCameraShifts_)
+					stCameraMotion_.AddShift(stShift.fStartSecond_, stShift.fEndSecond_, stShift.afOffset_);
 			}
 			BeginLoadMusic();
 			return true;
@@ -211,21 +227,73 @@ namespace nsApp
 			/* リザルトで押した Enter で即抜けしないよう、少しの間は受け付けない。読み込み中でも抜けられる。抜けるときも暗転を挟む。*/
 			fInputGuardTimer_ += fDeltaTime;
 			const bool bIsTransitioning = FindGO<LiveTransition>(LiveTransition::sObjectName_) != nullptr;
-			const bool bIsSkip = (fInputGuardTimer_ >= fInputGuardTime_) && !bIsTransitioning
+			const bool bIsInputReady = (fInputGuardTimer_ >= fInputGuardTime_) && !bIsTransitioning;
+
+			/*
+			 * Enter でタイトルへ抜けるのは、操作ガイドが出ているときだけ。
+			 * 隠れている間に押したキー(Enter も)は、文字を出すだけにする(うっかり抜けないように)。
+			 */
+			const bool bIsOverlayShown = fOverlayShowTimer_ > 0.0f;
+			const bool bIsSkip = bIsInputReady && bIsOverlayShown
 				&& nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm);
 			if (bIsSkip && enPhase_ != EnPhase::FadeOut && enPhase_ != EnPhase::Leaving)
 				BeginFadeOut();
+
+			const bool bIsAnyKeyPress = nsSystem::IsAnyKeyPress();
+			const bool bIsAnyKeyTrigger = bIsInputReady && bIsAnyKeyPress && !bWasAnyKeyPress_;
+			bWasAnyKeyPress_ = bIsAnyKeyPress;
+			UpdateOverlay(bIsAnyKeyTrigger, fDeltaTime);
+		}
+
+
+		void WinningLiveScene::UpdateOverlay(bool bIsAnyKeyTrigger, float fDeltaTime)
+		{
+			/* 押したら出しておく時間を数え直す。押さなければ減っていき、0 になったら薄れて消える。*/
+			if (bIsAnyKeyTrigger)
+				fOverlayShowTimer_ = fOverlayShowSecond_;
+			else
+				fOverlayShowTimer_ = (std::max)(0.0f, fOverlayShowTimer_ - fDeltaTime);
+
+			const float fTarget = (fOverlayShowTimer_ > 0.0f) ? 1.0f : 0.0f;
+			const float fStep = (fOverlayFadeSecond_ > 0.0f) ? fDeltaTime / fOverlayFadeSecond_ : 1.0f;
+			if (fOverlayAlpha_ < fTarget)
+				fOverlayAlpha_ = (std::min)(fTarget, fOverlayAlpha_ + fStep);
+			else
+				fOverlayAlpha_ = (std::max)(fTarget, fOverlayAlpha_ - fStep);
+
+			/* 文字と影の濃さを合わせる(影だけ残って黒い文字が見えないように)。*/
+			Vector4 vTitleColor = vTitleColor_;
+			vTitleColor.w *= fOverlayAlpha_;
+			stTitleFont_.SetColor(vTitleColor);
+			Vector4 vGuideColor = vGuideColor_;
+			vGuideColor.w *= fOverlayAlpha_;
+			stGuideFont_.SetColor(vGuideColor);
+			Vector4 vShadowColor = vFontShadowColor_;
+			vShadowColor.w *= fOverlayAlpha_;
+			stTitleFont_.SetShadowParam(true, 0.0f, vShadowColor);
+			stGuideFont_.SetShadowParam(true, 0.0f, vShadowColor);
 		}
 
 
 		void WinningLiveScene::Render(RenderContext& rc)
 		{
-			/* 踊り手は描画エンジンの専用パスが描く。ここでは文字と暗転の幕を描く(幕は文字ごと暗くするので最後)。*/
-			stTitleFont_.Draw(rc);
-			stGuideFont_.Draw(rc);
+			/*
+			 * 踊り手は描画エンジンの専用パスが描く。ここでは文字と暗転の幕を描く。
+			 * 見出しと操作ガイドは、出ているときだけ描く(最初は隠してある)。
+			 * ライブ中の幕(幕開け)は文字の下に敷き、真っ黒な間に押しても文字が見えるようにする。
+			 * 抜けるときの暗転は文字ごと暗くするので、文字の上に重ねる。
+			 */
 			if (enPhase_ == EnPhase::Loading)
 				stLoadingFont_.Draw(rc);
-			if (fFadeAlpha_ > 0.0f)
+			const bool bIsCurtainUnderText = enPhase_ == EnPhase::Live;
+			if (bIsCurtainUnderText && fFadeAlpha_ > 0.0f)
+				stFadeSprite_.Draw(rc);
+			if (fOverlayAlpha_ > 0.0f)
+			{
+				stTitleFont_.Draw(rc);
+				stGuideFont_.Draw(rc);
+			}
+			if (!bIsCurtainUnderText && fFadeAlpha_ > 0.0f)
 				stFadeSprite_.Draw(rc);
 		}
 
@@ -275,13 +343,14 @@ namespace nsApp
 			/* 踊り手の読み込みを進める。何人そろったかを出しておく(ASCII だけにする。フォントに無い文字は落ちる)。*/
 			const bool bIsDancerLoading = stLineup_.UpdateLoading();
 			const bool bIsStageLoading = stStageModel_.UpdateLoading();
+			const bool bIsPropLoading = stProps_.UpdateLoading();
 			wchar_t aText[64] = {};
 			swprintf_s(aText, L"NOW LOADING  %d / %d", stLineup_.GetReadyCount(), stLineup_.GetDancerCount());
 			stLoadingFont_.SetText(aText);
 			SetCenterPosition(stLoadingFont_, fLoadingTopY_);
 
 			/* 全員とステージと曲がそろったら始める。*/
-			if (bIsDancerLoading || bIsStageLoading || !bIsMusicLoaded_)
+			if (bIsDancerLoading || bIsStageLoading || bIsPropLoading || !bIsMusicLoaded_)
 				return;
 
 			if (stMusicLoadThread_.joinable())
@@ -350,7 +419,8 @@ namespace nsApp
 		void WinningLiveScene::StartLive()
 		{
 			enPhase_ = EnPhase::Live;
-			fLiveSecond_ = 0.0f;
+			fLiveSecond_ = stStatus_.fStartSecond_;	/* 曲の頭を飛ばす曲は、その時刻から始める。*/
+			UpdateOpening();	/* 幕開けの幕を使う曲は、最初のフレームから隠しておく。*/
 
 			/* 照明を組む。踊り手は照明の色の光を受けるようにする。ライブの長さは曲か、いちばん長い踊り。*/
 			const bool bHasMusic = iMusicWaveNumber_ >= 0 && g_soundEngine->GetWaveFileBank().FindWaveFile(iMusicWaveNumber_);
@@ -366,7 +436,7 @@ namespace nsApp
 				pMusic_ = NewGO<SoundSource>(0, "winningLiveMusic");
 				pMusic_->Init(iMusicWaveNumber_);
 				SetSoundRate(1.0f, 1.0f);
-				pMusic_->Play(false);
+				pMusic_->Play(false, stStatus_.fStartSecond_);
 				stLightShow_.Begin(stLightStatus_, vMin, vMax, pMusic_->GetTotalTime());
 				return;
 			}
@@ -374,6 +444,23 @@ namespace nsApp
 			/* 曲が無ければ時計で進め、いちばん遅く踊り終わったら終わる。*/
 			stLightShow_.Begin(stLightStatus_, vMin, vMax, fLiveEndSecond_);
 			stLiveClock_.Start();
+		}
+
+
+		void WinningLiveScene::UpdateOpening()
+		{
+			/* 幕開けの黒い幕。決めた時刻までは真っ黒、そこから fadeSecond で溶かす。幕を使わない曲では何もしない。*/
+			const float fBlack = stStatus_.fOpeningBlackSecond_;
+			if (fBlack <= 0.0f)
+				return;
+			const float fFade = stStatus_.fOpeningFadeSecond_;
+			const float fRate = (fLiveSecond_ < fBlack) ? 1.0f
+				: ((fFade > 0.0f) ? (std::max)(0.0f, 1.0f - (fLiveSecond_ - fBlack) / fFade) : 0.0f);
+			if (fRate == fFadeAlpha_)
+				return;
+			fFadeAlpha_ = fRate;
+			stFadeSprite_.SetMulColor({ 0.0f, 0.0f, 0.0f, fFadeAlpha_ });
+			stFadeSprite_.Update();
 		}
 
 
@@ -398,9 +485,10 @@ namespace nsApp
 			else
 			{
 				stLiveClock_.Stop();
-				fLiveSecond_ = static_cast<float>(stLiveClock_.GetElapsed());
+				fLiveSecond_ = stStatus_.fStartSecond_ + static_cast<float>(stLiveClock_.GetElapsed());
 			}
 			ApplyLiveTime(fLiveSecond_, true);
+			UpdateOpening();
 
 			/* 終演を始める時刻が決めてあれば、そこで締める(MV のように曲の途中で終わる版)。*/
 			if (stStatus_.fEndingStartSecond_ > 0.0f && fLiveSecond_ >= stStatus_.fEndingStartSecond_)
@@ -425,6 +513,14 @@ namespace nsApp
 			UpdateLeadPositions();
 			stLightShow_.Update(fSecond, g_gameTime->GetFrameDeltaTime());
 			stStageModel_.ApplyTints(stLightStatus_.vecStageTints_, fSecond);
+			stStageModel_.ApplyScreens(stLightStatus_.vecStageScreens_, fSecond);
+			stProps_.Update(fSecond);
+			stProps_.ApplyScreens(stLightStatus_.vecStageScreens_, fSecond);
+
+			/* 照明のきっかけで決まる、踊り手の縁の光とステージのもや(逆光のシルエットや、光が空気に回った感じ)。*/
+			const LiveLightShow::AirLook& stAir = stLightShow_.GetAirLook();
+			stLineup_.SetRimLook(stAir.fRim_, stAir.vRimColor_, stAir.fRimPower_);
+			stStageModel_.ApplyHaze(stAir.vHazeColor_, stAir.fHaze_, stLightStatus_);
 		}
 
 
@@ -433,6 +529,50 @@ namespace nsApp
 			/* フォロースポットで追うセンターの人の位置を、照明へ渡す。*/
 			stLineup_.GetLeadPositions(stLightStatus_.iFollowSpotCount_, vecLeadPositions_);
 			stLightShow_.SetLeadPositions(vecLeadPositions_);
+			UpdateDepthOfField();
+		}
+
+
+		void WinningLiveScene::UpdateDepthOfField()
+		{
+			if (!stLightStatus_.bIsDofEnabled_)
+			{
+				g_renderingEngine->SetDepthOfField(false, 0.0f, 0.0f, 0.0f, 0.0f);
+				return;
+			}
+
+			/*
+			 * ピントは、カメラに映っている踊り手のうち、いちばん手前の人(胸の高さ)に合わせる。
+			 * 寄りのカットではその人がくっきり、引きのカットでは前の列から少し奥までがくっきり残る。
+			 */
+			stLineup_.GetLeadPositions(stLineup_.GetDancerCount(), vecFocusPositions_);
+			const Vector3 vEye = g_camera3D->GetPosition();
+			Vector3 vForward = g_camera3D->GetTarget() - vEye;
+			vForward.Normalize();
+			const float fCone = cosf(g_camera3D->GetViewAngle() * 0.6f);
+			float fFocus = -1.0f;
+			for (const Vector3& vPosition : vecFocusPositions_)
+			{
+				Vector3 vTo = vPosition - vEye;
+				const float fDistance = vTo.Length();
+				if (fDistance <= 0.01f)
+					continue;
+				vTo /= fDistance;
+				if (vTo.Dot(vForward) < fCone)
+					continue;
+				if (fFocus < 0.0f || fDistance < fFocus)
+					fFocus = fDistance;
+			}
+
+			/* 映っている人がいなければ、ぼかさない(背景だけのカットをぼかしきらない)。*/
+			if (fFocus < 0.0f)
+			{
+				g_renderingEngine->SetDepthOfField(false, 0.0f, 0.0f, 0.0f, 0.0f);
+				return;
+			}
+			const float fStart = (std::max)(fDofMinStart_, fFocus * stLightStatus_.fDofStartRate_);
+			const float fFull = (std::max)(fDofMinFull_, fFocus * stLightStatus_.fDofFullRate_);
+			g_renderingEngine->SetDepthOfField(true, fFocus, fStart, fFull, stLightStatus_.fDofStrength_);
 		}
 
 
@@ -521,6 +661,7 @@ namespace nsApp
 			fFadeTimer_ = 0.0f;
 			fFadeFromMusicRate_ = 1.0f;
 			fFadeFromCheerRate_ = fCheerRate_;
+			fFadeFromAlpha_ = fFadeAlpha_;
 			UpdateFadeOut(0.0f);
 		}
 
@@ -538,7 +679,7 @@ namespace nsApp
 			/* 幕を濃くし、曲と歓声を小さくする。*/
 			const float fFade = stStatus_.fEndingFadeSecond_;
 			const float fRate = (fFade > 0.0f) ? (std::min)(1.0f, fFadeTimer_ / fFade) : 1.0f;
-			fFadeAlpha_ = fRate;
+			fFadeAlpha_ = fFadeFromAlpha_ + (1.0f - fFadeFromAlpha_) * fRate;	/* 幕開けの途中なら、今の濃さから濃くする。*/
 			stFadeSprite_.SetMulColor({ 0.0f, 0.0f, 0.0f, fFadeAlpha_ });
 			stFadeSprite_.Update();
 			SetSoundRate(fFadeFromMusicRate_ * (1.0f - fRate), fFadeFromCheerRate_ * (1.0f - fRate));

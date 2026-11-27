@@ -48,6 +48,29 @@ namespace nsApp
 			 */
 			void ApplyTints(const std::vector<nsData::LiveStageTintCue>& vecTints, float fSecond);
 
+			/**
+			 * @brief 曲の時刻に合わせて、画面の材質に映像(手続きの模様)を流す(liveLight.json の stageScreens)。毎フレーム呼ぶ。
+			 * @param vecScreens 映像のきっかけ(時刻の順)。
+			 * @param fSecond    曲の時刻。
+			 */
+			void ApplyScreens(const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond);
+
+			/**
+			 * @brief 画面の映像のきっかけを、指定の描画の材質に流す(ステージのモデルと小物で共通)。
+			 * @param stRender   流す先の描画。
+			 * @param vecScreens 映像のきっかけ(時刻の順)。材質の名前が合うものだけ効く。
+			 * @param fSecond    曲の時刻。
+			 */
+			static void ApplyScreensTo(PMXRender& stRender, const std::vector<nsData::LiveStageScreenCue>& vecScreens, float fSecond);
+
+			/**
+			 * @brief ステージにかかるもやを設定する。毎フレーム呼んでよい。
+			 * @param vColor       もやの色。
+			 * @param fAmount      濃さ(0 でかからない)。
+			 * @param stLightStatus かかり始め・最大の距離と高さ(liveLight.json の haze)。
+			 */
+			void ApplyHaze(const Vector3& vColor, float fAmount, const nsData::LiveLightStatus& stLightStatus);
+
 
 		private:
 			nsData::WinningLiveStatus stStatus_;	//! 設定(置く位置・大きさ・隠す材質)。

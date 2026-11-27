@@ -75,6 +75,30 @@ static const float TREE_FADE = 0.3f;              // 点く時・消える時に
 /* キラキラ。*/
 static const float GLITTER_LIFE = 2.2f;           // 1粒が現れてから消えるまでの秒数(粒ごとに 0.7〜1.3 倍)
 
+/* 瘴気のもや。*/
+static const float SMOKE_LIFE = 1.4f;             // 1粒が湧いてから消えるまでの秒数(粒ごとに 0.7〜1.3 倍)
+static const float SMOKE_SWAY = 2.5f;             // 立ちのぼりながら横へゆらぐ幅(上ほど大きく揺れる)
+static const float SMOKE_GROW = 2.2f;             // 消えるまでに大きくなる倍率(湧いた時の大きさに足す)
+
+
+/* 地面を這うスモーク。*/
+static const float FOG_LIFE = 7.0f;               // 1粒が現れてから消えるまでの秒数(粒ごとに 0.7〜1.3 倍)
+static const float FOG_SWAY = 1.5f;               // ゆらぐ幅
+static const float FOG_GROW = 0.6f;               // 消えるまでに大きくなる倍率
+static const float FOG_NEAR_HIDE = 2.0f;          // カメラからこれより近い粒は出さない(目の前が真っ白になるのを防ぐ)
+static const float FOG_NEAR_FULL = 14.0f;         // カメラからこれより遠い粒はそのままの濃さ
+
+/* 炎の柱。*/
+static const float FLAME_LIFE = 0.55f;            // 炎の粒1つの寿命(秒。粒ごとに 0.7〜1.3 倍)
+static const float FLAME_SWAY = 1.2f;             // 立ちのぼりながら揺れる幅
+static const float FLAME_SHRINK = 0.6f;           // 消えるまでに細くなる割合
+
+/* 光の滝。*/
+static const float FALL_STREAK = 0.2f;            // 落ちる速さに対する尾の長さ
+
+/* 三日月。*/
+static const float MOON_FADE = 0.5f;              // 出る時・消える時にかける秒数
+
 /* レーザーの太さ。遠くても画面上で数ピクセルの太さを保つ(細すぎるとちらついて消える)。*/
 static const float LASER_PIXEL_RATE = 0.0045f;    // カメラからの距離に対する帯の幅
 
@@ -185,7 +209,177 @@ VSOutput VSMain(VSInput vin)
         float3 color;
         float bright;
 
-        if (kind == 5)
+
+        if (kind == 10)
+        {
+            // 三日月: position にカメラを向く板を1枚置き、ピクセルシェーダーで三日月の形に抜く。startTime から duration の間出す。
+            if (particle != 0u || elapsed < 0.0f || elapsed > em.duration + MOON_FADE)
+            {
+                o.pos = hidden;
+                return o;
+            }
+            p = em.position;
+            axisA = g_camRight.xyz;
+            axisB = g_camUp.xyz;
+            float2 quad = float2(vin.localPos.x, vin.localPos.y - 0.5f) * em.params.w;
+            p += axisA * quad.x + axisB * quad.y;
+            float fade = saturate(elapsed / MOON_FADE) * saturate((em.duration - elapsed) / MOON_FADE + 1.0f);
+            color = em.colorA.rgb;
+            bright = em.colorA.a * fade;
+            o.extra = float4(10.0f, 0.0f, 0.0f, 0.0f);
+        }
+        else if (kind == 9)
+        {
+            // 光の滝: extent の箱の上から真下へ、尾を引く光の粒が流れ落ち続ける(雪と同じく、始まった時にはもう流れている)。
+            // 底(か床)まで落ちたら上へ戻り、戻るたびに横の位置を変える。duration を過ぎてから上に戻った粒は出さない。
+            float height = max(1.0f, em.extent.y * 2.0f);
+            float fallSpeed = max(0.1f, em.params.z) * (0.8f + 0.4f * Rand(seed, particle, 1u));
+            float period = height / fallSpeed;
+            float phase = Rand(seed, particle, 0u) * period;
+            float run = elapsed + phase;
+            float cycle = floor(run / period);
+            float local = run / period - cycle;            // 0: 箱の上 → 1: 箱の底
+            float born = cycle * period - phase;
+            if (elapsed < 0.0f || born > em.duration)
+            {
+                o.pos = hidden;
+                return o;
+            }
+            uint key = particle + (uint)(cycle + 4096.0f) * PARTICLES_PER_EMITTER;
+            float3 top = em.position + float3((Rand(seed, key, 2u) * 2.0f - 1.0f) * em.extent.x, em.extent.y, (Rand(seed, key, 3u) * 2.0f - 1.0f) * em.extent.z);
+            p = top + float3(0.0f, -height * local, 0.0f);
+            if (p.y < floorY)
+            {
+                o.pos = hidden;
+                return o;
+            }
+
+            // 真下へ伸ばした帯(上へ尾を引く)。
+            axisB = float3(0.0f, -1.0f, 0.0f);
+            float3 toCam = g_camPos.xyz - p;
+            axisA = cross(axisB, toCam);
+            axisA = (dot(axisA, axisA) > 1.0e-6f) ? normalize(axisA) : g_camRight.xyz;
+            float streak = max(em.params.w * 4.0f, fallSpeed * FALL_STREAK);
+            float2 quadF = float2(vin.localPos.x * em.params.w, (vin.localPos.y - 1.0f) * streak);
+            p += axisA * quadF.x + axisB * quadF.y;
+
+            // 箱の上と床の近くでは薄くする。粒ごとに細かく瞬かせる。
+            float edgeFade = saturate(local * 6.0f) * saturate((p.y - floorY) / 3.0f);
+            float twinkle = 0.7f + 0.3f * sin(g_camPos.w * (6.0f + 8.0f * Rand(seed, key, 4u)) + Rand(seed, key, 5u) * PI2);
+            color = (Rand(seed, key, 6u) < 0.6f) ? em.colorA.rgb : em.colorB.rgb;
+            bright = em.colorA.a * edgeFade * twinkle;
+            o.extra = float4(2.0f, 0.0f, 0.0f, 0.0f);   // 形は火花と同じ(尾を引く帯)
+        }
+        else if (kind == 8)
+        {
+            // 炎の柱: extent の床から、炎の粒が勢いよく立ちのぼり、揺れて細くなりながら消える。消えるたびに根元から湧き直す。
+            // params.z は立ちのぼる速さ。duration を過ぎてから湧く粒は出さない(今出ている粒は消えきる)。
+            float life = FLAME_LIFE * (0.7f + 0.6f * Rand(seed, particle, 0u));
+            float phase = Rand(seed, particle, 1u) * life;
+            float run = elapsed + phase;
+            float cycle = floor(run / life);
+            float age = run - cycle * life;
+            float born = cycle * life - phase;
+            if (elapsed < 0.0f || born < 0.0f || born > em.duration)
+            {
+                o.pos = hidden;
+                return o;
+            }
+            uint key = particle + (uint)(cycle + 4096.0f) * PARTICLES_PER_EMITTER;
+            float t = age / life;
+            float3 start = em.position + (float3(Rand(seed, key, 2u), 0.0f, Rand(seed, key, 3u)) * 2.0f - 1.0f) * em.extent;
+            float swayPhase = Rand(seed, key, 4u) * PI2;
+            float rise = em.params.z * age * (0.8f + 0.4f * Rand(seed, key, 5u));
+            p = start + float3(sin(age * 9.0f + swayPhase) * FLAME_SWAY * t, rise, cos(age * 7.0f + swayPhase) * FLAME_SWAY * 0.7f * t);
+
+            axisA = g_camRight.xyz;
+            axisB = g_camUp.xyz;
+            float size = em.params.w * (0.7f + 0.5f * Rand(seed, key, 6u)) * (1.0f - FLAME_SHRINK * t);
+            float2 quadL = float2(vin.localPos.x, vin.localPos.y - 0.5f) * size;
+            p += axisA * quadL.x + axisB * quadL.y;
+
+            // 根元は白に近い黄色(色1)、上へ行くほど赤い橙(色2)。湧く時はすっと明るく、上で消える。ちらつかせる。
+            float heat = 1.0f - t;
+            color = lerp(em.colorB.rgb, em.colorA.rgb, heat * heat);
+            float flicker = 0.75f + 0.25f * sin(g_camPos.w * 30.0f + (float)particle);
+            bright = em.colorA.a * smoothstep(0.0f, 0.08f, t) * pow(saturate(heat), 1.3f) * flicker;
+            o.extra = float4(8.0f, 0.0f, 0.0f, 0.0f);
+        }
+        else if (kind == 7)
+        {
+            // 地面を這うスモーク: extent の箱の中に大きな柔らかい粒を散らし、launch の向きへゆっくり流しながら入れ替える。
+            // 粒の中心は床の近くに置き、ピクセルシェーダーで下半分を消す(床に刺さった切れ目を見せない)。
+            // 始まった時にはもう立ち込めている。duration を過ぎてから現れる粒は出さない(今ある粒は消えきる)。
+            float life = FOG_LIFE * (0.7f + 0.6f * Rand(seed, particle, 0u));
+            float phase = Rand(seed, particle, 1u) * life;
+            float run = elapsed + phase;
+            float cycle = floor(run / life);
+            float age = run - cycle * life;
+            float born = cycle * life - phase;
+            if (elapsed < 0.0f || born > em.duration)
+            {
+                o.pos = hidden;
+                return o;
+            }
+            uint key = particle + (uint)(cycle + 4096.0f) * PARTICLES_PER_EMITTER;
+            float t = age / life;
+            float3 start = em.position + (float3(Rand(seed, key, 2u), Rand(seed, key, 3u), Rand(seed, key, 4u)) * 2.0f - 1.0f) * em.extent;
+            float swayPhase = Rand(seed, key, 5u) * PI2;
+            p = start + em.launch.xyz * em.params.z * age + float3(sin(age * 0.4f + swayPhase) * FOG_SWAY, 0.0f, cos(age * 0.3f + swayPhase) * FOG_SWAY);
+
+            axisA = g_camRight.xyz;
+            axisB = g_camUp.xyz;
+            float size = em.params.w * (0.7f + 0.6f * Rand(seed, key, 6u)) * (1.0f + FOG_GROW * t);
+            float2 quadG = float2(vin.localPos.x, vin.localPos.y - 0.5f) * size;
+            float3 center = p;
+            p += axisA * quadG.x + axisB * quadG.y;
+
+            // ゆっくり濃くなって、ゆっくり薄れる。カメラのすぐそばの粒は薄くする。
+            float camDistance = length(g_camPos.xyz - center);
+            float nearFade = smoothstep(FOG_NEAR_HIDE, FOG_NEAR_FULL, camDistance);
+            float envelope = smoothstep(0.0f, 0.25f, t) * smoothstep(1.0f, 0.6f, t);
+            color = lerp(em.colorA.rgb, em.colorB.rgb, Rand(seed, key, 7u));
+            bright = em.colorA.a * envelope * nearFade;
+            o.extra = float4(7.0f, 0.0f, 0.0f, 0.0f);
+        }
+        else if (kind == 6)
+
+        {
+            // 瘴気のもや: extent の箱の中から湧いて、ゆらゆら立ちのぼりながら広がって薄れ、消えるたびに湧き直す柔らかい粒。
+            // params.z は立ちのぼる速さ。duration を過ぎてから湧く粒は出さない(今出ている粒は消えきる)。
+            // position を毎フレーム動かすと(銃に付けるなど)、もや全体が一緒に動く。
+            float life = SMOKE_LIFE * (0.7f + 0.6f * Rand(seed, particle, 0u));
+            float phase = Rand(seed, particle, 1u) * life;
+            float run = elapsed + phase;
+            float cycle = floor(run / life);
+            float age = run - cycle * life;
+            float born = cycle * life - phase;
+            if (elapsed < 0.0f || born < 0.0f || born > em.duration)
+            {
+                o.pos = hidden;
+                return o;
+            }
+            uint key = particle + (uint)(cycle + 4096.0f) * PARTICLES_PER_EMITTER;
+            float t = age / life;
+            float3 start = em.position + (float3(Rand(seed, key, 2u), Rand(seed, key, 3u), Rand(seed, key, 4u)) * 2.0f - 1.0f) * em.extent;
+            float swayPhase = Rand(seed, key, 5u) * PI2;
+            float swaySpeed = 1.2f + 1.2f * Rand(seed, key, 6u);
+            p = start + float3(sin(age * swaySpeed + swayPhase) * SMOKE_SWAY * t, age * em.params.z, cos(age * swaySpeed * 0.8f + swayPhase) * SMOKE_SWAY * 0.7f * t);
+
+            // いつもカメラへ向く。上へ行くほど広がる。
+            axisA = g_camRight.xyz;
+            axisB = g_camUp.xyz;
+            float size = em.params.w * (0.6f + 0.6f * Rand(seed, key, 7u)) * (1.0f + SMOKE_GROW * t);
+            float2 quad = float2(vin.localPos.x, vin.localPos.y - 0.5f) * size;
+            p += axisA * quad.x + axisB * quad.y;
+
+            // 湧く時はすっと濃くなり、立ちのぼるにつれて薄れる。色は2色を粒ごとに混ぜる。
+            float envelope = smoothstep(0.0f, 0.15f, t) * pow(saturate(1.0f - t), 1.5f);
+            color = lerp(em.colorA.rgb, em.colorB.rgb, Rand(seed, key, 8u));
+            bright = em.colorA.a * envelope;
+            o.extra = float4(6.0f, 0.0f, 0.0f, 0.0f);
+        }
+        else if (kind == 5)
         {
             // キラキラ: extent の箱の中に、ふっと現れて、ゆっくり漂いながら瞬いて消える粒。消えるたびに別の場所に現れる。
             // params.z は漂う速さ(上へ)。duration を過ぎてから現れる粒は出さない(今出ている粒は消えきる)。

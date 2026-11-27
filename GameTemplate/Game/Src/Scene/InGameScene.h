@@ -3,6 +3,7 @@
 #include "Src/Effect/EffectList.h"
 #include "Src/Effect/EffectListener.h"
 #include "Src/Scene/IScene.h"
+#include "Src/Item/PickupSpawner.h"
 
 namespace nsApp
 {
@@ -92,6 +93,12 @@ namespace nsApp
 			 */
 			void CreatePlayer();
 
+			/**
+			 * @brief 配置表を読んで、ステージ全体へ銃と物資を撒く。
+			 * @details 床に合わせるレイを使うので、ステージの当たり判定を登録してから呼ぶ。
+			 */
+			void SpawnPickups();
+
 
 		private:
 			nsActor::Player* pPlayer_ = nullptr;			//! プレイヤー。
@@ -118,6 +125,7 @@ namespace nsApp
 			nsEffect::EffectList stEffectList_;			//! エフェクトの登録・再生・寿命管理。
 			nsEffect::EffectListener stEffectListener_;		//! 通知を購読してエフェクトを再生する係。
 			nsUI::PauseUI* pPauseUI_ = nullptr; //! ポーズメニュー。Esc で出して戻る／オプション／タイトルへ。
+			nsItem::PickupSpawner stPickupSpawner_; //! 配置表を読んで銃と物資を撒く係。
 		};
 	}
 }

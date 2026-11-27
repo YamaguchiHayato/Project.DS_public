@@ -330,6 +330,16 @@ namespace nsApp
 		}
 
 
+		void LiveDancerLineup::SetRimLook(float fStrength, const Vector3& vColor, float fPower)
+		{
+			for (const std::unique_ptr<Dancer>& pDancer : vecDancers_)
+			{
+				pDancer->stRender_.SetRimStrength(fStrength);
+				pDancer->stRender_.SetRimLook(DirectX::XMFLOAT3(vColor.x, vColor.y, vColor.z), fPower);
+			}
+		}
+
+
 		void LiveDancerLineup::GetLeadPositions(int iMax, std::vector<Vector3>& vecOutPositions)
 		{
 			/* 「センター」(UTF-8)。MMD のモデルで腰のあたりにある、体全体を動かすボーン。*/

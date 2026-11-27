@@ -208,6 +208,9 @@
     <ClCompile Include="Src\Scene\Live\LiveStageModel.cpp">
       <Filter>Src\Scene\Live</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Scene\Live\LivePropSet.cpp">
+      <Filter>Src\Scene\Live</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Scene\Live\LiveLightShow.cpp">
       <Filter>Src\Scene\Live</Filter>
     </ClCompile>
@@ -582,6 +585,9 @@
     <ClInclude Include="Src\Scene\Live\LiveStageModel.h">
       <Filter>Src\Scene\Live</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Scene\Live\LivePropSet.h">
+      <Filter>Src\Scene\Live</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Scene\Live\LiveLightShow.h">
       <Filter>Src\Scene\Live</Filter>
     </ClInclude>
@@ -598,6 +604,9 @@
       <Filter>Src\System</Filter>
     </ClInclude>
     <ClInclude Include="Src\System\ModelBounds.h">
+      <Filter>Src\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\System\AnyKeyInput.h">
       <Filter>Src\System</Filter>
     </ClInclude>
     <ClInclude Include="Src\Item\PipeBomb.h">

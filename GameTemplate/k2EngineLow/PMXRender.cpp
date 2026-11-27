@@ -13,6 +13,37 @@ using namespace DirectX;
 
 template<class T> static void SafeDelete(T*& p) { if (p) { delete p; p = nullptr; } }
 
+// 材質の名前に合う画面の映像（SetMaterialScreen）があれば、送る定数に入れる。無ければ模様なし。
+void PMXRender::ApplyScreen(const std::string& name, PSMaterial& data) const
+{
+    data.screenParams.x = SCREEN_NONE;
+    for (const auto& e : m_materialScreens) {
+        if (e.name != name) continue;
+        const MaterialScreen& sc = e.screen;
+        data.screenParams = { sc.pattern, m_screenTime, sc.speed, sc.scale };
+        data.screenCenter = { sc.center.x, sc.center.y, sc.center.z, static_cast<float>((std::max)(1, (std::min)(4, sc.colorCount))) };
+        data.screenUv = { sc.uvCenter.x, sc.uvCenter.y, 0.0f, 0.0f };
+        for (int i = 0; i < 4; ++i) data.screenColors[i] = sc.colors[i];
+        break;
+    }
+}
+
+// 目の材質か（名前・英名・メモのどれかに "eye"(大文字小文字を問わない)・「目」・「瞳」を含む）。
+// 目にはリムライトを掛けない。瞳の面は視線と垂直に近い向きの所が多く、リムで白く光って瞳の色が消えるため
+// （ウイニングライブで、縁の光を切ると瞳の色が戻ることを撮り比べて確かめた）。
+// 配布モデルの例: "Eyes"(瞳) "Eye"/"Eye Area"(白目のまわり) "Lashlights"(メモ "LeftEyeWhiteLine")、player.pmx の "eye" "eye2"。
+static bool IsEyeMaterial(const PMXMaterial& m)
+{
+    auto hasEye = [](const std::string& s) {
+        std::string lower(s);
+        for (char& c : lower) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        return lower.find("eye") != std::string::npos
+            || s.find("\xE7\x9B\xAE") != std::string::npos   // 目
+            || s.find("\xE7\x9E\xB3") != std::string::npos;  // 瞳
+    };
+    return hasEye(m.name) || hasEye(m.nameEnglish) || hasEye(m.memo);
+}
+
 std::unique_ptr<Texture> PMXRender::s_fallbackAlbedo;
 
 // 定数バッファへ写すシーンライトの大きさが、Light.h の SceneLight と一致しているか
@@ -307,6 +338,7 @@ bool PMXRender::UpdateLoader()
         mg.isBody = (src.name.find("Body") != std::string::npos);
         mg.isSpot = (src.name.find("Spot") != std::string::npos);
         mg.isScreen = (src.name.find("Screen") != std::string::npos); // ★コレ
+        mg.isEye = IsEyeMaterial(src);
 
         // 光るオブジェクト判定
         if (src.name.find("pillar") != std::string::npos ||
@@ -446,6 +478,11 @@ bool PMXRender::BuildPipelineState(DXGI_FORMAT rtvFmt, DXGI_FORMAT dsvFmt)
     };
 
     D3D12_BLEND_DESC blend = {};
+    // 色(RT0)は半透明で混ぜ、速度RT(RT1: 速度・カメラからの距離・ブラーの対象か)は混ぜずに上書きする。
+    // 距離は被写界深度が読む。混ぜると、速度の w(ブラーの対象か)が 0 の物は何も書かれず距離が抜けていた。
+    blend.IndependentBlendEnable = TRUE;
+    blend.RenderTarget[1].BlendEnable = FALSE;
+    blend.RenderTarget[1].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
     blend.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
     auto& rt = blend.RenderTarget[0];
     rt.BlendEnable = TRUE;
@@ -524,6 +561,8 @@ bool PMXRender::BuildPipelineState(DXGI_FORMAT rtvFmt, DXGI_FORMAT dsvFmt)
     rtAdd.SrcBlend = D3D12_BLEND_ONE;
     rtAdd.DestBlend = D3D12_BLEND_ONE; // 背景色にそのまま足し算する
     rtAdd.BlendOp = D3D12_BLEND_OP_ADD;
+    // 3. 光るポリゴンは速度RT(速度・距離)を書き換えない（後ろの物の距離を残す）。
+    descAdd.BlendState.RenderTarget[1].RenderTargetWriteMask = 0;
 
     s_psoAdd = new PipelineState();
     s_psoAdd->Init(descAdd);
@@ -950,6 +989,9 @@ void PMXRender::Draw(RenderContext& rc)
         Vector3 camPos = g_camera3D->GetPosition();
         vs.cameraPos = DirectX::XMFLOAT4(camPos.x, camPos.y, camPos.z, m_rimStrength);
     }
+    vs.rimParams = m_rimParams;
+    vs.hazeColor = m_hazeColor;
+    vs.hazeParams = m_hazeParams;
 
     // シーンの光で照らす（一人称の腕など、通常のモデルと並べて描くもの）
     if (m_sceneLighting) {
@@ -1004,12 +1046,15 @@ void PMXRender::Draw(RenderContext& rc)
         {
             // 材質の色の倍率（SetMaterialColor）があれば、送る色にだけ掛ける（元の色は残す）
             PSMaterial sendData = m.psData;
+            sendData.tintParams = { 0.0f, 0.0f, m.isEye ? 1.0f : 0.0f, 0.0f }; // y=0: 不透明の段（もやの色に寄せる）、z=1: 目なのでリムを掛けない
             for (const auto& e : m_materialColors) {
-                if (e.first != src.name) continue;
-                sendData.diffuse.x *= e.second.x; sendData.diffuse.y *= e.second.y;
-                sendData.diffuse.z *= e.second.z; sendData.diffuse.w *= e.second.w;
+                if (e.name != src.name) continue;
+                sendData.diffuse.x *= e.mul.x; sendData.diffuse.y *= e.mul.y;
+                sendData.diffuse.z *= e.mul.z; sendData.diffuse.w *= e.mul.w;
+                sendData.tintParams.x = e.useLuminance ? 1.0f : 0.0f;
                 break;
             }
+            ApplyScreen(src.name, sendData);
             m.psCB->CopyToVRAM(&sendData);
         }
         Texture* albedo = m.albedo ? m.albedo : s_fallbackAlbedo.get();
@@ -1040,12 +1085,17 @@ void PMXRender::Draw(RenderContext& rc)
         {
             // 材質の色の倍率（SetMaterialColor）があれば、送る色にだけ掛ける（元の色は残す）
             PSMaterial sendData = m.psData;
+            // y=1: 加算の段。もやの色に寄せると、光っていない黒い所までもやの色が足されて板が浮くので、
+            //      シェーダーは代わりに、遠いほど光を弱める（もやに埋もれる）。
+            sendData.tintParams = { 0.0f, 1.0f, m.isEye ? 1.0f : 0.0f, 0.0f };
             for (const auto& e : m_materialColors) {
-                if (e.first != src.name) continue;
-                sendData.diffuse.x *= e.second.x; sendData.diffuse.y *= e.second.y;
-                sendData.diffuse.z *= e.second.z; sendData.diffuse.w *= e.second.w;
+                if (e.name != src.name) continue;
+                sendData.diffuse.x *= e.mul.x; sendData.diffuse.y *= e.mul.y;
+                sendData.diffuse.z *= e.mul.z; sendData.diffuse.w *= e.mul.w;
+                sendData.tintParams.x = e.useLuminance ? 1.0f : 0.0f;
                 break;
             }
+            ApplyScreen(src.name, sendData);
             m.psCB->CopyToVRAM(&sendData);
         }
         Texture* albedo = m.albedo ? m.albedo : s_fallbackAlbedo.get();

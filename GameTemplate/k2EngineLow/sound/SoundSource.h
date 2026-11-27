@@ -44,6 +44,11 @@ namespace nsK2EngineLow {
 		/// <param name="isLoop">ループフラグ。</param>
 		void Play(bool isLoop);
 		/// <summary>
+		/// 途中から再生。startSecond 秒目から鳴らす（曲の頭の無音を飛ばすときなど）。GetPlayTime は曲の頭からの秒数を返す。
+		/// オンメモリ再生のときだけ効く。再生中なら再開するだけ。
+		/// </summary>
+		void Play(bool isLoop, float startSecond);
+		/// <summary>
 		/// 停止。
 		/// </summary>
 		void Stop()
@@ -179,8 +184,8 @@ namespace nsK2EngineLow {
 			// SamplesPlayed は今まで再生したサンプル数
 			UINT64 samplesPlayed = state.SamplesPlayed;
 
-			// サンプル数 ÷ サンプリングレート で「秒」に変換
-			return static_cast<float>(samplesPlayed) / static_cast<float>(format->nSamplesPerSec);
+			// サンプル数 ÷ サンプリングレート で「秒」に変換（途中から再生したときは、その位置を足して曲の頭からの秒数にする）
+			return m_startSecond + static_cast<float>(samplesPlayed) / static_cast<float>(format->nSamplesPerSec);
 		}
 
 		/// <summary>
@@ -225,6 +230,8 @@ namespace nsK2EngineLow {
 		IXAudio2SourceVoice* m_sourceVoice = nullptr;		//ソースボイス。
 		bool							m_isLoop = false;				//ループフラグ。
 		bool							m_isPlaying = false;			//再生中フラグ。
+		float							m_startSecond = 0.0f;			//再生を始めた位置（秒。途中から再生したとき）。
+		unsigned int					m_playBeginSample = 0;			//再生を始めるサンプルの位置（途中から再生したとき）。
 		unsigned int					m_currentBufferingSize = 0;		//現在のバッファリングのサイズ。
 		unsigned int					m_readStartPos = 0;				//読み込み開始位置。
 		unsigned int					m_ringBufferSize = 0;			//リングバッファのサイズ。

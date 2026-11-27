@@ -267,6 +267,9 @@ namespace nsApp
 			abHasWeapon_[iMain] = false;
 			EquipSlot(EnWeaponSlot::Sub);
 
+			/* まとまったことを、演出のために1回だけ伝える(PopDualMerged)。*/
+			bIsDualMerged_ = true;
+
 			return true;
 		}
 

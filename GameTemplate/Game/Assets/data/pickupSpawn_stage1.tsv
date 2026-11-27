@@ -1,23 +1,40 @@
-# ステージ1の物資の配置表。1行が「物資が出るかもしれない1地点」。
+# ステージ1の物資の配置表。1行が「物資を置く1つの地点、または1つの区画」。
 #
-# candidates : その地点に置く候補。カンマ区切りで複数書くと、そのうち1つを毎回抽選する。
+# candidates : 置く候補。カンマ区切りで複数書くと、1つ置くたびにそのうち1つを抽選する。
 #              銃は weapon.json のキー名。Handgun / Magnum / SMG / PumpShotgun /
 #              AssaultRifle / AK47 / CombatRifle / HuntingRifle。
 #              物資は Ammo / Medkit / PipeBomb / Pills / Adrenaline。
 #              同じ名前を2回書くと、そのぶん出やすくなる。
 #              知らない名前の行は、何も置かずに読み飛ばす。
 #              ※DualHandgun は2丁揃えて初めて手に入るものなので、ここには書かないこと。
-# x / y / z  : 置く場所の中心。
+# x / y / z  : 範囲の中心。y は床の高さの目安(実際の高さはレイで床に合わせる。ステージ1の床は約 -123)。
+#              床が y より 80 以上高い場所(コンテナの上)と、上に物がある場所(コンテナや壁の中)には置かず、引き直す。
 # radius     : この半径の円の中へランダムにずらす。0ならぴったりその場所に置く。
-# chance     : その地点に物資が出る確率(0〜1)。1より小さくすると、毎回同じ場所に揃わなくなる。
-candidates	x	y	z	radius	chance
-Handgun,Magnum	-700	-50	-900	120	1.0
-SMG,PumpShotgun	-400	-50	-900	120	0.8
-AssaultRifle,AK47,CombatRifle,HuntingRifle	-100	-50	-900	120	0.8
-Handgun,SMG,PumpShotgun	200	-50	-900	120	0.6
-AssaultRifle,AK47	500	-50	-900	120	0.6
-Medkit,PipeBomb	-550	-50	-1100	100	0.9
-Pills,Adrenaline	-250	-50	-1100	100	0.9
-Medkit,Pills,Adrenaline	50	-50	-1100	100	0.6
-PipeBomb,PipeBomb,Pills	350	-50	-1100	100	0.6
-Ammo	-800	-50	-1100	0	1.0
+# width      : 四角い範囲のX方向の幅。width と depth を両方書くと、radius の代わりにこの四角の中へ散らす。
+# depth      : 四角い範囲のZ方向の奥行き。
+# chance     : 1つごとに出る確率(0〜1)。1より小さくすると、毎回同じ数・同じ場所に揃わなくなる。
+# count      : この行から置く数。1つずつ確率と候補を抽選し直す。空欄なら1。
+#
+# ステージ1は z=+1400 から z=-64000 へ伸びる一本道で、通路(幅約3500)と格納庫(幅約6500)が交互に3つずつある。
+# 先へ進むほど強い銃が出るように、区画ごとに候補を変えている(L4D2 の Tier1 → Tier2)。
+# 区画の行の width / depth は、壁から 150 ほど内側に収めてある。ステージの形を変えたら合わせて直すこと。
+# 調整のしかたと、ステージの見取り図は GameTemplate/Tools/pickup/README.md にまとめてある。
+candidates	x	y	z	radius	width	depth	chance	count
+# --- 開始地点のそば。射撃場(開始 (0, 300, -600))で試すための決め打ちに近い配置。---
+Handgun,Magnum	-700	-50	-900	120			1.0	1
+SMG,PumpShotgun	-400	-50	-900	120			0.8	1
+AssaultRifle,AK47,CombatRifle,HuntingRifle	-100	-50	-900	120			0.8	1
+Handgun,SMG,PumpShotgun	200	-50	-900	120			0.6	1
+AssaultRifle,AK47	500	-50	-900	120			0.6	1
+Medkit,PipeBomb	-550	-50	-1100	100			0.9	1
+Pills,Adrenaline	-250	-50	-1100	100			0.9	1
+Medkit,Pills,Adrenaline	50	-50	-1100	100			0.6	1
+PipeBomb,PipeBomb,Pills	350	-50	-1100	100			0.6	1
+Ammo	-800	-50	-1100	0			1.0	1
+# --- ステージ全体へ撒く銃。上から 通路1(開始地点) / 格納庫1 / 通路2 / 格納庫2 / 通路3 / 格納庫3(終点)。---
+Handgun,Magnum,SMG,SMG,PumpShotgun,PumpShotgun	0	-120	-3500	0	3200	9500	0.8	5
+SMG,PumpShotgun,Magnum,AssaultRifle	0	-120	-14200	0	6200	10900	0.8	6
+SMG,PumpShotgun,AssaultRifle,AK47,HuntingRifle	0	-120	-24760	0	3200	9400	0.8	5
+AssaultRifle,AK47,CombatRifle,HuntingRifle,PumpShotgun	0	-120	-35420	0	6200	10900	0.8	6
+AssaultRifle,AK47,CombatRifle,HuntingRifle,Magnum	-233	-120	-47180	0	3300	11500	0.8	5
+AssaultRifle,AK47,AK47,CombatRifle,CombatRifle,HuntingRifle	-183	-120	-58740	0	5900	10900	0.8	6

@@ -84,6 +84,27 @@ namespace nsApp
 				return bIsBegun_;
 			}
 
+			/**
+			 * @struct AirLook
+			 * @brief  踊り手の縁の光と、ステージにかかるもやの今の値(きっかけの値へ fade の秒数で近づけたもの)。
+			 */
+			struct AirLook
+			{
+				Vector3 vRimColor_ = Vector3(1.0f, 1.0f, 1.0f);	//! 縁の光の色。
+				float fRim_ = 1.0f;					//! 縁の光の強さの倍率。
+				float fRimPower_ = 5.0f;			//! 縁の光の鋭さ(大きいほど細い)。
+				Vector3 vHazeColor_ = Vector3(1.0f, 1.0f, 1.0f);	//! もやの色。
+				float fHaze_ = 0.0f;				//! もやの濃さ(0 でかからない)。
+			};
+
+			/**
+			 * @brief 踊り手の縁の光と、ステージにかかるもやの今の値。Update のあとに読む。
+			 */
+			inline const AirLook& GetAirLook() const
+			{
+				return stAirLook_;
+			}
+
 
 		private:
 			/**
@@ -177,6 +198,12 @@ namespace nsApp
 			void UpdateKeyLights(const nsData::LiveLightCue* pCue, float fBeat, float fSparkGlow, float fSecond);
 
 			/**
+			 * @brief 縁の光ともやの今の値を、きっかけの値へ fade の秒数で近づける。
+			 * @param pCue 今のきっかけ(1つめのまとまりに効くもの)。無ければ nullptr。
+			 */
+			void UpdateAirLook(const nsData::LiveLightCue* pCue);
+
+			/**
 			 * @brief 踊り手の並びに対する割合(x: 横幅の半分を1, y: 高さ, z: 前の列0・後ろの列1)をワールドの位置にする。
 			 */
 			Vector3 ToWorld(const float afRelative[3]) const;
@@ -198,6 +225,8 @@ namespace nsApp
 			float fCurrentAmbient_ = -1.0f;				//! 今の環境光(きっかけの ambient へ fade の秒数で近づける)。
 			float fLastDeltaTime_ = 0.0f;				//! このフレームの経過時間(環境光を近づけるのに使う)。
 			float fFollowSpotRate_ = 1.0f;				//! フォロースポットの明るさの倍率(今のきっかけの followSpot)。
+			AirLook stAirLook_;							//! 縁の光ともやの今の値。
+			bool bIsAirLookReady_ = false;				//! stAirLook_ に最初の値を入れたか(最初はきっかけの値へすぐ合わせる)。
 
 			std::vector<Fixture> vecFixtures_;			//! 灯体。
 			std::vector<StageLightRender::Beam> vecBeams_;	//! このフレームのビーム(灯体と同じ並び)。
