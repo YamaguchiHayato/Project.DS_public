@@ -56,9 +56,9 @@ namespace nsApp
 			/** サブ武器マガジン内弾数 */
 			uint8_t subCurrentShots_ = 0;
 			/** 装備中のメイン武器 */
-			nsWeapon::EnWeaponType equippedMainWeapon_;
+			nsWeapon::EnWeaponType equippedMainWeapon_ = nsWeapon::EnWeaponType::Num;
 			/** 装備中のサブ武器 */
-			nsWeapon::EnWeaponType equippedSubWeapon_;
+			nsWeapon::EnWeaponType equippedSubWeapon_ = nsWeapon::EnWeaponType::Num;
 			/** 構えている武器種 */
 			nsWeapon::EnWeaponSlot aimingWeapon_;
 

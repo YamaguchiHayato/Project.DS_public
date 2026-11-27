@@ -122,12 +122,42 @@ namespace nsApp
 
 		void WeaponFrame::SetWeaponIcon(nsWeapon::EnWeaponSlot slot, nsWeapon::EnWeaponType type)
 		{
-			//武器のアイコンを変更
+			nsWeapon::EnWeaponType* pEquippedWeapon = nullptr;
+			ImageUI* pWeaponIcon = nullptr;
 			if (slot == nsWeapon::EnWeaponSlot::Main) {
-				MainWeaponIcon_->Initialize(iconPath_.at(type).c_str(), MAIN_ICON_WIDTH, MAIN_ICON_HEIGHT, MAIN_WEAPON_ICON_POSITION, Vector3::One, Quaternion::Identity);				
+				pEquippedWeapon = &equippedMainWeapon_;
+				pWeaponIcon = MainWeaponIcon_;
 			}
 			else if (slot == nsWeapon::EnWeaponSlot::Sub) {
-				SubWeaponIcon_->Initialize(iconPath_.at(type).c_str(), SUB_ICON_WIDTH, SUB_ICON_HEIGHT, SUB_WEAPON_ICON_POSITION, Vector3::One, Quaternion::Identity);
+				pEquippedWeapon = &equippedSubWeapon_;
+				pWeaponIcon = SubWeaponIcon_;
+			}
+			else {
+				return;
+			}
+
+			if (*pEquippedWeapon == type)
+				return;
+			*pEquippedWeapon = type;
+
+			/* 空枠(Num)ならアイコンを隠す。 */
+			if (type == nsWeapon::EnWeaponType::Num) {
+				pWeaponIcon->SetIsDraw(false);
+				return;
+			}
+
+			const auto icon = iconPath_.find(type);
+			if (icon == iconPath_.end())
+				return;
+
+			//武器のアイコンを変更
+			if (slot == nsWeapon::EnWeaponSlot::Main) {
+				MainWeaponIcon_->Initialize(icon->second.c_str(), MAIN_ICON_WIDTH, MAIN_ICON_HEIGHT, MAIN_WEAPON_ICON_POSITION, Vector3::One, Quaternion::Identity);
+				MainWeaponIcon_->SetIsDraw(true);
+			}
+			else if (slot == nsWeapon::EnWeaponSlot::Sub) {
+				SubWeaponIcon_->Initialize(icon->second.c_str(), SUB_ICON_WIDTH, SUB_ICON_HEIGHT, SUB_WEAPON_ICON_POSITION, Vector3::One, Quaternion::Identity);
+				SubWeaponIcon_->SetIsDraw(true);
 			}
 		}
 

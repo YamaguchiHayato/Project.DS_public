@@ -286,11 +286,15 @@ namespace nsApp
 
 				/** 装備枠 */
 				{
-					const uint8_t mainCurrentShots = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Main)->GetCurrentAmmo();	//メイン武器マガジン内弾数を取得	
-					const uint16_t mainReserveShots = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Main)->GetReserveAmmo();	//メイン武器予備弾数を取得
-					const uint8_t subCurrentShots = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Sub)->GetCurrentAmmo();	//サブ武器マガジン内弾数を取得
-					const nsWeapon::EnWeaponType mainWeapon = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Main)->GetType();	//装備中のメイン武器を取得
-					const nsWeapon::EnWeaponType subWeapon = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Sub)->GetType();	//装備中のサブ武器を取得
+					auto& weaponInventory = pPlayer_->GetWeaponInventory();
+					const nsWeapon::Weapon* pMainWeapon = weaponInventory.GetWeapon(nsWeapon::EnWeaponSlot::Main);
+					const nsWeapon::Weapon* pSubWeapon = weaponInventory.GetWeapon(nsWeapon::EnWeaponSlot::Sub);
+					/* 二丁拳銃への統合後など、メイン枠が空でもUI更新を継続できるようにする。 */
+					const uint8_t mainCurrentShots = pMainWeapon != nullptr ? pMainWeapon->GetCurrentAmmo() : 0;	//メイン武器マガジン内弾数
+					const uint16_t mainReserveShots = pMainWeapon != nullptr ? pMainWeapon->GetReserveAmmo() : 0;	//メイン武器予備弾数
+					const uint8_t subCurrentShots = pSubWeapon != nullptr ? pSubWeapon->GetCurrentAmmo() : 0;	//サブ武器マガジン内弾数
+					const nsWeapon::EnWeaponType mainWeapon = pMainWeapon != nullptr ? pMainWeapon->GetType() : nsWeapon::EnWeaponType::Num;	//メイン武器
+					const nsWeapon::EnWeaponType subWeapon = pSubWeapon != nullptr ? pSubWeapon->GetType() : nsWeapon::EnWeaponType::Num;	//サブ武器
 					const nsWeapon::EnWeaponSlot aimingWeapon = pPlayer_->GetWeaponInventory().GetCurrentSlot();	//構えている武器種を取得
 					
 					WeaponFrameNotify* weaponFrameNotify = new WeaponFrameNotify();
