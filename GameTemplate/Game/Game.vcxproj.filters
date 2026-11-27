@@ -118,6 +118,15 @@
     <Filter Include="Src\UI\Loading">
       <UniqueIdentifier>{4c47072e-fe09-42f7-856f-1e0c6c6b8747}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\UI\InGame">
+      <UniqueIdentifier>{7bcbb41a-3ba5-45d0-ae92-11006b4d536b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\Sound">
+      <UniqueIdentifier>{55b004a9-def9-4dd6-b361-aff5977f431b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\Common">
+      <UniqueIdentifier>{db441363-8242-4d26-89cb-fc1267422ec1}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -472,6 +481,24 @@
     </ClCompile>
     <ClCompile Include="Src\Actor\Character\Enemy\EnemyHitFlash.cpp" />
     <ClCompile Include="Src\UI\Pause\PauseUI.cpp" />
+    <ClCompile Include="Src\UI\InGame\HPBar.cpp">
+      <Filter>Src\UI\InGame</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UI\InGame\InGameUIManager.cpp">
+      <Filter>Src\UI\InGame</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UI\InGame\UIBase.cpp">
+      <Filter>Src\UI\InGame</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UI\InGame\WeaponFrame.cpp">
+      <Filter>Src\UI\InGame</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Sound\SoundManager.cpp">
+      <Filter>Src\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Common\TransForm.cpp">
+      <Filter>Src\Common</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
@@ -881,6 +908,27 @@
     <ClInclude Include="Src\Actor\Character\Enemy\EnemyHitFlash.h" />
     <ClInclude Include="Src\UI\Pause\PauseEntry.h" />
     <ClInclude Include="Src\UI\Pause\PauseUI.h" />
+    <ClInclude Include="Src\UI\InGame\HPBar.h">
+      <Filter>Src\UI\InGame</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\UI\InGame\InGameUIManager.h">
+      <Filter>Src\UI\InGame</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\UI\InGame\UIBase.h">
+      <Filter>Src\UI\InGame</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\UI\InGame\WeaponFrame.h">
+      <Filter>Src\UI\InGame</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Sound\SoundManager.h">
+      <Filter>Src\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Sound\Types.h">
+      <Filter>Src\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Common\Transform.h">
+      <Filter>Src\Common</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Assets\shader\PMX_PS.hlsl" />
