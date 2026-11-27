@@ -541,9 +541,9 @@ namespace nsApp
 			stGrayOverlay_.Draw(rc);
 
 			/* 体力バー(下地→恒久→一時)。*/
-			stHealthBarBack_.Draw(rc);
-			stHealthBarMain_.Draw(rc);
-			stHealthBarTemp_.Draw(rc);
+			//stHealthBarBack_.Draw(rc);
+			//stHealthBarMain_.Draw(rc);
+			//stHealthBarTemp_.Draw(rc);
 
 			/* メディキットの進行バー。*/
 			stHealBarBack_.Draw(rc);
@@ -552,9 +552,9 @@ namespace nsApp
 			/* クロスヘアと各種テキストを描画する。*/
 			for (int i = 0; i < 4; i++)
 				aCrosshair_[i].Draw(rc);
-			stHpText_.Draw(rc);
+			//stHpText_.Draw(rc);
 			stBuffText_.Draw(rc);
-			stAmmoText_.Draw(rc);
+			//stAmmoText_.Draw(rc);
 			stObjective_.Draw(rc);
 			stItemText_.Draw(rc);
 			stStatusText_.Draw(rc);

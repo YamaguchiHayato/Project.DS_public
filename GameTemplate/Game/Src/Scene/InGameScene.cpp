@@ -2,12 +2,14 @@
 #include "InGameScene.h"
 #include "Src/Actor/Character/Player/Player.h"
 #include "Tracer.h"
+#include "WeaponInventory.h"
 #include "Src/Actor/Character/Enemy/CommonEnemy.h"
 #include "Src/Actor/Stage/Stage.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/Event/EventBus.h"
 #include "Src/Rule/ResolveGameWinner.h"
 #include "Src/UI/InGameHud.h"
+#include "Src/UI/InGame/InGameUIManager.h"
 #include "Src/Director/EnemyDirector.h"
 #include "Src/System/GamePause.h"
 #include "Src/Item/PipeBomb.h"
@@ -77,6 +79,10 @@ namespace nsApp
 			nsEffect::EffectList::SetActiveList(nullptr);
 			stEffectList_.Clear();
 
+			/** インゲームのUIを削除 */
+			nsUI::InGameUIManager::DeleteInstance();
+
+			/* 敵の湧き係を破棄する(以降の生成を止める)。*/
 			/* スポナーを破棄する。*/
 			if (pEnemyDirector_ != nullptr)
 			{
@@ -177,6 +183,9 @@ namespace nsApp
 			stEffectListener_.Initialize(&stEffectList_);
 			pEventBus_->Subscribe(&stEffectListener_);
 
+			/** インゲームのUIを生成 */
+			nsUI::InGameUIManager::CreateInstance();			
+
 			/* 戦績を数えるため、シーン自身も通知を購読する。*/
 			pEventBus_->Subscribe(this);
 
@@ -257,6 +266,44 @@ namespace nsApp
 
 			/* 再生中エフェクトの寿命を進める。*/
 			stEffectList_.Update(g_gameTime->GetFrameDeltaTime());
+
+			/** インゲームのUIを更新 */
+			nsUI::InGameUIManager::GetInstance()->Update();
+
+			/** 各UIに情報を引き渡す */
+			{
+				/** プレイヤーHPバー */
+				{
+					const uint8_t playerMaxHP = pPlayer_->GetMaxHP();		//プレイヤーの最大HPを取得
+					const uint8_t playerCurrentHP = pPlayer_->GetCurrentHP();	//プレイヤーの現在HPを取得
+
+					HPBarNotify* hpBarNotify = new HPBarNotify();
+					hpBarNotify->prayerMaxHP_ = playerMaxHP;
+					hpBarNotify->prayerHP_ = playerCurrentHP;
+
+					nsUI::InGameUIManager::GetInstance()->AddNotify(hpBarNotify);
+				}
+
+				/** 装備枠 */
+				{
+					const uint8_t mainCurrentShots = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Main)->GetCurrentAmmo();	//メイン武器マガジン内弾数を取得	
+					const uint16_t mainReserveShots = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Main)->GetReserveAmmo();	//メイン武器予備弾数を取得
+					const uint8_t subCurrentShots = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Sub)->GetCurrentAmmo();	//サブ武器マガジン内弾数を取得
+					const nsWeapon::EnWeaponType mainWeapon = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Main)->GetType();	//装備中のメイン武器を取得
+					const nsWeapon::EnWeaponType subWeapon = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Sub)->GetType();	//装備中のサブ武器を取得
+					const nsWeapon::EnWeaponSlot aimingWeapon = pPlayer_->GetWeaponInventory().GetCurrentSlot();	//構えている武器種を取得
+					
+					WeaponFrameNotify* weaponFrameNotify = new WeaponFrameNotify();
+					weaponFrameNotify->changeMainWeapon_ = mainWeapon;
+					weaponFrameNotify->changeSubWeapon_ = subWeapon;
+					weaponFrameNotify->changeAimingWeapon_ = aimingWeapon;
+					weaponFrameNotify->mainCurrentShots_ = mainCurrentShots;
+					weaponFrameNotify->mainReserveShots_ = mainReserveShots;
+					weaponFrameNotify->subCurrentShots_ = subCurrentShots;
+
+					nsUI::InGameUIManager::GetInstance()->AddNotify(weaponFrameNotify);
+				}
+			}
 
 			/* 一人称と三人称を切り替える(デバッグ用)。*/
 			UpdateViewModeSwitch();
