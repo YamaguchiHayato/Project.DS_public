@@ -60,19 +60,10 @@ namespace nsApp
 					weaponFrame_->SetReserveShots(weaponFrameNotify->mainReserveShots_);
                     weaponFrame_->SetSubCurrentShots(weaponFrameNotify->subCurrentShots_);
 
-                    //装備、構えている装備に変更があるか確認
-					if (weaponFrameNotify->changeMainWeapon_ != weaponFrameNotify->equippedMainWeapon_) {
-                        weaponFrame_->SetWeaponIcon(nsWeapon::EnWeaponSlot::Main, weaponFrameNotify->changeMainWeapon_);
-                        weaponFrameNotify->changeMainWeapon_ = weaponFrameNotify->equippedMainWeapon_;
-					}
-					if (weaponFrameNotify->changeSubWeapon_ != weaponFrameNotify->equippedSubWeapon_) {
-                        weaponFrame_->SetWeaponIcon(nsWeapon::EnWeaponSlot::Sub, weaponFrameNotify->changeSubWeapon_);
-                        weaponFrameNotify->changeSubWeapon_ = weaponFrameNotify->equippedSubWeapon_;
-					}
-					if (weaponFrameNotify->changeAimingWeapon_ != weaponFrameNotify->aimingWeapon_) {
-                        weaponFrame_->SetAimingWeapon(weaponFrameNotify->changeAimingWeapon_);
-                        weaponFrameNotify->changeAimingWeapon_ = weaponFrameNotify->aimingWeapon_;
-					}
+                    //通知は毎フレーム作り直されるため、通知内で比較せず実際の状態を反映する。
+                    weaponFrame_->SetWeaponIcon(nsWeapon::EnWeaponSlot::Main, weaponFrameNotify->changeMainWeapon_);
+                    weaponFrame_->SetWeaponIcon(nsWeapon::EnWeaponSlot::Sub, weaponFrameNotify->changeSubWeapon_);
+                    weaponFrame_->SetAimingWeapon(weaponFrameNotify->changeAimingWeapon_);
 					break;
 				}
 
