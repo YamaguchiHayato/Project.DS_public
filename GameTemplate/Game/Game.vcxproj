@@ -238,6 +238,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Src\Common\TransForm.cpp" />
+    <ClCompile Include="Src\Sound\SoundManager.cpp" />
     <ClCompile Include="Src\UI\InGame\HPBar.cpp" />
     <ClCompile Include="Src\UI\InGame\InGameUIManager.cpp" />
     <ClCompile Include="Src\UI\InGame\UIBase.cpp" />
@@ -371,6 +372,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Src\Common\Transform.h" />
+    <ClInclude Include="Src\Sound\SoundManager.h" />
+    <ClInclude Include="Src\Sound\Types.h" />
     <ClInclude Include="Src\UI\InGame\HPBar.h" />
     <ClInclude Include="Src\UI\InGame\InGameUIManager.h" />
     <ClInclude Include="Src\UI\InGame\UIBase.h" />
