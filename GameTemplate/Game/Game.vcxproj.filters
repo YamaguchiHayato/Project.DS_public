@@ -499,6 +499,9 @@
     <ClCompile Include="Src\Common\TransForm.cpp">
       <Filter>Src\Common</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Sound\SoundManager.cpp">
+      <Filter>Src\Sound</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
@@ -928,6 +931,12 @@
     </ClInclude>
     <ClInclude Include="Src\Common\Transform.h">
       <Filter>Src\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Sound\SoundManager.h">
+      <Filter>Src\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Sound\Types.h">
+      <Filter>Src\Sound</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

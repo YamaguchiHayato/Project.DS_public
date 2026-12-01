@@ -5,6 +5,7 @@
 #include "Src/System/JobSystem/JobQueue.h"
 #include "Src/System/LoadingLog.h"
 
+#include "Src/Sound/SoundManager.h"
 #include "Game.h"
 #include "../System/GraphicSetting/Src/GraphicsSetting.h"
 
@@ -97,6 +98,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 
 		// ジョブシステムの更新処理を呼び出す →　メインスレッド専用の処理を 8ms まで進行。
 		nsApp::nsJob::JobQueue::GetInstance().PumpMain();
+		// サウンド管理の更新処理を呼び出す。
+		NewGO<nsApp::SoundManagerObject>(0, "soundManager");
 
 		// ゲームオブジェクトマネージャーの更新処理を呼び出す。
 		g_k2EngineLow->ExecuteUpdate();

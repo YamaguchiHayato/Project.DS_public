@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "Weapon.h"
 #include "Src/Data/WeaponStatusTable.h"
+#include "Src/Sound/SoundManager.h"
 
 namespace nsApp
 {
@@ -114,6 +115,39 @@ namespace nsApp
 				Reload();
 				return false;
 			}
+
+			/* 射撃音を再生する。*/
+			//nsApp::SoundManager::Get().PlaySE(enSoundKind::enSoundKind_Rifle_Fire);
+
+			/* 武器によって音を変える。*/
+			switch (enType_)
+			{
+				/* ハンドガン */
+				case EnWeaponType::Handgun:
+					nsApp::SoundManager::Get().PlaySE(enSoundKind::enSoundKind_HandGun_Fire);
+					break;
+
+				/* アサルトライフル */
+				case EnWeaponType::AssaultRifle:
+					nsApp::SoundManager::Get().PlaySE(enSoundKind::enSoundKind_Rifle_Fire);
+					break;
+
+				/* サブマシンガン */
+				case EnWeaponType::SMG:
+					nsApp::SoundManager::Get().PlaySE(enSoundKind::enSoundKind_SMG_Fire);
+					break;
+
+				/* ショットガン */
+				case EnWeaponType::PumpShotgun:
+					nsApp::SoundManager::Get().PlaySE(enSoundKind::enSoundKind_Sniper_Fire);
+					break;
+
+				/* マークスマン */
+				case EnWeaponType::HuntingRifle:
+					nsApp::SoundManager::Get().PlaySE(enSoundKind::enSoundKind_LMG_Fire);
+					break;
+			}
+			
 
 			/* 弾を1発消費する。*/
 			iCurrentAmmo_--;
@@ -233,6 +267,9 @@ namespace nsApp
 			bIsReloading_ = true;
 			iBurstRemain_ = 0;
 			fReloadTimer_ = stStatus_.fReloadTime_;
+
+			/* リロード音再生 */
+			nsApp::SoundManager::Get().PlaySE(enSoundKind::enSoundKind_Rifle_Reload);
 		}
 	}
 }
