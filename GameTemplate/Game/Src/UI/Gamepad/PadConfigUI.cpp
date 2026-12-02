@@ -86,7 +86,11 @@ namespace nsApp
 
 			/* アイコンを読む。DDS は GamepadIconPaths が寿命を持つ。*/
 			icons_.Start();
+			/* キー用／パッド用の案内。表示は GetText だけ使う。*/
+			normalGuide_.SetTexts(L"Esc 戻る   上下左右 選択   Enter 変更   R 初期化",L"B 戻る   十字 選択   A 変更   Y 初期化");
+			waitingGuide_.SetTexts(L"パッドのボタンを押す   Esc キャンセル",L"パッドのボタンを押す");
 			SeedEdges();
+
 			return true;
 		}
 
@@ -144,6 +148,9 @@ namespace nsApp
 			const bool keyRight = nsMenuRawInput::PollKeyOrEdge('D', VK_RIGHT, wasKeyRight_);
 			const bool padLeft = nsMenuRawInput::PollPadOrStickEdge(nsK2EngineLow::enButtonLeft, stickLeft, wasPadLeft_);
 			const bool padRight = nsMenuRawInput::PollPadOrStickEdge(nsK2EngineLow::enButtonRight, stickRight, wasPadRight_);
+
+			/* 左右と R は PollSimpleMenuEdges 外なので、ここで案内デバイスを更新する。*/
+			const bool resetKey = nsMenuRawInput::PollKeyEdge('R', wasResetKey_);
 			const bool moveLeft = keyLeft || padLeft;
 			const bool moveRight = keyRight || padRight;
 			constexpr int COLUMN_COUNT = 8;
@@ -178,7 +185,7 @@ namespace nsApp
 			}
 
 			/* R でパッド割当を既定に戻す。*/
-			if (nsMenuRawInput::PollKeyEdge('R', wasResetKey_))
+			if (resetKey)
 			{
 				nsInput::PadConfigStore::Reset(nsInput::InputMapper::GetInputManager());
 				return;
@@ -304,10 +311,10 @@ namespace nsApp
 				canvas_.DrawString(rc, label, { labelX, slot.boxCenter.y }, LABEL_SCALE, textColor, align);
 			}
 
-			/* 下のガイド。待ち中は「ボタンを押す」、通常は操作説明。*/
-			const wchar_t* guide = waiting_	? L"パッドのボタンを押す Esc キャンセル" : L"B/Esc 戻る   上下左右 選択   A/Enter 変更 R 初期化";
+			/* 下のガイド文字列を描く。*/
+			const wchar_t* guide = waiting_ ? waitingGuide_.GetText() : normalGuide_.GetText();
 			canvas_.DrawString(rc, guide, { 0.0f, GUIDE_Y }, GUIDE_SCALE, nsOptionStyle::TEXT_LIGHT, TextAlign::Center);
-		}  
+		}
 
 
 		void PadConfigUI::QueueAxisLine(RenderContext& /*rc*/, const Vector2& from, const Vector2& to, const Vector4& color, float thickness)

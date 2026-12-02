@@ -5,6 +5,7 @@
 #include "Src/Input/Trigger/HoldTrigger.h"
 #include "Src/Input/Trigger/ToggleTrigger.h"
 #include "Src/Input/PadConfigStore.h"
+#include "Src/Input/InputGuideText.h"
 
 
 namespace nsApp
@@ -95,6 +96,8 @@ namespace nsApp
 
 			/* 視点用カーソル差分を MouseDevice へ書く。*/
 			cursorLocker_.Update(mouse_);
+			/* ガイド用の有効デバイスを更新する。*/
+			InputGuideText::UpdateActiveDevice();
 
 			/* アクション成立をクリアしてから評価する。*/
 			actionActive_.fill(false);

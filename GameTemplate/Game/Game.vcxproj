@@ -237,6 +237,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Src\Input\InputGuideText.cpp" />
     <ClCompile Include="Src\Input\PadConfigStore.cpp" />
     <ClCompile Include="Src\UI\Gamepad\PadButtonDisplay.cpp" />
     <ClCompile Include="Src\Common\TransForm.cpp" />
@@ -389,6 +390,7 @@
     <ClCompile Include="Tracer.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Src\Input\InputGuideText.h" />
     <ClInclude Include="Src\Input\PadConfigStore.h" />
     <ClInclude Include="Src\UI\Gamepad\PadButtonDisplay.h" />
     <ClInclude Include="Src\Common\Transform.h" />

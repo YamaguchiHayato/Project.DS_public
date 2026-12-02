@@ -3,6 +3,7 @@
 #include "Src/UI/Gamepad/GamepadIconPaths.h"
 #include "Src/UI/Gamepad/PadConfigSlot.h" 
 #include "Src/Input/MenuRawInput.h"
+#include "Src/Input/InputGuideText.h"
 
 namespace nsApp
 {
@@ -127,6 +128,8 @@ namespace nsApp
 
 
 		private:
+			nsInput::InputGuideText normalGuide_;	//! 通常時の操作ガイド。
+			nsInput::InputGuideText waitingGuide_;	//! 割当待ち中の操作ガイド。
 			Sprite dimSprite_; //! 全画面の暗い幕（white.dds）。
 			Sprite lineSprite_;	//! 引き出し線用（white.dds）。
 			Texture dimTexture_;//! 全画面の暗い幕（white.dds）。
