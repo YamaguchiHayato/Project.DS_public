@@ -16,9 +16,6 @@ namespace
 	constexpr float GUIDE_POS_Y = -500.0f; //! 操作ガイドの Y。
 	constexpr float GUIDE_SCALE = 0.4f; //! 操作ガイドの大きさ。
 	const Vector2 GUIDE_POSITION = { GUIDE_POS_X, GUIDE_POS_Y };
-
-	/* キーボードとパッドの両方を案内する。*/
-	const wchar_t* GUIDE_TEXT = L"十字/WS 選択   左右/AD 変更   LB/RB・QE タブ   Y/R 初期化   B/Esc 戻る";
 }
 
 
@@ -32,8 +29,17 @@ namespace nsApp
 			if (entry != nullptr)
 				canvas.DrawString(rc, entry->description, DESCRIPTION_POSITION, DESCRIPTION_SCALE, nsOptionStyle::TEXT_LIGHT, TextAlign::Center);
 
-			/* 右下の操作ガイド。*/
-			canvas.DrawString(rc, GUIDE_TEXT, GUIDE_POSITION, GUIDE_SCALE, nsOptionStyle::TEXT_LIGHT, TextAlign::Right);
+			/* 初回だけ文言をセットする（Draw が const のため）。*/
+			if (!guideReady_)
+			{
+				guideText_.SetTexts(
+					L"WS 選択   AD 変更   QE タブ   R 初期化   Esc 戻る",
+					L"十字 選択   左右 変更   LB/RB タブ   Y 初期化   B 戻る");
+				guideReady_ = true;
+			}
+
+			/* ガイドテキストの描画。*/
+			canvas.DrawString(rc, guideText_.GetText(), GUIDE_POSITION, GUIDE_SCALE, nsOptionStyle::TEXT_LIGHT, TextAlign::Right);
 		}
 	}
 }

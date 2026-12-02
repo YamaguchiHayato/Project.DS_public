@@ -182,23 +182,27 @@ namespace nsK2EngineLow {
 	}
 	void GamePad::Update()
 	{
-		//アクティブパッドを探す。
-		DWORD result = ERROR_DEVICE_NOT_CONNECTED;
-		for (int i = m_padNo; i < MAX_PAD; i++) {
-			if (m_padStates[i] == EnXInputPadState::Undef) {
-				//このパッドは未調査。
-				result = XInputGetState(i, &m_state.state);
-				if (result == ERROR_SUCCESS) {
-					//接続できた。
-					m_padStates[i] = EnXInputPadState::Connect;
-					break;
-				}
-				else {
-					//繋がっていない。
-					//次のパッドを調べる。
-					m_padStates[i] = EnXInputPadState::Disconnect;
-				}
+		/* 割り当て番号を毎フレーム取り直す。*/
+		DWORD result = XInputGetState(m_padNo, &m_state.state);
+		if (result == ERROR_SUCCESS)
+		{
+			m_padStates[m_padNo] = EnXInputPadState::Connect;
+			m_state.bConnected = true;
+			UpdateCore(m_state.state);
+			return;
+		}
+
+		/* 自分の番号がダメなら、後ろのスロットを探す。*/
+		result = ERROR_DEVICE_NOT_CONNECTED;
+		for (int i = m_padNo + 1; i < MAX_PAD; i++)
+		{
+			result = XInputGetState(i, &m_state.state);
+			if (result == ERROR_SUCCESS)
+			{
+				m_padStates[i] = EnXInputPadState::Connect;
+				break;
 			}
+			m_padStates[i] = EnXInputPadState::Disconnect;
 		}
 
 		if (result == ERROR_SUCCESS) {

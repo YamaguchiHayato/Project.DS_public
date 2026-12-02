@@ -70,8 +70,9 @@ namespace
 	constexpr float GUIDE_SCALE = 0.4f;
 	const Vector2 GUIDE_POS = { GUIDE_POS_X, GUIDE_POS_Y };
 
-	/* キーボードとパッドの両方を案内する。*/
-	const wchar_t* GUIDE_TEXT = L"B/Esc 戻る   十字/WS 選択   A/Enter 決定";
+	/* キー用／パッド用の操作ガイド。*/
+	const wchar_t* GUIDE_TEXT_KB = L"Esc 戻る   WS 選択   Enter 決定";
+	const wchar_t* GUIDE_TEXT_PAD = L"B 戻る   十字 選択   A 決定";
 }
 
 
@@ -89,6 +90,7 @@ namespace nsApp
 		{
 			/* 文字と枠の描画準備。入力の種まきは Update のポーズ突入時に行う。*/
 			canvas_.Start();
+			guideText_.SetTexts(GUIDE_TEXT_KB, GUIDE_TEXT_PAD);
 			return true;
 		}
 
@@ -183,7 +185,7 @@ namespace nsApp
 			}
 
 			/* 操作ガイド。*/
-			canvas_.DrawString(rc, GUIDE_TEXT, GUIDE_POS, GUIDE_SCALE, nsOptionStyle::TEXT_LIGHT, TextAlign::Center);
+			canvas_.DrawString(rc, guideText_.GetText(), GUIDE_POS, GUIDE_SCALE, nsOptionStyle::TEXT_LIGHT, TextAlign::Center);
 		}
 
 

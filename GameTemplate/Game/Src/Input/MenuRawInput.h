@@ -121,8 +121,6 @@ namespace nsApp
 			 * @details スティックは関数内で1回だけ読む。
 			 */
 			void PollSimpleMenuEdges(bool& wasKeyUp,bool& wasKeyDown,bool& wasKeyEnter,bool& wasKeyEsc,bool& wasPadUp,bool& wasPadDown,bool& wasPadA,bool& wasPadB,MenuEdge& out);
-
-
 		}
 	}
 }

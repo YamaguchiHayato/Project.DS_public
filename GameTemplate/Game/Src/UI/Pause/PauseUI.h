@@ -3,6 +3,7 @@
 #include "PauseEntry.h"
 #include "Src/UI/Option/OptionCanvas.h"
 #include "Src/Input/MenuRawInput.h"
+#include "Src/Input/InputGuideText.h"
 
 namespace nsApp
 {
@@ -95,6 +96,7 @@ namespace nsApp
 
 
 		private:
+			nsInput::InputGuideText guideText_;	//! 操作ガイド（キー/パッド切替）。
 			OptionCanvas canvas_; //! Option と同じ枠と文字。
 			OptionUI* pOptionUI_ = nullptr; //! 開いていなければ nullptr。
 			EnPauseCommand pending_ = EnPauseCommand::None; //! シーンへ渡す行き先。
