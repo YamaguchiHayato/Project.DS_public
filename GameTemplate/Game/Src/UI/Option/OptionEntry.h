@@ -33,6 +33,7 @@ namespace nsApp
 		enum class OptionCommand : unsigned char
 		{
 			KeyConfig,	//! キー設定。
+			PadConfig,	//! コントローラー設定。
 			None
 		};
 

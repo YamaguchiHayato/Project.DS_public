@@ -56,8 +56,11 @@ namespace nsApp
 			     L"ダッシュ操作", L"ダッシュキーを押している間だけ走るか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
 			{ OptionTab::Control, OptionRowType::Choice, SettingCategory::Control, ToItem(ControlItem::CrouchToggle), 1.0f,
 			 	 L"しゃがみ操作", L"しゃがみキーを押している間だけしゃがむか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
-            { OptionTab::Control, OptionRowType::Command, SettingCategory::Control, ToItem(OptionCommand::KeyConfig), 1.0f,
-	             L"キー設定", L"キーの割り当てを変更します。", nullptr },
+			{ OptionTab::Control, OptionRowType::Command, SettingCategory::Control, ToItem(OptionCommand::KeyConfig), 1.0f,
+				 L"キー設定", L"キーの割り当てを変更します。", nullptr },
+			{ OptionTab::Control, OptionRowType::Command, SettingCategory::Control, ToItem(OptionCommand::PadConfig), 1.0f,
+				 L"コントローラー設定", L"パッドの割り当てを確認・変更します。", nullptr },
+
 
 			/* グラフィックス。 */
 			{ OptionTab::Video, OptionRowType::Gauge, SettingCategory::Video, ToItem(VideoItem::Brightness), 10.0f,

@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "LocalPlayerController.h"
 #include "GraphicsSetting.h"
+#include "Src/Input/CursorLocker/InputMapper.h"
+#include "Src/System/GamePause.h"
 
 namespace nsApp
 {
@@ -8,78 +10,122 @@ namespace nsApp
 	{
 		void LocalPlayerController::PollIntent(PlayerIntent& stOut)
 		{
-			/* 実入力を1フレーム更新する。*/
-			stInput_.Update();
+			/* ポーズ状態に合わせて Context / カーソルを切り替える。*/
+			SyncPauseContext();
 
-			/* グラフィックスの設定クラスを取得する。*/
+			/* 感度・反転・トグル設定の参照元。*/
 			nsData::GraphicsSetting& setting = nsData::GraphicsSetting::Get();
 
-			/* 移動・視点・射撃・武器・アイテム・ダッシュ/しゃがみの入力を PlayerIntent に写す。*/
+			/* 移動・視点・戦闘・姿勢を Intent へ写す。*/
 			FillMove(stOut);
 			FillLook(stOut, setting);
 			FillCombat(stOut);
 			FillStance(stOut, setting.GetControl());
 
-			/* ホールド判定。*/
+			/* 蘇生ホールドは別系統。現状は未接続のため false 固定。*/
 			stOut.bUseHold_ = false;
+		}
+
+
+		void LocalPlayerController::SyncPauseContext()
+		{
+			/* Mapper のインスタンスを取得する。*/
+			const bool paused = nsSystem::IsGamePaused();
+
+			/* 変化したフレームだけ切り替える。毎フレーム Rebuild しない。*/
+			if (paused == wasPaused_)
+				return;
+
+			/* ポーズ解除直後、Esc を離すまで Pause トリガーを無視する。*/
+			if (wasPaused_ && !paused)
+				ignorePauseUntilEscUp_ = true;
+
+			/* ポーズ状態を記録する。*/
+			wasPaused_ = paused;
 		}
 
 
 		void LocalPlayerController::FillMove(PlayerIntent& output)
 		{
-			/* 移動軸を PlayerInsent(操作キャラの計算ロジックを保持するクラス)に譲渡する。*/
-			output.vMoveAxis_ = stInput_.GetMoveAxis();
+			/* Mapper の XY(右+/前+) を Intent の XZ へ載せ替える。*/
+			const Vector2 axis = Mapper().GetMoveAxis();
+			output.vMoveAxis_ = Vector3(axis.x, 0.0f, axis.y);
 		}
 
 
 		void LocalPlayerController::FillLook(PlayerIntent& stOut, nsData::GraphicsSetting& setting)
 		{
-			/* 視点旋回。感度と上下左右の反転を掛ける。*/
+			/* Mapper 側の軸反転は使わず、従来どおり GraphicsSetting で掛ける。*/
+			const Vector2 look = Mapper().GetLookAxis();
 			const float sensitivity = setting.GetSensitivity();
 			const float invertX = setting.GetCamera().IsON(nsData::CameraItem::InvertX) ? -1.0f : 1.0f;
 			const float invertY = setting.GetCamera().IsON(nsData::CameraItem::InvertY) ? -1.0f : 1.0f;
-			stOut.fLookYawDelta_ = stInput_.GetMouseDeltaX() * fLookSensitivity_ * sensitivity * invertX;
-			stOut.fLookPitchDelta_ = -stInput_.GetMouseDeltaY() * fLookPitchSensitivity_ * sensitivity * invertY;
+
+			stOut.fLookYawDelta_ = look.x * fLookSensitivity_ * sensitivity * invertX;
+			stOut.fLookPitchDelta_ = -look.y * fLookPitchSensitivity_ * sensitivity * invertY;
 		}
 
 
 		void LocalPlayerController::FillCombat(PlayerIntent& stOut)
 		{
-			/* 射撃。*/
-			stOut.bFirePress_ = stInput_.IsFirePress();
-			stOut.bFireTrigger_ = stInput_.IsFireTrigger();
-			/* リロード。*/
-			stOut.bReloadTrigger_ = stInput_.IsReloadTrigger();
-			/* 使用・インタラクト(Eキー)。*/
-			stOut.bUseTrigger_ = stInput_.IsInteractTrigger();
-			/* 武器切替(ホイール)。*/
-			stOut.bWeaponNextTrigger_ = stInput_.IsWeaponSwitchNextTrigger();
-			stOut.bWeaponPrevTrigger_ = stInput_.IsWeaponSwitchPrevTrigger();
-			/* 数字キーでの直接持ち替え(1=メイン, 2=サブ)。*/
-			stOut.bMainWeaponTrigger_ = stInput_.IsMainWeaponTrigger();
-			stOut.bSubWeaponTrigger_ = stInput_.IsSubWeaponTrigger();
-			/* ライト・ポーズ。*/
-			stOut.bLightTrigger_ = stInput_.IsLightTrigger();
-			stOut.bPauseTrigger_ = stInput_.IsPauseTrigger();
-			/* アイテム(メディキット/投擲/即効アイテム)。*/
-			stOut.bHealPress_ = stInput_.IsHealPress();
-			stOut.bThrowTrigger_ = stInput_.IsThrowTrigger();
-			stOut.bQuickItemTrigger_ = stInput_.IsQuickItemTrigger();
-			/* 突き飛ばし(Vキー)。*/
-			stOut.bShoveTrigger_ = stInput_.IsShoveTrigger();
+			/* Mapper のインスタンスを取得する。*/
+			nsInput::InputMapper& mapper = Mapper();
+
+			/* Fire は Context 上 Down。Active=押しっぱなし、エッジは MakeEdge で作る。*/
+			const bool firePress = mapper.IsActionActive(nsInput::EnAction::Fire);
+			stOut.bFirePress_ = firePress;
+			stOut.bFireTrigger_ = MakeEdge(firePress, wasFirePress_);
+
+			/* Ads は押しっぱなし。*/
+			stOut.bAdsPress_ = mapper.IsActionActive(nsInput::EnAction::Ads);
+
+			/* 武器切替は新 EnAction 名(NextWeapon / CurrentWeapon)に合わせる。*/
+			stOut.bWeaponNextTrigger_ = mapper.IsActionActive(nsInput::EnAction::NextWeapon);
+			stOut.bWeaponPrevTrigger_ = mapper.IsActionActive(nsInput::EnAction::CurrentWeapon);
+
+			/* Pressed 系は IsActionActive がそのままエッジ相当。*/
+			stOut.bReloadTrigger_ = mapper.IsActionActive(nsInput::EnAction::Reload);
+			stOut.bUseTrigger_ = mapper.IsActionActive(nsInput::EnAction::Interact);
+			stOut.bMainWeaponTrigger_ = mapper.IsActionActive(nsInput::EnAction::MainWeapon);
+			stOut.bSubWeaponTrigger_ = mapper.IsActionActive(nsInput::EnAction::SubWeapon);
+			stOut.bLightTrigger_ = mapper.IsActionActive(nsInput::EnAction::Light);
+
+			/* Pause は押した瞬間だけ true にする。ポーズ解除直後は Esc を離すまで無視する。*/
+			if (ignorePauseUntilEscUp_)
+			{
+				/* ポーズ解除直後、Esc を離すまで Pause トリガーを無視する。*/
+				stOut.bPauseTrigger_ = false;
+				if((GetAsyncKeyState(VK_ESCAPE) &0x8000) == 0)
+					ignorePauseUntilEscUp_ = false;
+			}
+			else
+				stOut.bPauseTrigger_ = mapper.IsActionActive(nsInput::EnAction::Pause);
+
+			/* Heal は Hold。成立中を押しっぱなしとして渡す。*/
+			stOut.bHealPress_ = mapper.IsActionActive(nsInput::EnAction::Heal);
+			stOut.bThrowTrigger_ = mapper.IsActionActive(nsInput::EnAction::Throw);
+			stOut.bQuickItemTrigger_ = mapper.IsActionActive(nsInput::EnAction::QuickItem);
+			stOut.bShoveTrigger_ = mapper.IsActionActive(nsInput::EnAction::Shove);
 		}
 
 
 		void LocalPlayerController::FillStance(PlayerIntent& stOut, const nsData::ControlSetting& control)
 		{
-			/* ダッシュ。*/
-			ResolveHoldOrToggle(control.IsON(nsData::ControlItem::SprintToggle), stInput_.IsSprintPress(), stInput_.IsSprintTrigger(), bSprintToggleOn_, stOut.bSprintPress_);
+			/* Mapper のインスタンスを取得する。*/
+			nsInput::InputMapper& mapper = Mapper();
 
-			/* しゃがみ。*/
-			ResolveHoldOrToggle(control.IsON(nsData::ControlItem::CrouchToggle), stInput_.IsCrouchPress(), stInput_.IsCrouchTrigger(), bCrouchToggleOn_, stOut.bCrouchPress_);
+			/* ダッシュ。Context は Down。トグル時はエッジでラッチを反転する。*/
+			const bool sprintPress = mapper.IsActionActive(nsInput::EnAction::Sprint);
+			const bool sprintTrigger = MakeEdge(sprintPress, wasSprintPress_);
+			ResolveHoldOrToggle(control.IsON(nsData::ControlItem::SprintToggle), sprintPress, sprintTrigger, bSprintToggleOn_, stOut.bSprintPress_);
+
+			/* しゃがみ。同様。*/
+			const bool crouchPress = mapper.IsActionActive(nsInput::EnAction::Crouch);
+			const bool crouchTrigger = MakeEdge(crouchPress, wasCrouchPress_);
+			ResolveHoldOrToggle(control.IsON(nsData::ControlItem::CrouchToggle), crouchPress, crouchTrigger, bCrouchToggleOn_, stOut.bCrouchPress_);
 
 			/* 覗き込みは常に押している間。*/
-			stOut.bAdsPress_ = stInput_.IsAdsPress();
+			stOut.bAdsPress_ = mapper.IsActionActive(nsInput::EnAction::Ads);
 
 			/* 覗き込み開始でダッシュ解除（切り替えダッシュ対策）。*/
 			if (stOut.bAdsPress_)
@@ -97,21 +143,24 @@ namespace nsApp
 		}
 
 
+		bool LocalPlayerController::MakeEdge(bool isPress, bool& wasPress)
+		{
+			/* 前回離・今回押のときだけ true。*/
+			const bool edge = isPress && !wasPress;
+			wasPress = isPress;
+			return edge;
+		}
+
 
 		void LocalPlayerController::ResolveHoldOrToggle(bool toggleMode, bool isPress, bool isTrigger, bool& latch, bool& outPress)
 		{
-			/* トグルモードかどうかで、押している間だけ有効にするか、押した瞬間に状態を反転させるかを切り替える。*/
 			if (toggleMode)
 			{
 				/* 押した瞬間だけ状態を反転し、次に押すまで維持する。*/
 				if (isTrigger)
 					latch = !latch;
-
-				/* トグル状態をそのまま返す。*/
 				outPress = latch;
 			}
-
-
 			else
 			{
 				/* 押している間だけ有効。latch は残さない。*/

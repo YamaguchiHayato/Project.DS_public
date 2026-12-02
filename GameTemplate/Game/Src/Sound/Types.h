@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Types.h
  * サウンド用の定数など必要な情報を定義するファイル
  */
@@ -51,6 +51,12 @@ enum enSoundKind
 	enSoundKind_BuyItem,					//商品を買った
 	enSoundKind_Decision,					//決定（メニュー）
 	enSoundKind_MoveCursor,					//メニューのカーソル移動
+	enSoundKind_OpenMenu,					//メニューを開く
+	enSoundKind_CloseMenu,					//メニューを閉じる
+	enSoundKind_OpenPause,					//ポーズ画面を開く
+	enSoundKind_ClosePause,					//ポーズ画面を閉じる
+	enSoundKind_Reset,						//設定初期化
+	enSoundKind_Notify,						//付け替え成功など
 
 	enSoundKind_SE_Max,
 
@@ -115,9 +121,15 @@ static SoundInformation soundInformation[enSoundKind_SE_Max] =
 	SoundInformation("Assets/Sounds/Enemy/ZombieGroan.wav"),
 
 	//システム系
-	SoundInformation("Assets/Sounds/System/BackMenu.wav"),
-	SoundInformation("Assets/Sounds/System/BuyItem.wav"),
-	SoundInformation("Assets/Sounds/System/Decision.wav"),
-	SoundInformation("Assets/Sounds/System/MoveCursor.wav"),
+	SoundInformation("Assets/Sounds/System/close.wav"),		// BackMenu
+	SoundInformation("Assets/Sounds/System/BuyItem.wav"),	// BuyItem
+	SoundInformation("Assets/Sounds/System/confirm.wav"),	// Decision
+	SoundInformation("Assets/Sounds/System/select.wav"),		// MoveCursor
+	SoundInformation("Assets/Sounds/System/open.wav"),		// OpenMenu
+	SoundInformation("Assets/Sounds/System/close.wav"),		// CloseMenu
+	SoundInformation("Assets/Sounds/System/open.wav"),		// OpenPause
+	SoundInformation("Assets/Sounds/System/close.wav"),		// ClosePause
+	SoundInformation("Assets/Sounds/System/toggle.wav"),	// Reset
+	SoundInformation("Assets/Sounds/System/notify.wav"),	// Notify
 };
 

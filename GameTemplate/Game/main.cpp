@@ -2,8 +2,10 @@
 #include "system/system.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/InputObserver.h"
+#include "Src/Input/CursorLocker/InputMapper.h"
 #include "Src/System/JobSystem/JobQueue.h"
 #include "Src/System/LoadingLog.h"
+#include "Src/System/GamePause.h"
 
 #include "Src/Sound/SoundManager.h"
 #include "Game.h"
@@ -92,6 +94,26 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 	{
 		// フレームの開始時に呼び出す必要がある処理を実行
 		g_k2EngineLow->BeginFrame();
+
+		// InputManager を取得し、更新を行う。
+		nsApp::nsInput::InputMapper& mapper = nsApp::nsInput::InputMapper::GetInputManager();
+		
+		// ポーズ中は UI Context＋カーソル表示。解除でゲームプレイ Context＋ロック。
+		if (nsApp::nsSystem::IsGamePaused())
+			mapper.UseUIContext();
+		else
+			mapper.UseGameplayContext();
+
+		// ポーズ解除直後、Esc を離すまで Pause トリガーを無視する。
+		for (int i = 0; i < nsK2EngineLow::GamePad::CONNECT_PAD_MAX; ++i)
+		{
+			// ゲームパッドの更新処理を呼び出す。
+			if (g_pad[i] != nullptr)
+				g_pad[i]->Update();
+		}
+
+		// UI Context 評価済みの共有 Mapper。main で Update 済みであること。
+		mapper.Update(g_gameTime->GetFrameDeltaTime());
 
 		// 入力管理の更新処理を呼び出す。
 		nsApp::nsData::InputObserver::Get().BeginFrame();

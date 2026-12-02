@@ -5,7 +5,9 @@ namespace nsApp
 	namespace nsUI
 	{
 		/**
+		 * @enum TextAlign
 		 * @brief 文字の横の揃え。
+		 * @details DrawString の align に渡す。縦は position.y を中心にする。
 		 */
 		enum class TextAlign : unsigned char
 		{
@@ -22,6 +24,7 @@ namespace nsApp
 		 *          枠の画像は1枚だけ読み、全部の枠で共有する。
 		 * @author Yamaguchi Hayato
 		 * @date   2026/11/04: 新規作成日。
+		 * @date   2026/11/27: 描画する順番を設定する機能を追加。
 		 */
 		class OptionCanvas : public IRender
 		{
@@ -62,6 +65,28 @@ namespace nsApp
 			 * @param rc 描画コンテキスト。
 			 */
 			void OnRender2D(RenderContext& rc) override;
+
+			/**
+			 * @brief 枠・文字の割り当てだけ先頭に戻す（描画登録はしない）。
+			 * @details PadConfig のように、途中で Flush して層を分けたいときに使う。
+			 */
+			inline void BeginQueue()
+			{
+				boxCount_ = 0;
+				textCount_ = 0;
+			}
+
+			/**
+			 * @brief キュー済みの枠だけ描き、枠カウントをリセットする。
+			 * @param rc 描画コンテキスト。
+			 */
+			inline void FlushBoxes(RenderContext& rc)
+			{
+				/* 枠だけ描く。文字は描かない。*/
+				for (int i = 0; i < boxCount_; ++i)
+					box_[i].Draw(rc);
+				boxCount_ = 0;	
+			}
 
 
 		private:

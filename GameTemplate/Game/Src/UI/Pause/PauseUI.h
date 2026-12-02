@@ -2,6 +2,7 @@
 
 #include "PauseEntry.h"
 #include "Src/UI/Option/OptionCanvas.h"
+#include "Src/Input/MenuRawInput.h"
 
 namespace nsApp
 {
@@ -12,7 +13,13 @@ namespace nsApp
 		/**
 		 * @file   PauseUI.h
 		 * @brief  ポーズメニュー。Option と同じ Canvas 枠で描く。
+		 * @details メニューの論理入力は InputMapper の UI Context を使う。
+		 *          Confirm / MenuCancel / MenuUp / MenuDown により、キーボードとパッドを同じ経路で扱う。
+		 *          マウスのホバーとクリックだけは従来どおり g_mouse を見る。
+		 *          ポーズの「開く」は Player 側の EnAction::Pause。「閉じる」だけがここ（MenuCancel）。
 		 * @author Yamaguchi Hayato
+		 * @date   2026/11/25: InputMapper(UI Context) 接続。
+		  * @date  2026/11/26: MenuRawInput へ共通化。
 		 */
 		class PauseUI : public IGameObject
 		{
@@ -23,20 +30,34 @@ namespace nsApp
 
 
 		public:
-			/* ライフサイクル。*/
+			/**
+			 * @brief 初回起動。キャンバスを用意する。
+			 * @return 成功なら true。
+			 */
 			bool Start() override;
+
+			/**
+			 * @brief 1フレーム更新。ポーズ中だけメニュー入力を処理する。
+			 */
 			void Update() override;
+
+			/**
+			 * @brief ポーズメニューを描画する。オプション中は描かない。
+			 * @param rc 描画コンテキスト。
+			 */
 			void Render(RenderContext& rc) override;
 
 
 		public:
 			/**
-			 * @brief タイトルへ戻るなどが決まったら取り出す。取り出すと未決定に戻る。
+			 * @brief タイトルへ戻るなど、シーンへ渡す行き先を取り出す。
+			 * @return 保留中のコマンド。取り出すと None に戻る。
 			 */
 			EnPauseCommand PopCommand();
 
 			/**
-			 * @brief オプションが開いていて、Esc でゲームのポーズを切り替えてはいけないとき true。
+			 * @brief オプションが開いていて、Player 側のポーズ開閉を止めるべきとき true。
+			 * @return OptionUI 生存中なら true。
 			 */
 			bool IsBlockingPauseToggle() const
 			{
@@ -45,10 +66,31 @@ namespace nsApp
 
 
 		private:
-			void UpdateKeyboard();
+			/**
+			 * @brief キーボードとパッドで、閉じる・上下・決定を処理する。
+			 * @details ポーズ突入直後や Option 閉鎖直後は、was* / consumeMenuCancelOnce_ で誤エッジを防ぐ。
+			 */
+			void UpdateMenuInput();
+
+			/**
+			 * @brief マウスのホイール／ホバー／左クリックで行選択と決定を行う。
+			 */
 			void UpdateMouse();
+
+			/**
+			 * @brief いまのカーソル行を決定する。Resume / Option / Title を振り分ける。
+			 */
 			void DecideCurrent();
+
+			/**
+			 * @brief OptionUI が開いていればそちらを優先し、閉じていれば破棄する。
+			 * @return オプション操作中でポーズメニュー入力を止めるなら true。
+			 */
 			bool UpdateOption();
+
+			/**
+			 * @brief OptionUI を生成して開く。既に開いていれば何もしない。
+			 */
 			void OpenOption();
 
 
@@ -56,12 +98,21 @@ namespace nsApp
 			OptionCanvas canvas_; //! Option と同じ枠と文字。
 			OptionUI* pOptionUI_ = nullptr; //! 開いていなければ nullptr。
 			EnPauseCommand pending_ = EnPauseCommand::None; //! シーンへ渡す行き先。
+			MenuEdge edges_; //! < KB＋パッドのエッジをまとめて取る。
 			int cursor_ = 0; //! 選んでいる行。
-			bool wasW_ = false; //! W キーが押されていたか。押されていなければカーソルを上げる。
-			bool wasS_ = false; //! S キーが押されていたか。押されていなければカーソルを下げる。
-			bool wasEnter_ = false; //! Enter キーが押されていたか。押されていなければ決定する。
-			bool wasEscape_ = false; //! Escape キーが押されていたか。押されていなければキャンセルする。
-			bool visible_ = false; //! ポーズ中だけ描く・入力する。
+			bool visible_ = false; //! 直前フレームでポーズ表示中だったか。突入検出にも使う。
+			bool wasEscape_ = false; //! キーボード Esc。
+			bool wasW_ = false; //! W キー。
+			bool wasS_ = false; //! S キー。
+			bool wasEnter_ = false; //! Enter キー。
+			bool wasPadUp_ = false; //! 十字上／スティック上。
+			bool wasPadDown_ = false; //! 十字下／スティック下。
+			bool wasPadA_ = false; //! A（決定）。
+			bool wasPadB_ = false; //! B（戻る）。
+			bool consumeMenuCancelOnce_ = false; //! 開いた直後／Option 閉鎖直後の MenuCancel を1回捨てる。
+			bool consumeMenuUpOnce_ = false; //! 開いた直後の MenuUp 誤エッジを1回捨てる。
+			bool consumeMenuDownOnce_ = false; //! 開いた直後の MenuDown 誤エッジを1回捨てる。
+			bool consumeConfirmOnce_ = false; //! 開いた直後の Confirm 誤エッジを1回捨てる。
 		};
 	}
 }
