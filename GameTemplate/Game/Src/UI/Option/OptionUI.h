@@ -12,25 +12,44 @@ namespace nsApp
 	namespace nsUI
 	{
 		class KeyConfigUI;
+		class PadConfigUI;
 
 		/**
 		 * @file   OptionUI.h
 		 * @brief  設定画面の司令塔。入力を受け、部品に描画を任せる。
+		 * @details メニュー操作は InputMapper の UI Context を使う。
+		 *          Confirm / MenuCancel / Menu* / PrevTab / NextTab / ResetOption で
+		 *          キーボードとパッドを同じ経路で扱う。マウスは従来どおり g_mouse。
+		 *          開放直後や KeyConfig 閉鎖直後は、Pressed の誤エッジを consume* で1回捨てる。
 		 * @author Yamaguchi Hayato
-		 * @date   2026/11/04: 最終更新日。ユミア風のタブと行に組み替えた。
+		 * @date   2026/11/04: 参考にしたゲームのレイアウトに沿ってタブと行に組み替えた。
+		 * @date   2026/11/25: キーボード生キー＋パッド入力へ整理。
+		 * @date   2026/11/26: パッド入力判定/関数を追加。
 		 */
 		class OptionUI : public IGameObject
 		{
 		public:
-			/* コンストラクタとデストラクタ。 */
+			/* コンストラクタとデストラクタ。*/
 			OptionUI() = default;
 			virtual ~OptionUI();
 
 
 		public:
-			/* ライフサイクル。*/
+			/**
+			 * @brief 初回起動。キャンバス準備と、開放直後の誤エッジ抑止フラグを立てる。
+			 * @return 成功なら true。
+			 */
 			bool Start() override;
+
+			/**
+			 * @brief 1フレーム更新。KeyConfig 中は本体入力を止める。
+			 */
 			void Update() override;
+
+			/**
+			 * @brief 設定画面を描画する。KeyConfig 中は描かない。
+			 * @param rc 描画コンテキスト。
+			 */
 			void Render(RenderContext& rc) override;
 
 
@@ -68,30 +87,48 @@ namespace nsApp
 
 			/**
 			 * @brief 今の行の値を1刻み動かす。
-			 * @param direction 右なら 1、左なら -1。
+			 * @param direction 右なら正、左なら負。
 			 */
 			void StepCurrent(int direction);
 
 			/**
-			 * @brief キー設定画面を開く。
+			 * @brief キー設定画面を開く。既に開いていれば何もしない。
 			 */
 			void OpenKeyConfig();
 
 			/**
 			 * @brief キー設定が開いているあいだの後始末。
-			 * @return キー設定が開いていれば true。その場合は入力しない。
+			 * @return キー設定操作中なら true（本体のメニュー入力は止める）。
 			 */
 			bool UpdateKeyConfig();
 
 			/**
-			 * @brief キーボードの入力を処理する。
+			 * @brief キーボードとパッドで、戻る・タブ・行・値変更・決定を処理する。
+			 * @details 開放直後に押されている入力は Start で was* に種まきし、誤った「押した瞬間」を防ぐ。
+			 */
+			void UpdateMenuInput();
+
+			/**
+			 * @brief マウスのホイール／クリックでタブ・行・値を操作する。
+			 */
+			void UpdateMouse();
+
+			/**
+			 * @brief キーボードとパッドの入力を処理する。
+			 * @details 関数名は従来どおり。中でパッドも見る。
 			 */
 			void UpdateKeyboard();
 
 			/**
-			 * @brief マウスの入力を処理する。
+		      * @brief コントローラー設定を開く。既に開いていれば何もしない。
 			 */
-			void UpdateMouse();
+			void OpenPadConfig();
+
+			/**
+			 * @brief コントローラー設定が開いているあいだの後始末。
+			 * @return 操作中なら true（本体のメニュー入力は止める）。
+			 */
+			bool UpdatePadConfig();
 
 
 		private:
@@ -101,21 +138,37 @@ namespace nsApp
 			OptionFooter footer_; //! 説明と操作ガイド。
 			OptionModel model_; //! 値の読み書き。
 			const OptionEntry* rows_[MAX_TAB_ROWS] = {}; //! 今のタブの行。
+			PadConfigUI* pPadConfig_ = nullptr; //! 開いていなければ nullptr。
 			KeyConfigUI* pKeyConfig_ = nullptr; //! キー設定。開いていなければ nullptr。
 			OptionTab tab_ = OptionTab::Camera; //! 今のタブ。
 			int rowCount_ = 0; //! 今のタブの行数。
 			int cursor_ = 0; //! 選んでいる行。
 			int top_ = 0; //! 一番上に見せている行。
 			bool close_ = false; //! 設定画面を閉じるか。
-			bool wasW_ = false; //! 前フレームで W が押されていたか。
-			bool wasS_ = false; //! 前フレームで S が押されていたか。
-			bool wasA_ = false; //! 前フレームで A が押されていたか。
-			bool wasD_ = false; //! 前フレームで D が押されていたか。
-			bool wasQ_ = false; //! 前フレームで Q が押されていたか。
-			bool wasE_ = false; //! 前フレームで E が押されていたか。
-			bool wasR_ = false; //! 前フレームで R が押されていたか。
-			bool wasEnter_ = false; //! 前フレームで Enter が押されていたか。
-			bool wasEscape_ = false; //! 前フレームで Escape が押されていたか。
+
+			/* --- キーボード前フレーム押下（エッジ検出用）--- */
+			bool wasEscape_ = false; //! ESC キー。戻る。
+			bool wasW_ = false; //! 十字上 or スティック上。
+			bool wasS_ = false; //! 十字下 or スティック下。
+			bool wasA_ = false; //! 十字左 or スティック左。
+			bool wasD_ = false; // 十字右 or スティック右。
+			bool wasQ_ = false; //! 前のタブ。
+			bool wasE_ = false; //! 次のタブ。
+			bool wasR_ = false; //! 選択中の初期化。
+			bool wasEnter_ = false; //! 決定。
+
+			/* --- パッド前フレーム押下（エッジ検出用）--- */
+			bool wasPadUp_ = false;		//! 十字上 or スティック上。
+			bool wasPadDown_ = false;	//! 十字下 or スティック下。
+			bool wasPadLeft_ = false;	//! 十字左 or スティック左。
+			bool wasPadRight_ = false;	//! 十字右 or スティック右。
+			bool wasPadA_ = false;		//! 決定。
+			bool wasPadB_ = false;		//! 戻る。
+			bool wasPadLB_ = false;		//! 前のタブ。
+			bool wasPadRB_ = false;		//! 次のタブ。
+			bool wasPadY_ = false;		//! 選択中の初期化。
+
+			bool consumeMenuCancelOnce_ = false; //! キーコンフィグ画面とオプション画面を同時に動じないためのフラグ。
 		};
 	}
 }
