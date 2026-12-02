@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="system">
@@ -70,9 +70,6 @@
     <Filter Include="Src\Item">
       <UniqueIdentifier>{f6d2b8c7-9014-4b66-c27f-33a4e6070589}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Src\System">
-      <UniqueIdentifier>{cbfd1769-0364-42aa-adfc-d7959432187f}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Src\Actor\Character\Enemy\Transition">
       <UniqueIdentifier>{97e0e26a-5fc8-4208-872a-2f547d3871ce}</UniqueIdentifier>
     </Filter>
@@ -90,9 +87,6 @@
     </Filter>
     <Filter Include="Src\Actor\Character\Player\State\AttackState">
       <UniqueIdentifier>{72c6715f-6996-4217-9477-2c7f1efce260}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Src\UI\KeyConfig">
-      <UniqueIdentifier>{1c1008eb-d6bb-4a06-b4b2-cad4afafd61b}</UniqueIdentifier>
     </Filter>
     <Filter Include="Src\UI\Config">
       <UniqueIdentifier>{c05c48eb-7488-4bea-9471-105f690675d7}</UniqueIdentifier>
