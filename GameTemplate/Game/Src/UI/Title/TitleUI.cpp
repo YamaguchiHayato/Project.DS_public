@@ -60,10 +60,12 @@ namespace
 	 * ※フォントに無い文字を渡すと SpriteFont が例外を投げて落ちる。
 	 *   ほかの画面と同じくASCIIにそろえておくこと。
 	 */
-	const wchar_t* sPressAnyKeyText_ = L"PRESS ANY KEY";		//! 最初の画面に出す案内。
+	const wchar_t* PRESS_KEYBOARD = L"PRESS ANY KEY";		//! 最初の画面に出す案内。
+	const wchar_t* PRESS_BUTTON = L"PRESS ANY BUTTON";		//! 最初の画面に出す案内。
+
 	const wchar_t* aMenuText_[] = { L"START", L"OPTION", L"GITHUB", L"END" };	//! メニューの各行。
 	const wchar_t* sCreditText_ = L"(C) 2026 Departed Soultaker";	//! クレジット。@todo 連名の表記が決まったら差し替える。
-	const wchar_t* sVersionText_ = L"Ver 0.1.0";				//! バージョン。@todo 提出や配布のたびに更新する。
+	const wchar_t* sVersionText_ = L"Ver 1.1.1";				//! バージョン。@todo 提出や配布のたびに更新する。
 
 	/* メニューの行と行き先の対応。行の並びと同じ順に書くこと。*/
 	const nsApp::nsUI::EnTitleCommand aMenuCommand_[] =
@@ -125,7 +127,8 @@ namespace nsApp
 			/* PRESS ANY KEY を用意する。濃さは毎フレーム入れ直すので、ここでは位置と大きさだけ決める。*/
 			stPressAnyKeyFont_.SetScale(fPressAnyKeyScale_);
 			stPressAnyKeyFont_.SetColor(vWhiteColor_);
-			stPressAnyKeyFont_.SetText(sPressAnyKeyText_);
+			pressAnyGuide_.SetTexts(PRESS_KEYBOARD,PRESS_BUTTON);
+			stPressAnyKeyFont_.SetText(pressAnyGuide_.GetText());
 			SetCenterPosition(stPressAnyKeyFont_, fPressAnyKeyCenterX_, fPressAnyKeyPositionY_);
 
 			/* メニューの各行を、左端をそろえて上から行間ぶんずつ下げて並べる。*/
@@ -337,6 +340,8 @@ namespace nsApp
 			const float fPulse = sinf(fBlinkTimer_ * Math::PI2 / fBlinkCycle_) * fPulseCenter_ + fPulseCenter_;
 			const float fAlpha = fBlinkMinAlpha_ + (fBlinkMaxAlpha_ - fBlinkMinAlpha_) * fPulse;
 			stPressAnyKeyFont_.SetColor({ vWhiteColor_.x, vWhiteColor_.y, vWhiteColor_.z, fAlpha });
+			stPressAnyKeyFont_.SetText(pressAnyGuide_.GetText());
+			SetCenterPosition(stPressAnyKeyFont_, fPressAnyKeyCenterX_, fPressAnyKeyPositionY_);
 		}
 
 
