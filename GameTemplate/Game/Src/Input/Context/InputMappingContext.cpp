@@ -91,25 +91,21 @@ namespace nsApp
 			{
 				ActionMapping mapping = MakeDown(EnAction::MoveForward);
 				mapping.AddBinding(PhysicalBinding::Keyboard('W'));
-				mapping.AddBinding(PhysicalBinding::PadButton(nsK2EngineLow::enButtonUp));
 				context.AddOrReplace(mapping);
 			}
 			{
 				ActionMapping mapping = MakeDown(EnAction::MoveBack);
 				mapping.AddBinding(PhysicalBinding::Keyboard('S'));
-				mapping.AddBinding(PhysicalBinding::PadButton(nsK2EngineLow::enButtonDown));
 				context.AddOrReplace(mapping);
 			}
 			{
 				ActionMapping mapping = MakeDown(EnAction::MoveLeft);
 				mapping.AddBinding(PhysicalBinding::Keyboard('A'));
-				mapping.AddBinding(PhysicalBinding::PadButton(nsK2EngineLow::enButtonLeft));
 				context.AddOrReplace(mapping);
 			}
 			{
 				ActionMapping mapping = MakeDown(EnAction::MoveRight);
 				mapping.AddBinding(PhysicalBinding::Keyboard('D'));
-				mapping.AddBinding(PhysicalBinding::PadButton(nsK2EngineLow::enButtonRight));
 				context.AddOrReplace(mapping);
 			}
 

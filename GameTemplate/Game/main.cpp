@@ -104,35 +104,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 		else
 			mapper.UseGameplayContext();
 
-		// ポーズ解除直後、Esc を離すまで Pause トリガーを無視する。
-		for (int i = 0; i < nsK2EngineLow::GamePad::CONNECT_PAD_MAX; ++i)
-		{
-			// ゲームパッドの更新処理を呼び出す。
-			if (g_pad[0] != nullptr)
-				g_pad[0]->Update();
-		}
-
-		/* 一時確認。約1秒に1回だけ出す。*/
-		static int s_padLogCool = 0;
-		if (++s_padLogCool >= 60)
-		{
-			s_padLogCool = 0;
-
-			XINPUT_STATE state{};
-			XInputGetState(0, &state);
-
-			const Vector2 move = mapper.GetMoveAxis();
-
-			char buf[256];
-			sprintf_s(buf,
-				"rawLX=%d rawA=%d  gpadLX=%.2f gpadA=%d  move=%.2f,%.2f\n",
-				(int)state.Gamepad.sThumbLX,
-				(state.Gamepad.wButtons & XINPUT_GAMEPAD_A) ? 1 : 0,
-				g_pad[0]->GetLStickXF(),
-				g_pad[0]->IsPress(nsK2EngineLow::enButtonA) ? 1 : 0,
-				move.x, move.y);
-			OutputDebugStringA(buf);
-		}
+		// ゲームパッドの更新処理を呼び出す。
+		if (g_pad[0] != nullptr)
+			g_pad[0]->Update();
 
 		// UI Context 評価済みの共有 Mapper。main で Update 済みであること。
 		mapper.Update(g_gameTime->GetFrameDeltaTime());

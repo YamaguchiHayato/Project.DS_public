@@ -109,6 +109,8 @@ namespace nsApp
 
 			/* 覗き込んでいる間は狙いが定まるよう、揺れ全体を抑える。*/
 			workShakeRate_ = 1.0f - pPlayer_->GetAdsRate() * pPlayer_->GetPlayerStatus().stViewShake_.fAdsSuppressRate_;
+			/* オプション「カメラの揺れ」。0 で歩行ボブ・視点スウェイ・傾きを止める。*/
+			workShakeRate_ *= nsData::GraphicsSetting::Get().GetCamera().Get(nsData::CameraItem::ShakeScale);
 
 			/* 銃の揺れを進める。*/
 			UpdateWeaponSway(fDeltaTime, stIntent);

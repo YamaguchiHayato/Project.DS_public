@@ -7,9 +7,9 @@ nextWeapon	Right
 heal	Down
 sprint	L3
 pause	Menu
-fire	RB
-shove	RT
-throw	X
+fire	RT
+shove	RB
+throw	Y
 crouch	B
 interact	A
-reload	Y
+reload	X

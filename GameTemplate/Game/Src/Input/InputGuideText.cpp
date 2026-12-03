@@ -14,13 +14,26 @@ namespace nsApp
 		{
 			/* --- キー／マウスが今活動しているか --- */
 			const bool keyDown = nsSystem::IsAnyKeyPress();
-			const bool mouseDown =
-				(g_mouse != nullptr) &&
-				(g_mouse->IsPress(nsK2EngineLow::enMouseButtonLeft) ||
+			const bool mouseButton = (g_mouse != nullptr) && (g_mouse->IsPress(nsK2EngineLow::enMouseButtonLeft) ||
 					g_mouse->IsPress(nsK2EngineLow::enMouseButtonRight) ||
 					g_mouse->IsPress(nsK2EngineLow::enMouseButtonMiddle) ||
 					g_mouse->GetWheelDelta() != 0);
-			const bool kbMouseNow = keyDown || mouseDown;
+			/* ポーズ中はカーソルが動いただけでもキーマウ扱いにする。*/
+			static POINT s_lastCursor = {};
+			static bool s_hasLastCursor = false;
+			POINT cursorNow = {};
+			GetCursorPos(&cursorNow);
+			bool mouseMoved = false;
+
+			/* ポーズ中はカーソルが動いただけでもキーマウ扱いにする。*/
+			if (s_hasLastCursor && (cursorNow.x != s_lastCursor.x || cursorNow.y != s_lastCursor.y))
+				mouseMoved = true;
+
+			s_lastCursor = cursorNow;
+			s_hasLastCursor = true;
+
+			/* キーマウが今活動しているか。*/
+			const bool kbMouseNow = keyDown || mouseButton || mouseMoved;
 
 			/* --- パッドが今活動しているか --- */
 			const bool padButtonNow = (g_pad[0] != nullptr) && g_pad[0]->IsPressAnyKey();

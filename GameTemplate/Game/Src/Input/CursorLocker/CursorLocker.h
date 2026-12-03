@@ -30,6 +30,12 @@ namespace nsApp
 			void SetLocked(bool enable);
 
 			/**
+			 * @brief ロックOFF中でもカーソルを隠す／出す。
+			 * @param visible true で表示、false で非表示。
+			 */
+			void SetCursorVisible(bool visible);
+
+			/**
 			 * @brief いまロック中か。
 			 */
 			inline bool IsLocked() const

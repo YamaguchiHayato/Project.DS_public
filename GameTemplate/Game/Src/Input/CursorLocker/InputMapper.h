@@ -91,6 +91,15 @@ namespace nsApp
 			void SetContext(const InputMappingContext* context);
 
 			/**
+			 * @brief 揺れ率を設定。
+			 * @param visible ゆれ値。
+			 */
+			inline void SetCursorVisible(bool visible)
+			{
+				cursorLocker_.SetCursorVisible(visible);
+			}
+
+			/**
 			 * @brief ゲームプレイ用 Context を有効にする。
 			 */
 			void UseGameplayContext();

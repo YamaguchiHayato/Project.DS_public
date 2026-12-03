@@ -18,6 +18,7 @@ namespace nsApp
 			constexpr float KEYBOARD_AXIS_NEGATIVE = -1.0f;
 			constexpr float KEYBOARD_AXIS_ZERO = 0.0f;
 			constexpr float STICK_PREFERRED_LENGTH = 0.01f;
+			constexpr float PAD_LOOK_TO_MOUSE_SCALE = 25.0f;
 		}
 
 		/*
@@ -99,6 +100,12 @@ namespace nsApp
 			/* ガイド用の有効デバイスを更新する。*/
 			InputGuideText::UpdateActiveDevice();
 
+			/* Pause／Option 中は、今のデバイスに合わせてカーソル表示を付け直す。*/
+			if (!cursorLocker_.IsLocked())
+			{
+				const bool pad = InputGuideText::GetActiveDevice() == EnActiveInputDevice::Gamepad;
+				SetCursorVisible(!pad);
+			}
 			/* アクション成立をクリアしてから評価する。*/
 			actionActive_.fill(false);
 
@@ -169,6 +176,10 @@ namespace nsApp
 			/* UI 用 Context を有効にする。*/
 			SetContext(&uiContext_);
 			SetCursorLocked(false);
+
+			/* パッド操作中の Pause／Option ではカーソルを出さない。*/
+			const bool pad = InputGuideText::GetActiveDevice() == EnActiveInputDevice::Gamepad;
+			SetCursorVisible(!pad);
 		}
 
 
@@ -332,9 +343,14 @@ namespace nsApp
 			mouseLook = mouseLookSensitivity_.Apply(mouseLook);
 
 			/* 右スティック → デッドゾーン → 感度。*/
+			/* スティックは -1〜1、マウスは px。同じ後段係数に乗せるため底上げする。*/
 			Vector2 padLook(gamePad_.GetRightStickX(), gamePad_.GetRightStickY());
+			/* マウスは画面座標(上が負)、スティックは XInput(上が正)。合わせる。*/
+			padLook.y = -padLook.y;
 			padLook = lookDeadZone_.Apply(padLook);
 			padLook = padLookSensitivity_.Apply(padLook);
+			padLook.x *= PAD_LOOK_TO_MOUSE_SCALE;
+			padLook.y *= PAD_LOOK_TO_MOUSE_SCALE;
 
 			/* 合算してから軸反転。*/
 			lookAxis_ = lookInvert_.Apply(Vector2(mouseLook.x + padLook.x, mouseLook.y + padLook.y));

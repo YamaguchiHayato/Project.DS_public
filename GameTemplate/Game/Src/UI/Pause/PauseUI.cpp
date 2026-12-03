@@ -288,6 +288,10 @@ namespace nsApp
 
 		void PauseUI::UpdateMouse()
 		{
+			/* パッド操作中はマウスホバーで選択を上書きしない。*/
+			if (nsInput::InputGuideText::GetActiveDevice() == nsInput::EnActiveInputDevice::Gamepad)
+				return;
+
 			/* マウスが無ければキーボード／パッドだけ使う。*/
 			if (g_mouse == nullptr)
 				return;
