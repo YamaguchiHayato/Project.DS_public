@@ -4,6 +4,8 @@
 #include "Src/UI/Option/OptionUI.h"
 #include "Src/System/GamePause.h"
 #include "Src/Input/MenuRawInput.h"
+#include "Src/Sound/SoundManager.h"
+
 
 namespace
 {
@@ -107,6 +109,9 @@ namespace nsApp
 			 */
 			if (nowPaused && !visible_)
 			{
+				/* ポーズ画面を開いた際のSEを再生する。*/
+				PlaySystemSE(enSoundKind_OpenPause);
+
 				/* 押しっぱなしを新規入力にしない。*/
 				wasW_ = nsMenuRawInput::IsKeyOrDown('W', VK_UP);
 				wasS_ = nsMenuRawInput::IsKeyOrDown('S', VK_DOWN);
@@ -271,18 +276,33 @@ namespace nsApp
 				if (consumeMenuCancelOnce_)
 					consumeMenuCancelOnce_ = false;
 				else
+				{
+					/* ポーズを閉じるSEを再生する。*/
+					PlaySystemSE(enSoundKind_ClosePause);
+					/* ポーズを閉じる。*/
 					nsSystem::SetGamePaused(false);
+				}
 			}
 
 			/* 上下。*/
 			if (edges_.up && cursor_ > CURSOR_MIN_INDEX)
+			{
+				/* カーソル移動SEを再生する。*/
 				cursor_ -= CURSOR_STEP;
+				PlaySystemSE(enSoundKind_MoveCursor);
+			}
 			if (edges_.down && cursor_ < PAUSE_ENTRY_COUNT - CURSOR_STEP)
+			{
 				cursor_ += CURSOR_STEP;
+				PlaySystemSE(enSoundKind_MoveCursor);
+			}
 
 			/* 決定。*/
 			if (edges_.enter)
+			{
+				PlaySystemSE(enSoundKind_Decision);
 				DecideCurrent();
+			}
 		}
 
 
@@ -330,7 +350,17 @@ namespace nsApp
 
 			/* 行の上でクリックしたときだけ決定。外は無視。*/
 			if (hover != HOVER_NONE)
+			{
+				PlaySystemSE(enSoundKind_Decision);
 				DecideCurrent();
+			}
+		}
+
+
+		void PauseUI::PlaySystemSE(int kind)
+		{
+			/* SEを取得する。*/
+			SoundManager::Get().PlaySE(kind);
 		}
 	}
 }

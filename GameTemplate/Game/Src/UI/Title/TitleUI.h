@@ -172,6 +172,12 @@ namespace nsApp
 			 */
 			void UpdateMenuCursor();
 
+			/**
+			 * @brief システム系のSEを鳴らす。
+			 * @param kind enSoundKind の値。
+			 */
+			void PlaySystemSE(int kind);
+
 
 		private:
 			nsInput::InputGuideText pressAnyGuide_;	//! PRESS ANY KEY / BUTTON の切替。

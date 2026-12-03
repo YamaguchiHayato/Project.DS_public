@@ -2,7 +2,7 @@ name	value
 invertY	0
 invertX	0
 fov	60
-shakeScale	1
+shakeScale	0.05
 sensitivity	2
 adsSensitivity	1
 adsToggle	0
@@ -17,4 +17,4 @@ frameRate	0
 mute	0
 masterVolume	1
 bgmVolume	1
-seVolume	1
+seVolume	0.1

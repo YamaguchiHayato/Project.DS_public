@@ -5,22 +5,27 @@
 #include "Src/Input/MenuRawInput.h"
 #include "Src/Input/InputGuideText.h"
 
+
 namespace nsApp
 {
+	class SaundManager;
+
+
 	namespace nsUI
 	{
 		class OptionUI;
 
 		/**
-		 * @file   PauseUI.h
-		 * @brief  ポーズメニュー。Option と同じ Canvas 枠で描く。
+		 * @file    PauseUI.h
+		 * @brief   ポーズメニュー。Option と同じ Canvas 枠で描く。
 		 * @details メニューの論理入力は InputMapper の UI Context を使う。
 		 *          Confirm / MenuCancel / MenuUp / MenuDown により、キーボードとパッドを同じ経路で扱う。
 		 *          マウスのホバーとクリックだけは従来どおり g_mouse を見る。
 		 *          ポーズの「開く」は Player 側の EnAction::Pause。「閉じる」だけがここ（MenuCancel）。
-		 * @author Yamaguchi Hayato
-		 * @date   2026/11/25: InputMapper(UI Context) 接続。
-		  * @date  2026/11/26: MenuRawInput へ共通化。
+		 * @author  Yamaguchi Hayato
+		 * @date    2026/11/25: InputMapper(UI Context) 接続。
+		 * @date    2026/11/26: MenuRawInput へ共通化。
+		 * @date    2026/12/03: SEを再生するための関数を追加。
 		 */
 		class PauseUI : public IGameObject
 		{
@@ -64,6 +69,11 @@ namespace nsApp
 			{
 				return pOptionUI_ != nullptr;
 			}
+
+			/**
+			 * @brief システム系のSEを鳴らす。
+			 */
+			void PlaySystemSE(int kind);
 
 
 		private:
