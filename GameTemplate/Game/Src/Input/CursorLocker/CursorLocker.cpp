@@ -32,15 +32,27 @@ namespace nsApp
 		}
 
 
+		void CursorLocker::SetCursorVisible(bool visible)
+		{
+			/* ロックOFF中でもカーソルを隠す／出す。*/
+			if (visible)
+				ShowCursorIfHidden();
+
+			/* ロックON中はカーソルを非表示にする。*/
+			else if (!cursorHidden_)
+			{
+				ShowCursor(FALSE);
+				cursorHidden_ = true;
+			}
+		}
+
+
 		void CursorLocker::Update(MouseDevice& mouse)
 		{
 			/* ロックOFF、またはウィンドウが取れない／背面なら視点Δは出さない。*/
+			/* ロックOFF時は SetCursorVisible の結果を尊重する（毎フレーム表示に戻さない）。*/
 			if (!locked_ || g_hWnd == nullptr || GetForegroundWindow() != g_hWnd)
-			{
-				if (!locked_)
-					ShowCursorIfHidden();
 				return;
-			}
 
 			/* 初回だけ非表示にする。*/
 			if (!cursorHidden_)
@@ -51,11 +63,7 @@ namespace nsApp
 
 			/* クライアント中央のスクリーン座標。*/
 			GetClientRect(g_hWnd, &clientRect_);
-
-			center = {
-				(clientRect_.right - clientRect_.left) / HALF_DIVISOR,
-				(clientRect_.bottom - clientRect_.top) / HALF_DIVISOR
-			};
+			center = { (clientRect_.right - clientRect_.left) / HALF_DIVISOR,(clientRect_.bottom - clientRect_.top) / HALF_DIVISOR };
 
 			/* クライアント座標→スクリーン座標に変換。*/
 			ClientToScreen(g_hWnd, &center);

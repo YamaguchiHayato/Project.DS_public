@@ -65,8 +65,8 @@ namespace nsApp
 			case nsInput::EnAction::Light:			return L"ライト";
 			case nsInput::EnAction::Ads:			return L"覗き込み";
 			case nsInput::EnAction::QuickItem:		return L"クイックアイテム";
-			case nsInput::EnAction::CurrentWeapon:	return L"前の武器";
-			case nsInput::EnAction::NextWeapon:		return L"次の武器";
+			case nsInput::EnAction::CurrentWeapon:	return L"武器切り替え";
+			case nsInput::EnAction::NextWeapon:		return L"武器切り替え";
 			case nsInput::EnAction::Heal:			return L"回復";
 			case nsInput::EnAction::Sprint:			return L"移動/走る";
 			case nsInput::EnAction::Pause:			return L"ポーズ";
