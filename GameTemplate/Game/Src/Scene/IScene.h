@@ -14,6 +14,7 @@ namespace nsApp
 		 */
 		enum class EnSceneID : uint8_t
 		{
+			Logo,		//! ロゴ。
 			Title,		//! タイトル。
 			Menu,		// メニュー。
 			Option,		//! オプション。
