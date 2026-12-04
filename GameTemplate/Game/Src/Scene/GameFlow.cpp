@@ -11,6 +11,7 @@
 #include "Src/Scene/Debug/DebugEnemyScene.h"
 #include "Src/Scene/Debug/DebugSelectScene.h"
 #include "Src/Scene/Debug/DebugShootingRangeScene.h"
+#include "Src/Scene/BootLogoScene.h"
 
 namespace
 {
@@ -27,7 +28,7 @@ namespace nsApp
 			RegisterSceneFactory();
 
 			/* 起動時はタイトルへ遷移する。*/
-			enReserveSceneID_ = EnSceneID::Title;
+			enReserveSceneID_ = EnSceneID::Logo;
 			ApplyReservedSceneChange();
 			return true;
 		}
@@ -53,6 +54,14 @@ namespace nsApp
 
 		void GameFlow::RegisterSceneFactory()
 		{
+			/* 起動ロゴ。*/
+			mapSceneFactory_[MakeSceneKey(EnSceneID::Logo, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
+				{
+					BootLogoScene* pScene = NewGO<BootLogoScene>(0, "bootLogoScene");
+					pScene->SetGameFlow(pGameFlow);
+					return pScene;
+				};
+
 			/* タイトルシーン。*/
 			mapSceneFactory_[MakeSceneKey(EnSceneID::Title, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
 				{
