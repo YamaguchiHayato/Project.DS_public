@@ -3,6 +3,8 @@
 #include "Src/Actor/Character/Enemy/CommonEnemy.h"
 #include "Src/Actor/Character/Enemy/BomberEnemy.h"
 #include "Src/Actor/Character/Enemy/BiteEnemy.h"
+#include "Src/Actor/Character/Enemy/BileGlob.h"
+#include "Src/Actor/Character/Enemy/BilePuddle.h"
 
 namespace
 {
@@ -212,6 +214,12 @@ namespace nsApp
 
 		void EnemyPool::DeleteAll()
 		{
+			/* プレイヤーを参照している飛翔中の毒弾と毒だまりも、敵と一緒に更新を止める。*/
+			for (nsActor::BileGlob* pGlob : FindGOs<nsActor::BileGlob>("bileGlob"))
+				DeleteGO(pGlob);
+			for (nsActor::BilePuddle* pPuddle : FindGOs<nsActor::BilePuddle>("bilePuddle"))
+				DeleteGO(pPuddle);
+
 			/* 種類ごとに配列を回して破棄する。ポインタは消して、二重破棄を防ぐ。*/
 			for (int size = 0; size < iPoolSize_; ++size)
 			{

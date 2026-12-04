@@ -98,7 +98,7 @@ namespace nsApp
 		void PauseUI::Update()
 		{
 			/* ポーズ中だけ更新する。*/
-			const bool nowPaused = nsSystem::IsGamePaused();
+			const bool nowPaused = nsSystem::IsGamePaused() && !nsSystem::IsCinematicActive();
 
 			/*
 			 * 今フレームからポーズに入ったとき。

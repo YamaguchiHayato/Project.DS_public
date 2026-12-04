@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "HPBar.h"
+#include "Src/System/GamePause.h"
 #include "src/UI/InGame/UIBase.h"
 
 
@@ -84,14 +85,10 @@ namespace nsApp
 		void HPBar::Update()
 		{
 			//HPバーのサイズを更新
-			const float hp = static_cast<float>(currentHP_);
-			const float maxHp = static_cast<float>(maxHP_);
-
-			const float wightScale = hp / maxHp;
-			HPBar_->SetSize(wightScale, 1.0f);
+			const float rate = maxHP_ > 0 ? static_cast<float>(currentHP_) / maxHP_ : 0.0f;
+			HPBar_->SetSize(rate, 1.0f);
 
 			//HPバーの色を変える
-			const float rate = hp / maxHp;
 			if (rate <= RAD_RATE) HPBar_->SetMulColor(BAR_RED_COLOR);
 			else if (rate <= YELLOW_RATE) HPBar_->SetMulColor(BAR_YELLOW_COLOR);
 			else if (rate >= YELLOW_RATE) HPBar_->SetMulColor(BAR_COLOR);
@@ -106,7 +103,8 @@ namespace nsApp
 
 		void HPBar::Render(RenderContext& rc)
 		{
-			uiCanvas_->Render(rc);
+			if (!nsSystem::IsCinematicActive())
+				uiCanvas_->Render(rc);
 		}
 	}
 }
