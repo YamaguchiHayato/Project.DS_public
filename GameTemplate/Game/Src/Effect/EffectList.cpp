@@ -5,6 +5,7 @@
 namespace
 {
 	const int kMaxEffectCount = 64;						//! 同時に再生できるエフェクト数。
+	bool ENGINE_MATERIAL_REGISTERED = false; //! エフェクトの再生に必要なエンジン側の素材を登録済みか。
 	const std::u16string sEffectFolder_ = u"Assets/effect/";	//! エフェクト素材を置くフォルダ。
 
 	/**
@@ -72,6 +73,9 @@ namespace nsApp
 			RegisterEffect(EnEffectID::Hit, u"gun/Blood.efkefc");			//! 着弾の血しぶき。
 			RegisterEffect(EnEffectID::Explosion, u"gun/Blast.efkefc");		//! グレネードの爆発。
 			RegisterEffect(EnEffectID::Heal, u"gun/Heal.efkefc");			//! 回復の輝き。
+
+			/* エフェクトの再生に必要なエンジン側の素材を登録する。*/
+			ENGINE_MATERIAL_REGISTERED = true;
 		}
 
 
@@ -94,10 +98,12 @@ namespace nsApp
 
 			/* エンジンへ登録する。*/
 			const uint8_t iKey = static_cast<uint8_t>(enID);
-			EffectEngine::GetInstance()->ResistEffect(iKey, sPath.c_str());
 
 			/* 登録済みかの判定に使うため、パス表にも控える。*/
 			mapEffectPathList_[iKey] = sPath;
+			if(!ENGINE_MATERIAL_REGISTERED)
+				EffectEngine::GetInstance()->ResistEffect(iKey, sPath.c_str());
+
 		}
 
 

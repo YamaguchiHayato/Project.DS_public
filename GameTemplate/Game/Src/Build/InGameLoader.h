@@ -2,6 +2,8 @@
 #include <string>
 #include <unordered_set>
 #include "Src/Actor/Character/Common/CharacterModel.h"
+#include "Src/Effect/EffectList.h"
+#include "Src/Item/PickupSpawner.h"
 
 
 namespace nsApp
@@ -60,8 +62,26 @@ namespace nsApp
 				 */
 				void ResetProgress();
 
-				
-				nsActor::Player& GetPlayer() const {}
+				/**
+				 * @brief Stage / Player のあと、InGame 開始前の準備ジョブを1件ずつ積む。
+				 */
+				void TryEnqueueWorldPrep();
+
+				/**
+				 * @brief Loading 中に物資配置まで終わっているか。
+				 */
+				inline bool IsPickupsSpawned() const
+				{
+					return isPickupsSpawned_; 
+				}
+
+				/**
+				 * @brief 世界準備（エフェクト・UI・物資）まで終わっているか。
+				 */
+				inline bool IsWorldPrepDone() const
+				{
+					return isWorldPrepDone_; 
+				}
 
 
 			private:
@@ -102,9 +122,17 @@ namespace nsApp
 				std::unordered_set<std::string> requested_;	//! 同じパスを2回積まない。
 				nsActor::Stage* pStage_ = nullptr; //! Loading 中に生成。呼び出し側が所有のまま使う。
 				nsActor::Player* pPlayer_ = nullptr; //! Loading 中に生成。呼び出し側が所有のまま使う。
+				int worldPrepStep_ = 0; //!< 0=Effect 1=UI 2=Pickup 3=完了待ち。
 				bool isStarted_ = false; //! Start() 済みか。
 				bool isStageBuildEnqueued_ = false; //! Stage::Build を積んだか。
 				bool isPlayerBindEnqueued_ = false; //! Player::BindModels を積んだか。
+
+
+				nsEffect::EffectList prepEffects_;			//!< Loading 中の素材登録用。
+				nsItem::PickupSpawner prepPickupSpawner_;	//!< Loading 中の物資配置用。
+				bool isWorldPrepEnqueued_ = false;			//!< いま Main に1件積んでいるか。
+				bool isPickupsSpawned_ = false;				//!< 物資配置済みか。
+				bool isWorldPrepDone_ = false;				//!< 後半準備完了か。
 			};
 		}
 	}

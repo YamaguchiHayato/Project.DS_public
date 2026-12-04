@@ -89,6 +89,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 
 	// ゲームフローを生成。
 	NewGO<nsApp::nsScene::GameFlow>(0, "gameFlow");
+	// サウンド管理の更新処理を呼び出す。
+	NewGO<nsApp::SoundManagerObject>(0, "soundManager");
+
 
 	while (DispatchWindowMessage() && g_gameLoop.m_isLoop == true)
 	{
@@ -116,8 +119,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 
 		// ジョブシステムの更新処理を呼び出す →　メインスレッド専用の処理を 8ms まで進行。
 		nsApp::nsJob::JobQueue::GetInstance().PumpMain();
-		// サウンド管理の更新処理を呼び出す。
-		NewGO<nsApp::SoundManagerObject>(0, "soundManager");
 
 		// ゲームオブジェクトマネージャーの更新処理を呼び出す。
 		g_k2EngineLow->ExecuteUpdate();

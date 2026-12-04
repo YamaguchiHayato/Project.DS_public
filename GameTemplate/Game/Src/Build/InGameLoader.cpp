@@ -6,6 +6,7 @@
 #include "Src/Actor/Character/Common/CharacterAnimBank.h"
 #include "Src/Actor/Stage/Stage.h"
 #include "Src/Actor/Character/Player/Player.h"
+#include "Src/UI/InGame/InGameUIManager.h"
 
 namespace
 {
@@ -69,6 +70,7 @@ namespace nsApp
 				/* T1/T2 の読み込みと、T0 のバンク登録が全部終わるまで待つ。*/
 				TryEnqueueStageBuild();
 				TryEnqueuePlayerBind();
+				TryEnqueueWorldPrep();
 			}
 
 
@@ -90,6 +92,10 @@ namespace nsApp
 				if (pPlayer_ == nullptr || !pPlayer_->IsModelsBound())
 					return false;
 
+				/* 世界準備（エフェクト・UI・物資）まで終わっていること。*/
+				if (!isWorldPrepDone_)
+					return false;
+
 				return true;
 			}
 
@@ -103,6 +109,10 @@ namespace nsApp
 				isStarted_ = false;
 				isStageBuildEnqueued_ = false;
 				isPlayerBindEnqueued_ = false;
+				worldPrepStep_ = 0;
+				isWorldPrepEnqueued_ = false;
+				isPickupsSpawned_ = false;
+				isWorldPrepDone_ = false;
 			}
 
 
@@ -229,6 +239,65 @@ namespace nsApp
 						pPlayer_->BindModels();
 						nsSystem::nsLog::LoadingLog::Push("player BindModels " + std::to_string(ElapsedMs(begin)) + "ms");
 					});
+			}
+
+
+			void InGameLoader::TryEnqueueWorldPrep()
+			{
+				/* すでに積んでいる、または完了済みなら何もしない。*/
+				if (isWorldPrepDone_ || isWorldPrepEnqueued_)
+					return;
+
+				/* Stage と Player の Bind が終わるまで待つ。*/
+				if (pStage_ == nullptr || !pStage_->IsBinded())
+					return;
+
+				/* Player の BindModels が終わるまで待つ。*/
+				if (pPlayer_ == nullptr || !pPlayer_->IsModelsBound())
+					return;
+
+				/* メインスレッドのジョブが残っていれば待つ。*/
+				if (nsJob::JobQueue::GetInstance().GetActiveJobCount() > 0)
+					return;
+
+				/* ここまで来たら、Effect / UI / Pickup の順で積む。*/
+				isWorldPrepEnqueued_ = true;
+				const int step = worldPrepStep_;
+
+				/* メインスレッドで Effect / UI / Pickup の順に積む。*/
+				nsJob::JobQueue::GetInstance().EnqueueMain
+				([this, step]()
+					{
+						/* メインスレッドで Effect / UI / Pickup の順に積む。*/
+						const auto begin = std::chrono::steady_clock::now();
+
+						/* 0=Effect 1=UI 2=Pickup の順で積む。*/
+						if (step == 0)
+						{
+							prepEffects_.Init();
+							nsSystem::nsLog::LoadingLog::Push("prep EffectList " + std::to_string(ElapsedMs(begin)) + "ms");
+						}
+						else if (step == 1)
+						{
+							nsUI::InGameUIManager::CreateInstance();
+							nsSystem::nsLog::LoadingLog::Push("prep InGameUIManager " + std::to_string(ElapsedMs(begin)) + "ms");
+						}
+						else if (step == 2)
+						{
+							prepPickupSpawner_.Spawn("Assets/data/pickupSpawn_stage1.tsv");
+							isPickupsSpawned_ = true;
+							nsSystem::nsLog::LoadingLog::Push("prep SpawnPickups " + std::to_string(ElapsedMs(begin)) + "ms");
+						}
+
+						/* 次のステップを積む。*/
+						++worldPrepStep_;
+						isWorldPrepEnqueued_ = false;
+
+						/* すべてのステップが終わったら、完了フラグを立てる。*/
+						if (worldPrepStep_ >= 3)
+							isWorldPrepDone_ = true;
+					}
+				);
 			}
 		}
 	}
