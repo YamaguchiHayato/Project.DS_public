@@ -12,6 +12,7 @@
 #include "Src/Scene/Debug/DebugSelectScene.h"
 #include "Src/Scene/Debug/DebugShootingRangeScene.h"
 #include "Src/Scene/BootLogoScene.h"
+#include "Src/Scene/ShaderPreloadScene.h"
 
 namespace
 {
@@ -27,8 +28,8 @@ namespace nsApp
 			/* シーン生成関数を登録する。*/
 			RegisterSceneFactory();
 
-			/* 起動時はタイトルへ遷移する。*/
-			enReserveSceneID_ = EnSceneID::Logo;
+			/* 起動時はシェーダーコンパイルを実行する。*/
+			enReserveSceneID_ = EnSceneID::ShaderPreload;
 			ApplyReservedSceneChange();
 			return true;
 		}
@@ -54,6 +55,14 @@ namespace nsApp
 
 		void GameFlow::RegisterSceneFactory()
 		{
+			/* 起動時シェーダー事前コンパイル。*/
+			mapSceneFactory_[MakeSceneKey(EnSceneID::ShaderPreload, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
+				{
+					ShaderPreloadScene* pScene = NewGO<ShaderPreloadScene>(0, "shaderPreloadScene");
+					pScene->SetGameFlow(pGameFlow);
+					return pScene;
+				};
+
 			/* 起動ロゴ。*/
 			mapSceneFactory_[MakeSceneKey(EnSceneID::Logo, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
 				{

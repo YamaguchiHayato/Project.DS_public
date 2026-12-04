@@ -499,6 +499,9 @@
     <ClCompile Include="Src\Input\InputGuideText.cpp" />
     <ClCompile Include="Src\UI\Logo\TeamLogoUI.cpp" />
     <ClCompile Include="Src\Scene\BootLogoScene.cpp" />
+    <ClCompile Include="Src\System\ShaderCompile\ShaderCompileRunner.cpp" />
+    <ClCompile Include="Src\UI\Logo\ShaderPreloadUI.cpp" />
+    <ClCompile Include="Src\Scene\ShaderPreloadScene.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
@@ -938,6 +941,10 @@
     <ClInclude Include="Src\Input\InputGuideText.h" />
     <ClInclude Include="Src\UI\Logo\TeamLogoUI.h" />
     <ClInclude Include="Src\Scene\BootLogoScene.h" />
+    <ClInclude Include="Src\System\ShaderCompile\ShaderCompileTask.h" />
+    <ClInclude Include="Src\System\ShaderCompile\ShaderCompileRunner.h" />
+    <ClInclude Include="Src\UI\Logo\ShaderPreloadUI.h" />
+    <ClInclude Include="Src\Scene\ShaderPreloadScene.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Assets\shader\PMX_PS.hlsl" />

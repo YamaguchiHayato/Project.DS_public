@@ -14,16 +14,17 @@ namespace nsApp
 		 */
 		enum class EnSceneID : uint8_t
 		{
-			Logo,		//! ロゴ。
-			Title,		//! タイトル。
-			Menu,		// メニュー。
-			Option,		//! オプション。
-			Loading,	//! ローディング（予約）。
-			InGame,		//! 本編。
-			Debug,		//! デバッグ親。
-			Result,		//! リザルト。
+			ShaderPreload,	//! シェーダー事前コンパイル案内UI。
+			Logo,			//! ロゴ。
+			Title,			//! タイトル。
+			Menu,			//! メニュー。
+			Option,			//! オプション。
+			Loading,		//! ローディング（予約）。
+			InGame,			//! 本編。
+			Debug,			//! デバッグ親。
+			Result,			//! リザルト。
 			WinningLive,	//! ウイニングライブ(クリア後にリザルトから進む)。
-			None,		//! 切替なし。
+			None,			//! 切替なし。
 		};
 
 		/**
