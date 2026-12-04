@@ -63,6 +63,12 @@ namespace nsApp
 				return close_;
 			}
 
+			/**
+			 * @brief システム系のSEを鳴らす。
+			 * @param kind SEの種類。SoundKind.h の enSoundKind_ で指定する。
+			 */
+			void PlaySystemSE(int kind);
+
 
 		private:
 			static constexpr int MAX_TAB_ROWS = 32; //! 1つのタブに並べられる行の上限。
@@ -167,6 +173,10 @@ namespace nsApp
 			bool wasPadLB_ = false;		//! 前のタブ。
 			bool wasPadRB_ = false;		//! 次のタブ。
 			bool wasPadY_ = false;		//! 選択中の初期化。
+
+			float holdStepTimer_ = 0.0f; //! 左右押しっぱなしのリピート用。
+			int holdStepDir_ = 0; //! 押し中の方向。-1 / 0 / +1。
+
 
 			bool consumeMenuCancelOnce_ = false; //! キーコンフィグ画面とオプション画面を同時に動じないためのフラグ。
 		};

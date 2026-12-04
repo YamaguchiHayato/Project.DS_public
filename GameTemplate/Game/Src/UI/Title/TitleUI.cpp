@@ -3,6 +3,7 @@
 #include "Src/InputObserver.h"
 #include "Src/System/AnyKeyInput.h"
 #include "Src/Input/MenuRawInput.h"
+#include "Src/Sound/SoundManager.h"
 
 
 namespace
@@ -349,7 +350,11 @@ namespace nsApp
 		{
 			/* 何かを押した瞬間だけメニューへ移る。*/
 			if (bIsAnyKeyPress && !bWasAnyKeyPress_)
+			{
+				/* タイトルからメニューへ開く音。*/
+				PlaySystemSE(enSoundKind_OpenMenu);
 				enDecidedCommand_ = EnTitleCommand::OpenMenu;
+			}
 		}
 
 
@@ -357,11 +362,17 @@ namespace nsApp
 		{
 			/* 上下を押した瞬間だけ、選んでいる行を動かす。端では止める。*/
 			if (bIsPressUp && !bWasPressUp_ && iSelectedIndex_ > 0)
+			{
 				iSelectedIndex_--;
+				PlaySystemSE(enSoundKind_MoveCursor);
+			}
 
 			/* 下も同じ。端では止める。*/
 			if (bIsPressDown && !bWasPressDown_ && iSelectedIndex_ < iMenuCount_ - 1)
+			{
 				iSelectedIndex_++;
+				PlaySystemSE(enSoundKind_MoveCursor);
+			}
 
 			/* 決定は Enter(既存) またはパッドA。*/
 			const bool padA = nsUI::nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonA);
@@ -369,7 +380,10 @@ namespace nsApp
 
 			/* 決定した行の行き先を、呼び出し側が取りに来る。*/
 			if (nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm) || padConfirm)
+			{
+				PlaySystemSE(enSoundKind_Decision);
 				enDecidedCommand_ = aMenuCommand_[iSelectedIndex_];
+			}
 		}
 
 
@@ -406,6 +420,13 @@ namespace nsApp
 			const float fRowPositionY = fMenuTopPositionY_ - fMenuLineHeight_ * iSelectedIndex_;
 			stMenuBarSprite_.SetPosition({ fMenuBarLeft_, fRowPositionY - fMenuTextHeight_ * 0.5f, 0.0f });
 			stMenuBarSprite_.Update();
+		}
+
+
+		void TitleUI::PlaySystemSE(int kind)
+		{
+			/* SoundManager 経由でSEを1回鳴らす。*/
+			SoundManager::Get().PlaySE(kind);
 		}
 	}
 }

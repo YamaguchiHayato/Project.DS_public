@@ -5,6 +5,7 @@
 #include "Src/Input/CursorLocker/InputMapper.h"
 #include "Src/Input/MenuRawInput.h"
 #include "Src/UI/Gamepad/PadConfigUI.h"
+#include "Src/Sound/SoundManager.h"
 
 namespace
 {
@@ -34,6 +35,9 @@ namespace
 	/* --- 画面座標 --- */
 	constexpr float ORIGIN_X = 0.0f; //! 画面中央 X（スプライト空間）。
 	constexpr float ORIGIN_Y = 0.0f; //! 画面中央 Y（スプライト空間）。
+
+	constexpr float HOLD_STEP_FIRST_DELAY = 0.35f; //! 押し始めから連打開始までの秒。
+	constexpr float HOLD_STEP_REPEAT = 0.05f; //! 連打の間隔（秒）。
 }
 
 
@@ -309,6 +313,7 @@ namespace nsApp
 				else
 				{
 					/* 設定を保存して閉じる。*/
+					PlaySystemSE(enSoundKind_BackMenu);
 					nsData::GraphicsSetting::Get().Save();
 					close_ = true;
 				}
@@ -320,20 +325,86 @@ namespace nsApp
 				/* 上下移動量は CURSOR_STEP。*/
 				cursor_ -= CURSOR_STEP;
 				ClampCursor();
+				PlaySystemSE(enSoundKind_MoveCursor);
 			}
 			if ((keyDown || padDown) && cursor_ < rowCount_ - CURSOR_STEP)
 			{
 				/* 上下移動量は CURSOR_STEP。*/
 				cursor_ += CURSOR_STEP;
 				ClampCursor();
+				PlaySystemSE(enSoundKind_MoveCursor);
 			}
 
-			/* 左右で値変更（既存 API: StepCurrent）。*/
-			if (keyLeft || padLeft)
-				StepCurrent(STEP_LEFT);
-			if (keyRight || padRight)
-				StepCurrent(STEP_RIGHT);
+			 /* 今フレームも左右が押されているか（リピート判定用。エッジではない）。*/
+			const bool leftDown = nsMenuRawInput::IsKeyDown('A') || nsMenuRawInput::IsKeyDown(VK_LEFT) || nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonLeft) || stickLeft;
+			const bool rightDown = nsMenuRawInput::IsKeyDown('D') || nsMenuRawInput::IsKeyDown(VK_RIGHT) || nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonRight) || stickRight;
 
+			/* 今の行がゲージかどうか。*/
+			const OptionEntry* cur = nullptr;
+			if (cursor_ >= CURSOR_MIN_INDEX && cursor_ < rowCount_)
+				cur = rows_[cursor_];
+			const bool isGauge = (cur != nullptr && cur->type == OptionRowType::Gauge);
+
+			/* 押した瞬間の方向。keyLeft/padLeft はエッジ。*/
+			int stepDir = 0;
+			if (keyLeft || padLeft)
+				stepDir = STEP_LEFT;
+			else if (keyRight || padRight)
+				stepDir = STEP_RIGHT;
+
+			if (stepDir != 0)
+			{
+				/* 押した瞬間：必ず1ノッチ動かす。*/
+				StepCurrent(stepDir);
+				PlaySystemSE(enSoundKind_Reset);
+
+				if (isGauge)
+				{
+					/* ゲージなら、このあとの押しっぱなし連打を予約する。*/
+					holdStepDir_ = stepDir;
+					holdStepTimer_ = HOLD_STEP_FIRST_DELAY;
+				}
+				else
+				{
+					/* Choice は連打しない。*/
+					holdStepDir_ = 0;
+					holdStepTimer_ = 0.0f;
+				}
+			}
+			else if (isGauge && holdStepDir_ != 0)
+			{
+				/* ゲージを押しっぱなし中。*/
+				const bool stillHeld =
+					(holdStepDir_ < 0 && leftDown) || (holdStepDir_ > 0 && rightDown);
+
+				if (!stillHeld)
+				{
+					/* 離したら連打を止める。*/
+					holdStepDir_ = 0;
+					holdStepTimer_ = 0.0f;
+				}
+				else
+				{
+					/* 初回ディレイ／間隔が切れたら、また1ノッチ。*/
+					holdStepTimer_ -= g_gameTime->GetFrameDeltaTime();
+					while (holdStepTimer_ <= 0.0f)
+					{
+						StepCurrent(holdStepDir_);
+						holdStepTimer_ += HOLD_STEP_REPEAT;
+						/* 連打中はSEを鳴らさない（耳障り防止）。*/
+					}
+				}
+			}
+			else
+			{
+
+
+				
+				
+				/* 左右入力なし。連打状態を捨てる。*/
+				holdStepDir_ = 0;
+				holdStepTimer_ = 0.0f;
+			}
 			/* タブ切替（既存 API: ChangeTab(OptionTab)）。*/
 			if (keyPrevTab || padPrevTab)
 			{
@@ -341,6 +412,7 @@ namespace nsApp
 				const int now = static_cast<int>(tab_);
 				const int count = static_cast<int>(OptionTab::Count);
 				ChangeTab(static_cast<OptionTab>((now + count + TAB_STEP_PREV) % count));
+				PlaySystemSE(enSoundKind_MoveCursor);
 			}
 			if (keyNextTab || padNextTab)
 			{
@@ -348,11 +420,16 @@ namespace nsApp
 				const int now = static_cast<int>(tab_);
 				const int count = static_cast<int>(OptionTab::Count);
 				ChangeTab(static_cast<OptionTab>((now + count + TAB_STEP_NEXT) % count));
+				PlaySystemSE(enSoundKind_MoveCursor);
 			}
 
 			/* 初期化（キーボード R / パッド Y）。今の行だけ。*/
 			if ((keyReset || padReset) && cursor_ >= CURSOR_MIN_INDEX && cursor_ < rowCount_)
+			{
+				/* 今の行の値を初期化する。*/
 				model_.Reset(*rows_[cursor_]);
+				PlaySystemSE(enSoundKind_Reset);
+			}
 
 			/* 決定。Command の KeyConfig なら開く（マウスと同じ）。*/
 			if ((keyEnter || padConfirm) && cursor_ >= CURSOR_MIN_INDEX && cursor_ < rowCount_)
@@ -371,9 +448,16 @@ namespace nsApp
 
 				/* Command の種類を調べる。KeyConfig なら開く。*/
 				if (command == OptionCommand::KeyConfig)
+				{
 					OpenKeyConfig();
+					PlaySystemSE(enSoundKind_Decision);
+				}
 				else if (command == OptionCommand::PadConfig)
+				{
 					OpenPadConfig();
+					PlaySystemSE(enSoundKind_Decision);
+
+				}
 			}
 		}
 
@@ -460,6 +544,13 @@ namespace nsApp
 				OpenKeyConfig();
 			else if (command == OptionCommand::PadConfig)
 				OpenPadConfig();
+		}
+
+
+		void OptionUI::PlaySystemSE(int kind)
+		{
+			/* SEを取得する。*/
+			SoundManager::Get().PlaySE(kind);
 		}
 	}
 }

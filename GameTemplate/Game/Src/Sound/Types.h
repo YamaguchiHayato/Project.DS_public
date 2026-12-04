@@ -121,13 +121,14 @@ static SoundInformation soundInformation[enSoundKind_SE_Max] =
 	SoundInformation("Assets/Sounds/Enemy/ZombieGroan.wav"),
 
 	//システム系
+		//システム系
 	SoundInformation("Assets/Sounds/System/close.wav"),		// BackMenu
 	SoundInformation("Assets/Sounds/System/BuyItem.wav"),	// BuyItem
-	SoundInformation("Assets/Sounds/System/confirm.wav"),	// Decision
-	SoundInformation("Assets/Sounds/System/select.wav"),		// MoveCursor
-	SoundInformation("Assets/Sounds/System/open.wav"),		// OpenMenu
+	SoundInformation("Assets/Sounds/System/enter.wav"),		// Decision
+	SoundInformation("Assets/Sounds/System/cursor.wav"),		// MoveCursor
+	SoundInformation("Assets/Sounds/System/openmenu.wav"),	// OpenMenu
 	SoundInformation("Assets/Sounds/System/close.wav"),		// CloseMenu
-	SoundInformation("Assets/Sounds/System/open.wav"),		// OpenPause
+	SoundInformation("Assets/Sounds/System/openmenu.wav"),	// OpenPause
 	SoundInformation("Assets/Sounds/System/close.wav"),		// ClosePause
 	SoundInformation("Assets/Sounds/System/toggle.wav"),	// Reset
 	SoundInformation("Assets/Sounds/System/notify.wav"),	// Notify
