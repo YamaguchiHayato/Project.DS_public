@@ -1,5 +1,7 @@
 #pragma once
 #include "OptionEntry.h"
+#include "Src/Input/InputGuideText.h"
+
 
 namespace nsApp
 {
@@ -23,6 +25,11 @@ namespace nsApp
 			 * @param entry 選んでいる行。無ければ nullptr。
 			 */
 			void Draw(RenderContext& rc, OptionCanvas& canvas, const OptionEntry* entry)const;
+
+
+		private:
+			mutable nsInput::InputGuideText guideText_; //! 操作ガイド（キー／パッド切替）。
+			mutable bool guideReady_ = false; //! 文言を一度セットしたか
 		};
 	}
 }

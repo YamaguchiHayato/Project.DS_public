@@ -9,6 +9,7 @@
 
 #include "stdint.h"
 #include "Src/UI/BackgroundSprite.h"
+#include "Src/Input/InputGuideText.h"
 
 namespace nsApp
 {
@@ -37,7 +38,8 @@ namespace nsApp
 		 *          しばらく何も押されなければ、動画を流す行き先(PlayDemo)を決める。
 		 *          どこへ行くかは決めず、決まった行き先を TitleScene に取りに来てもらう。
 		 * @author Izumida Kiryu
-		 * @date   2026/10/29
+		 * @date   2026/10/29: 新規作成日。
+		 * @date   2026/12/02: キー値のとり方を変更。
 		 */
 		class TitleUI : public IGameObject
 		{
@@ -172,6 +174,7 @@ namespace nsApp
 
 
 		private:
+			nsInput::InputGuideText pressAnyGuide_;	//! PRESS ANY KEY / BUTTON の切替。
 			BackgroundSprite stBackgroundSprite_;	//! 画面いっぱいに敷く背景の画像。モデルより奥に描く。
 			FontRender stPressAnyKeyFont_;			//! PRESS ANY KEY の点滅表示。
 			FontRender aMenuFont_[iMenuCount_];		//! メニューの各行。
@@ -192,6 +195,10 @@ namespace nsApp
 			bool bWasPressUp_ = false;				//! 前フレームで上キーが押されていたか。
 			bool bWasPressDown_ = false;			//! 前フレームで下キーが押されていたか。
 			bool bOpenAsMenu_ = false;			    //! 最初からメニュー段階で開くか。
+			bool wasPressUp_ = false;				//! 前フレームで上(キー／パッド)が押されていたか。
+			bool wasPressDown_ = false;				//! 前フレームで下(キー／パッド)が押されていたか。
+			bool wasPadA_ = false;					//! 前フレームでパッドAが押されていたか。
+			bool openAsMenu_ = false;			    //! 最初からメニュー段階で開くか。
 		};
 	}
 }

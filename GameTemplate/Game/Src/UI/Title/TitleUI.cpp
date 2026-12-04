@@ -2,6 +2,8 @@
 #include "TitleUI.h"
 #include "Src/InputObserver.h"
 #include "Src/System/AnyKeyInput.h"
+#include "Src/Input/MenuRawInput.h"
+
 
 namespace
 {
@@ -58,10 +60,12 @@ namespace
 	 * ※フォントに無い文字を渡すと SpriteFont が例外を投げて落ちる。
 	 *   ほかの画面と同じくASCIIにそろえておくこと。
 	 */
-	const wchar_t* sPressAnyKeyText_ = L"PRESS ANY KEY";		//! 最初の画面に出す案内。
+	const wchar_t* PRESS_KEYBOARD = L"PRESS ANY KEY";		//! 最初の画面に出す案内。
+	const wchar_t* PRESS_BUTTON = L"PRESS ANY BUTTON";		//! 最初の画面に出す案内。
+
 	const wchar_t* aMenuText_[] = { L"START", L"OPTION", L"GITHUB", L"END" };	//! メニューの各行。
 	const wchar_t* sCreditText_ = L"(C) 2026 Departed Soultaker";	//! クレジット。@todo 連名の表記が決まったら差し替える。
-	const wchar_t* sVersionText_ = L"Ver 0.1.0";				//! バージョン。@todo 提出や配布のたびに更新する。
+	const wchar_t* sVersionText_ = L"Ver 1.1.1";				//! バージョン。@todo 提出や配布のたびに更新する。
 
 	/* メニューの行と行き先の対応。行の並びと同じ順に書くこと。*/
 	const nsApp::nsUI::EnTitleCommand aMenuCommand_[] =
@@ -109,6 +113,7 @@ namespace
 	}
 }
 
+
 namespace nsApp
 {
 	namespace nsUI
@@ -122,7 +127,8 @@ namespace nsApp
 			/* PRESS ANY KEY を用意する。濃さは毎フレーム入れ直すので、ここでは位置と大きさだけ決める。*/
 			stPressAnyKeyFont_.SetScale(fPressAnyKeyScale_);
 			stPressAnyKeyFont_.SetColor(vWhiteColor_);
-			stPressAnyKeyFont_.SetText(sPressAnyKeyText_);
+			pressAnyGuide_.SetTexts(PRESS_KEYBOARD,PRESS_BUTTON);
+			stPressAnyKeyFont_.SetText(pressAnyGuide_.GetText());
 			SetCenterPosition(stPressAnyKeyFont_, fPressAnyKeyCenterX_, fPressAnyKeyPositionY_);
 
 			/* メニューの各行を、左端をそろえて上から行間ぶんずつ下げて並べる。*/
@@ -177,10 +183,22 @@ namespace nsApp
 			fBlinkTimer_ += fDeltaTime;
 			UpdateBlink();
 
-			/* 今フレームのキー状態を先に取る。「押した瞬間」は前フレームとの差で見る。*/
-			const bool bIsAnyKeyPress = nsSystem::IsAnyKeyPress();
-			const bool bIsPressUp = (GetAsyncKeyState(VK_UP) & 0x8000) != 0;
-			const bool bIsPressDown = (GetAsyncKeyState(VK_DOWN) & 0x8000) != 0;
+			/* パッド左スティックをメニュー方向へ。*/
+			bool stickUp = false;
+			bool stickDown = false;
+			bool stickLeft = false;
+			bool stickRight = false;
+			nsUI::nsMenuRawInput::ReadPadStickMenu(stickUp, stickDown, stickLeft, stickRight);
+
+			/* キーボード or パッドのどちらかが押されていれば「何か押された」。*/
+			const bool keyAny = nsSystem::IsAnyKeyPress();
+			const bool padAny = (g_pad[0] != nullptr) && g_pad[0]->IsPressAnyKey();
+			const bool stickAny = stickUp || stickDown || stickLeft || stickRight;
+			const bool bIsAnyKeyPress = keyAny || padAny || stickAny;
+
+			/* 上下はキーとパッド(十字／スティック)をまとめる。*/
+			const bool bIsPressUp = (GetAsyncKeyState(VK_UP) & 0x8000) != 0 || nsUI::nsMenuRawInput::IsPadOrStickDown(nsK2EngineLow::enButtonUp, stickUp);
+			const bool bIsPressDown = (GetAsyncKeyState(VK_DOWN) & 0x8000) != 0 || nsUI::nsMenuRawInput::IsPadOrStickDown(nsK2EngineLow::enButtonDown, stickDown);
 
 			/* 押した瞬間かどうかは、入力を受けない間も調べておく。動画を飛ばす判定に TitleScene が使う。*/
 			bIsAnyKeyTrigger_ = bIsAnyKeyPress && !bWasAnyKeyPress_;
@@ -191,17 +209,11 @@ namespace nsApp
 			 * 残さないと、受け付けを再開した瞬間に押しっぱなしのキーが押した瞬間として入ってしまう。
 			 */
 			if (!bIsInputActive_ || fInputGuardTimer_ < fInputGuardTime_)
-			{
 				fInputGuardTimer_ += fDeltaTime;
-			}
 			else if (!bIsMenuPhase_)
-			{
 				UpdateAnyKeyPhase(bIsAnyKeyPress);
-			}
 			else
-			{
 				UpdateMenuPhase(bIsPressUp, bIsPressDown);
-			}
 
 			/* 入力を受けない間も出し続けるので、メニューの見た目は段階を見て毎フレーム作り直す。*/
 			if (bIsMenuPhase_)
@@ -217,6 +229,7 @@ namespace nsApp
 			bWasAnyKeyPress_ = bIsAnyKeyPress;
 			bWasPressUp_ = bIsPressUp;
 			bWasPressDown_ = bIsPressDown;
+			wasPadA_ = nsUI::nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonA);
 		}
 
 
@@ -278,11 +291,15 @@ namespace nsApp
 			/* 背景を1枚目の明るさへ戻す。*/
 			stBackgroundSprite_.SetMulColor(vBackgroundTitleColor_);
 
-			/*
-			 * 動画を飛ばしたキーが、まだ押されたままのことがある。
-			 * そのまま押した瞬間と見てメニューへ進まないよう、今の状態を押されていた側として控え、猶予も入れ直す。
-			 */
-			bWasAnyKeyPress_ = nsSystem::IsAnyKeyPress();
+			/* 入力を受け付けるかどうかは、呼び出し側の判断に任せる。*/
+			bool stickUp = false;
+			bool stickDown = false;
+			bool stickLeft = false;
+			bool stickRight = false;
+			nsUI::nsMenuRawInput::ReadPadStickMenu(stickUp, stickDown, stickLeft, stickRight);
+			const bool padAny = (g_pad[0] != nullptr) && g_pad[0]->IsPressAnyKey();
+			bWasAnyKeyPress_ = nsSystem::IsAnyKeyPress() || padAny || stickUp || stickDown || stickLeft || stickRight;
+			wasPadA_ = nsUI::nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonA);
 			fInputGuardTimer_ = 0.0f;
 		}
 
@@ -323,6 +340,8 @@ namespace nsApp
 			const float fPulse = sinf(fBlinkTimer_ * Math::PI2 / fBlinkCycle_) * fPulseCenter_ + fPulseCenter_;
 			const float fAlpha = fBlinkMinAlpha_ + (fBlinkMaxAlpha_ - fBlinkMinAlpha_) * fPulse;
 			stPressAnyKeyFont_.SetColor({ vWhiteColor_.x, vWhiteColor_.y, vWhiteColor_.z, fAlpha });
+			stPressAnyKeyFont_.SetText(pressAnyGuide_.GetText());
+			SetCenterPosition(stPressAnyKeyFont_, fPressAnyKeyCenterX_, fPressAnyKeyPositionY_);
 		}
 
 
@@ -336,15 +355,20 @@ namespace nsApp
 
 		void TitleUI::UpdateMenuPhase(bool bIsPressUp, bool bIsPressDown)
 		{
-			/* 上下キーを押した瞬間だけ、選んでいる行を動かす。端では止める。*/
+			/* 上下を押した瞬間だけ、選んでいる行を動かす。端では止める。*/
 			if (bIsPressUp && !bWasPressUp_ && iSelectedIndex_ > 0)
 				iSelectedIndex_--;
 
+			/* 下も同じ。端では止める。*/
 			if (bIsPressDown && !bWasPressDown_ && iSelectedIndex_ < iMenuCount_ - 1)
 				iSelectedIndex_++;
 
-			/* 決定キーを押した瞬間に、選んでいる行を行き先として控える。*/
-			if (nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm))
+			/* 決定は Enter(既存) またはパッドA。*/
+			const bool padA = nsUI::nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonA);
+			const bool padConfirm = padA && !wasPadA_;
+
+			/* 決定した行の行き先を、呼び出し側が取りに来る。*/
+			if (nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm) || padConfirm)
 				enDecidedCommand_ = aMenuCommand_[iSelectedIndex_];
 		}
 

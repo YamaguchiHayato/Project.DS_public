@@ -88,7 +88,7 @@ namespace nsApp
 		private:
 			static const int iPoolSize_ = 20; //! プールのサイズ。
 			static const int iBomberPoolSize_ = 4;
-			static const int iBitePoolSize_ = 4;
+			static const int iBitePoolSize_ = 100;
 			nsActor::CommonEnemy* pCommonPoolNum_[iPoolSize_] = {};
 			nsActor::BomberEnemy* pBomberPoolNum_[iBomberPoolSize_] = {};
 			nsActor::BiteEnemy* pBitePoolNum_[iBitePoolSize_] = {};

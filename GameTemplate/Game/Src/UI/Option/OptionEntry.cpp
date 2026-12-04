@@ -47,17 +47,26 @@ namespace nsApp
 			{ OptionTab::Camera, OptionRowType::Gauge, SettingCategory::Camera, ToItem(CameraItem::Fov), 1.0f,
 				L"視野角", L"画面に映る範囲の広さを設定します。\n数値が大きいほど広く見えます。", nullptr },
 			{ OptionTab::Camera, OptionRowType::Gauge, SettingCategory::Camera, ToItem(CameraItem::ShakeScale), 100.0f,
-				L"カメラの揺れ", L"歩きや視点移動に伴うカメラの揺れの強さです。\n0 で無し、100 で標準です。", nullptr },
+				L"カメラ感度", L"歩きや視点移動に伴うカメラの揺れの強さです。\n0 で無し、100 で標準です。", nullptr },
 
 			/* 操作。 */
+			{ OptionTab::Control, OptionRowType::Gauge, SettingCategory::Control, ToItem(ControlItem::Sensitivity), 10.0f,
+				L"マウス感度", L"視点を動かす速さです。\n数値が大きいほど速く動きます。", nullptr },
+			{ OptionTab::Control, OptionRowType::Gauge, SettingCategory::Control, ToItem(ControlItem::AdsSensitivity), 10.0f,
+				L"覗き込み感度", L"覗き込み中の視点の速さです。\n狙いを合わせやすい値に調整してください。", nullptr },
 			{ OptionTab::Control, OptionRowType::Choice, SettingCategory::Control, ToItem(ControlItem::AdsToggle), 1.0f,
-			     L"覗き込み操作", L"右クリックを押している間だけ覗き込むか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
+				 L"覗き込み操作", L"右クリックを押している間だけ覗き込むか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
 			{ OptionTab::Control, OptionRowType::Choice, SettingCategory::Control, ToItem(ControlItem::SprintToggle), 1.0f,
-			     L"ダッシュ操作", L"ダッシュキーを押している間だけ走るか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
+				 L"ダッシュ操作", L"ダッシュキーを押している間だけ走るか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
 			{ OptionTab::Control, OptionRowType::Choice, SettingCategory::Control, ToItem(ControlItem::CrouchToggle), 1.0f,
-			 	 L"しゃがみ操作", L"しゃがみキーを押している間だけしゃがむか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
-            { OptionTab::Control, OptionRowType::Command, SettingCategory::Control, ToItem(OptionCommand::KeyConfig), 1.0f,
-	             L"キー設定", L"キーの割り当てを変更します。", nullptr },
+				 L"しゃがみ操作", L"しゃがみキーを押している間だけしゃがむか、\n押すたびに切り替えるかを設定します。", ADS_CHOICES },
+			{ OptionTab::Control, OptionRowType::Choice, SettingCategory::Control, ToItem(ControlItem::Vibration), 1.0f,
+				 L"コントローラー振動", L"パッドの振動のオン／オフです。", ON_OFF_CHOICES },
+			{ OptionTab::Control, OptionRowType::Command, SettingCategory::Control, ToItem(OptionCommand::KeyConfig), 1.0f,
+				 L"キー設定", L"キーの割り当てを変更します。", nullptr },
+			{ OptionTab::Control, OptionRowType::Command, SettingCategory::Control, ToItem(OptionCommand::PadConfig), 1.0f,
+				 L"コントローラー設定", L"パッドの割り当てを確認・変更します。", nullptr },
+
 
 			/* グラフィックス。 */
 			{ OptionTab::Video, OptionRowType::Gauge, SettingCategory::Video, ToItem(VideoItem::Brightness), 10.0f,

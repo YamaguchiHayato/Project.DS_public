@@ -1,0 +1,15 @@
+action	button
+light	View
+ads	LT
+quickItem	Up
+currentWeapon	Left
+nextWeapon	Right
+heal	Down
+sprint	L3
+pause	Menu
+fire	RT
+shove	RB
+throw	Y
+crouch	B
+interact	A
+reload	X
