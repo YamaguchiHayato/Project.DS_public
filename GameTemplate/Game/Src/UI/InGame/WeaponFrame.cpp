@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "WeaponFrame.h"
+#include "Src/System/GamePause.h"
 #include "src/UI/InGame/UIBase.h"
 #include "Weapon.h"
 
@@ -182,7 +183,8 @@ namespace nsApp
 
 		void WeaponFrame::WeaponFrame::Render(RenderContext& rc)
 		{
-			uiCanvas_->Render(rc);
+			if (!nsSystem::IsCinematicActive())
+				uiCanvas_->Render(rc);
 		}
 	}
 }

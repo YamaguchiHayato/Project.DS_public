@@ -16,7 +16,10 @@
 #include "Src/Item/Pickup.h"
 #include "Src/InputObserver.h"
 #include "Src/UI/Pause/PauseUI.h"
+#include "Src/Sound/Types.h"
 #include "GraphicsSetting.h" //! 別ソリューション。
+#include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -58,7 +61,31 @@ namespace
 	const char* sGoalBeaconModelPath_ = "Assets/modelData/preset/VolumePointLight.tkm";	//! ゴール目印(発光球)。
 	const float fSafeRoomMarkerScale_ = 80.0f;						//! ゴール目印の拡大率(遠くからでも見える大きさ)。
 	const float fSafeRoomMarkerHeight_ = 120.0f;					//! ゴール目印を目線あたりに浮かせる高さ。
+	const float fSafeRoomHeightTolerance_ = 200.0f;			//! 床と同じ階でのみクリアとする。
 	const char* sPickupSpawnFilePath_ = "Assets/data/pickupSpawn_stage1.tsv";	//! 銃と物資の配置表(射撃場と同じステージなので同じ表を使う)。
+	const float fIntroFlyoverTime_ = 2.6f;
+	const float fIntroTravelTime_ = 3.75f;
+	const float fIntroFadeOutStart_ = fIntroTravelTime_ + 0.75f;
+	const float fIntroReturnTime_ = fIntroFadeOutStart_ + 0.25f;
+	const float fIntroEndTime_ = fIntroReturnTime_ + 0.45f;
+	const float fEndingTime_ = 1.8f;
+	const float fStartCaptionY_ = -315.0f;
+	const float fEndingCaptionY_ = -35.0f;
+	const Vector3 vBeaconLightColor_ = { 1.0f, 0.76f, 0.34f };
+
+	float SmoothStep(float fRate)
+	{
+		fRate = std::clamp(fRate, 0.0f, 1.0f);
+		return fRate * fRate * (3.0f - 2.0f * fRate);
+	}
+
+	void SetCenteredCaption(FontRender& stFont, const wchar_t* pText, float fScale, float fY)
+	{
+		stFont.SetText(pText);
+		stFont.SetScale(fScale);
+		stFont.SetisDrawShadow(true);
+		stFont.SetPosition(-stFont.MeasureText().x * 0.5f, fY, 0.0f);
+	}
 }
 
 
@@ -68,12 +95,15 @@ namespace nsApp
 	{
 		InGameScene::~InGameScene()
 		{
-			/* カメラの傾きを戻す(g_camera3Dは他のシーンと共用なので傾いたままにしない)。*/
-			g_camera3D->SetUp(Vector3::AxisY);
+			DeleteGO(pCinematicSound_);
 
-			/* 画角も戻す。覗き込んだまま抜けると、次のシーンがズームしたままになる。*/
-			if (fBaseViewAngle_ > 0.0f)
-				g_camera3D->SetViewAngle(fBaseViewAngle_);
+			/* カメラの傾きを戻す(g_camera3Dは他のシーンと共用なので傾いたままにしない)。*/
+			if (g_camera3D != nullptr)
+			{
+				g_camera3D->SetUp(Vector3::AxisY);
+				if (fBaseViewAngle_ > 0.0f)
+					g_camera3D->SetViewAngle(fBaseViewAngle_);
+			}
 
 			/* エフェクトを片付け、リストを無効化する。*/
 			nsEffect::EffectList::SetActiveList(nullptr);
@@ -160,6 +190,10 @@ namespace nsApp
 			 * ここで明示的に解放しないと解放済みの剛体が物理ワールドに残ってしまう。
 			 */
 			stGroundCollider_.Release();
+
+			/* オブジェクトの更新を止めてからポーズと演出の状態を解除する。*/
+			nsSystem::SetGamePaused(false);
+			nsSystem::SetCinematicActive(false);
 		}
 
 
@@ -167,6 +201,7 @@ namespace nsApp
 		{
 			/* シーン開始時はポーズを解除しておく(前回のポーズが残らないように)。*/
 			nsSystem::SetGamePaused(false);
+			nsSystem::SetCinematicActive(true);
 
 			/* エフェクト素材を登録し、このシーンのリストを有効にする(未配置の素材は無視される)。*/
 			stEffectList_.Init();
@@ -235,14 +270,33 @@ namespace nsApp
 			/* ポーズメニューを作成する。*/
 			pPauseUI_ = NewGO<nsUI::PauseUI>(0, "pauseUI");
 
-			/* 生成直後のプレイヤー位置へカメラを合わせる。*/
-			UpdateCamera();
+			stCinematicOverlay_.Init("Assets/sprite/white.dds", FRAME_BUFFER_W, FRAME_BUFFER_H);
+			SetCenteredCaption(stCinematicCaption_, L"ステージ最奥のセーフルームへ向かえ", 1.05f, fStartCaptionY_);
+			SetCenteredCaption(stSkipHint_, L"ENTER  スキップ", 0.65f, fStartCaptionY_ - 56.0f);
+			UpdateIntro(0.0f);
 			return true;
 		}
 
 
 		void InGameScene::Update()
 		{
+			const float fDeltaTime = g_gameTime->GetFrameDeltaTime();
+			if (enPhase_ == EnPhase::Intro)
+			{
+				UpdateIntro(fDeltaTime);
+				return;
+			}
+			if (enPhase_ != EnPhase::Playing)
+			{
+				UpdateEnding(fDeltaTime);
+				return;
+			}
+
+			/* 前フレームの移動・ダメージで決着していれば、戦績を確定する。*/
+			UpdateResultJudge();
+			if (enPhase_ != EnPhase::Playing)
+				return;
+
 			/* ポーズ中はゲームを止める。*/
 			if (nsSystem::IsGamePaused())
 			{
@@ -253,8 +307,8 @@ namespace nsApp
 					const nsUI::EnPauseCommand command = pPauseUI_->PopCommand();
 					if (command == nsUI::EnPauseCommand::Title && pGameFlow_ != nullptr)
 					{
-						/* タイトルへ戻るときはポーズを解除してからシーン遷移する。*/
-						nsSystem::SetGamePaused(false);
+						/* シーンの破棄が始まるまで、ポーズ中のままタイトルへの切替を待つ。*/
+						pPauseUI_->Deactivate();
 						pGameFlow_->ChangeScene(EnSceneID::Title);
 					}
 				}
@@ -262,13 +316,10 @@ namespace nsApp
 			}
 
 			/* 遊んでいる時間を数える(戦績に使う)。*/
-			fPlayTime_ += g_gameTime->GetFrameDeltaTime();
+			fPlayTime_ += fDeltaTime;
 
 			/* 再生中エフェクトの寿命を進める。*/
-			stEffectList_.Update(g_gameTime->GetFrameDeltaTime());
-
-			/** インゲームのUIを更新 */
-			nsUI::InGameUIManager::GetInstance()->Update();
+			stEffectList_.Update(fDeltaTime);
 
 			/** 各UIに情報を引き渡す */
 			{
@@ -309,14 +360,13 @@ namespace nsApp
 				}
 			}
 
+			nsUI::InGameUIManager::GetInstance()->Update();
+
 			/* 一人称と三人称を切り替える(デバッグ用)。*/
 			UpdateViewModeSwitch();
 
 			/* カメラをプレイヤーへ追従させる。*/
 			UpdateCamera();
-
-			/* 勝敗判定(到達=勝ち/死亡=負け)。*/
-			UpdateResultJudge();
 		}
 
 
@@ -337,6 +387,185 @@ namespace nsApp
 
 			/* ゴールの目印を描画する。*/
 			stSafeRoomModel_.Draw(rc);
+
+			if (enPhase_ == EnPhase::Playing)
+				return;
+
+			stCinematicOverlay_.Draw(rc);
+			stCinematicCaption_.Draw(rc);
+			if (enPhase_ == EnPhase::Intro)
+				stSkipHint_.Draw(rc);
+		}
+
+
+		void InGameScene::UpdateIntro(float fDeltaTime)
+		{
+			const float fPreviousTime = fPhaseTime_;
+			fPhaseTime_ += fDeltaTime;
+			if (fPreviousTime >= 0.2f && fPhaseTime_ < fIntroReturnTime_ &&
+				nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm))
+			{
+				fPhaseTime_ = fIntroReturnTime_;
+			}
+
+			if (fPhaseTime_ >= fIntroEndTime_)
+			{
+				enPhase_ = EnPhase::Playing;
+				UpdateCamera();
+				stSafeRoomModel_.SetRimLight(0.0f, 2.0f, vBeaconLightColor_);
+				nsSystem::SetCinematicActive(false);
+				return;
+			}
+
+			float fFadeAlpha;
+			if (fPhaseTime_ < fIntroReturnTime_)
+			{
+				UpdateIntroCamera();
+				fFadeAlpha = SmoothStep((fPhaseTime_ - fIntroFadeOutStart_) / (fIntroReturnTime_ - fIntroFadeOutStart_));
+			}
+			else
+			{
+				/* 暗転中に一人称へ戻し、視界が開いてから操作を渡す。*/
+				UpdateCamera();
+				fFadeAlpha = 1.0f - SmoothStep((fPhaseTime_ - fIntroReturnTime_) / (fIntroEndTime_ - fIntroReturnTime_));
+			}
+
+			const float fTextAlpha = fPhaseTime_ < fIntroReturnTime_
+				? SmoothStep(fPhaseTime_ / 0.35f) * (1.0f - fFadeAlpha)
+				: 0.0f;
+			stCinematicCaption_.SetColor(1.0f, 0.93f, 0.77f, fTextAlpha);
+			stSkipHint_.SetColor(0.85f, 0.85f, 0.85f, fTextAlpha);
+			stCinematicOverlay_.SetMulColor({ 0.0f, 0.0f, 0.0f, fFadeAlpha });
+			stCinematicOverlay_.Update();
+		}
+
+
+		void InGameScene::UpdateIntroCamera()
+		{
+			/* ステージは -Z 方向へ伸び、セーフルームの入口も通路側の +Z を向いている。*/
+			const Vector3 vFlyoverStart = vPlayerStartPos_ + Vector3(0.0f, 2800.0f, 1100.0f);
+			const Vector3 vFlyoverTarget = vPlayerStartPos_ + Vector3(0.0f, 100.0f, -1400.0f);
+			/* 高さ約 2060 の格納庫を越えてから降り始める。*/
+			const Vector3 vApproachStart = vSafeRoomPos_ + Vector3(0.0f, 2450.0f, 4400.0f);
+			const Vector3 vApproachTarget = vSafeRoomPos_ + Vector3(0.0f, fSafeRoomMarkerHeight_, 2600.0f);
+			const Vector3 vRoomCamera = vSafeRoomPos_ + Vector3(0.0f, 245.0f, 370.0f);
+			const Vector3 vBeacon = vSafeRoomPos_ + Vector3(0.0f, fSafeRoomMarkerHeight_, 0.0f);
+			Vector3 vPosition;
+			Vector3 vTarget;
+			if (fPhaseTime_ < fIntroFlyoverTime_)
+			{
+				const float fTravel = SmoothStep(fPhaseTime_ / fIntroFlyoverTime_);
+				vPosition.Lerp(fTravel, vFlyoverStart, vApproachStart);
+				vPosition.y += 1500.0f * 4.0f * fTravel * (1.0f - fTravel);
+				vTarget.Lerp(fTravel, vFlyoverTarget, vApproachTarget);
+			}
+			else
+			{
+				/* 先に高さを落として、屋根の下の入口を通り、室内の目印へ寄る。*/
+				const float fApproach = SmoothStep((fPhaseTime_ - fIntroFlyoverTime_) / (fIntroTravelTime_ - fIntroFlyoverTime_));
+				vPosition.Lerp(fApproach, vApproachStart, vRoomCamera);
+				vPosition.y = vApproachStart.y + (vRoomCamera.y - vApproachStart.y) * SmoothStep(fApproach * 1.5f);
+				vTarget.Lerp(fApproach, vApproachTarget, vBeacon);
+				stSafeRoomModel_.SetRimLight(1.2f * fApproach, 2.0f, vBeaconLightColor_);
+			}
+
+			g_camera3D->SetPosition(vPosition);
+			g_camera3D->SetTarget(vTarget);
+			g_camera3D->SetUp(Vector3::AxisY);
+			g_camera3D->Update();
+		}
+
+
+		void InGameScene::BeginEnding(bool bWon)
+		{
+			pGameFlow_->SetMatchWon(bWon);
+			pGameFlow_->SetMatchRecord(iKillCount_, fPlayTime_);
+
+			enPhase_ = bWon ? EnPhase::Cleared : EnPhase::Died;
+			fPhaseTime_ = 0.0f;
+			nsSystem::SetCinematicActive(true);
+
+			vEndingCameraStart_ = g_camera3D->GetPosition();
+			vEndingTargetStart_ = g_camera3D->GetTarget();
+			SetCenteredCaption(stCinematicCaption_, bWon ? L"セーフルーム到達" : L"死亡", 2.0f, fEndingCaptionY_);
+			PlayCinematicSound(bWon ? enSoundKind_GameClear : enSoundKind_GameOver);
+			UpdateEnding(0.0f);
+		}
+
+
+		void InGameScene::UpdateEnding(float fDeltaTime)
+		{
+			fPhaseTime_ += fDeltaTime;
+			const bool bWon = enPhase_ == EnPhase::Cleared;
+			const float fMove = SmoothStep(fPhaseTime_ / (bWon ? 0.55f : 0.7f));
+			const Vector3 vStartLook = vEndingTargetStart_ - vEndingCameraStart_;
+			const float fStartYaw = std::atan2(vStartLook.x, vStartLook.z);
+			const float fStartPitch = std::atan2(vStartLook.y, std::hypot(vStartLook.x, vStartLook.z));
+			float fYaw = fStartYaw;
+			float fPitch = fStartPitch;
+			float fRoll = 0.0f;
+			Vector3 vCameraPos = vEndingCameraStart_;
+
+			if (bWon)
+			{
+				/* 後ろ向きで到達しても、短い向きへ回って目印を見る。*/
+				const Vector3 vToBeacon = vSafeRoomPos_ + Vector3(0.0f, fSafeRoomMarkerHeight_, 0.0f) - vCameraPos;
+				const float fBeaconDistance = std::hypot(vToBeacon.x, vToBeacon.z);
+				if (fBeaconDistance > 1.0f)
+				{
+					const float fBeaconYaw = std::atan2(vToBeacon.x, vToBeacon.z);
+					fYaw += std::remainder(fBeaconYaw - fStartYaw, Math::DegToRad(360.0f)) * fMove;
+					fPitch += (std::atan2(vToBeacon.y, fBeaconDistance) - fStartPitch) * fMove;
+				}
+				stSafeRoomModel_.SetRimLight(2.0f + fMove, 2.0f, vBeaconLightColor_);
+			}
+			else
+			{
+				const float fGroundViewHeight = pPlayer_->GetPosition().y + 26.0f;
+				vCameraPos.y += ((std::min)(vEndingCameraStart_.y, fGroundViewHeight) - vEndingCameraStart_.y) * fMove;
+				fPitch += (Math::DegToRad(-20.0f) - fStartPitch) * fMove;
+				fRoll = Math::DegToRad(38.0f) * fMove;
+			}
+
+			const float fFlat = std::cos(fPitch);
+			const Vector3 vLook = { std::sin(fYaw) * fFlat, std::sin(fPitch), std::cos(fYaw) * fFlat };
+			g_camera3D->SetPosition(vCameraPos);
+			g_camera3D->SetTarget(vCameraPos + vLook * 100.0f);
+			g_camera3D->SetUp(MakeCameraUp(vLook, fRoll));
+			g_camera3D->Update();
+
+			const float fFadeStart = bWon ? 1.15f : 0.6f;
+			const float fBlack = SmoothStep((fPhaseTime_ - fFadeStart) / (fEndingTime_ - fFadeStart));
+			const float fTextAlpha = SmoothStep((fPhaseTime_ - 0.15f) / 0.3f)
+				* (1.0f - SmoothStep((fPhaseTime_ - 1.45f) / (fEndingTime_ - 1.45f)));
+			if (bWon && fPhaseTime_ < 0.45f)
+			{
+				const float fFlash = 0.22f * (1.0f - SmoothStep(fPhaseTime_ / 0.45f));
+				stCinematicOverlay_.SetMulColor({ 1.0f, 0.82f, 0.5f, fFlash });
+			}
+			else
+			{
+				stCinematicOverlay_.SetMulColor({ 0.0f, 0.0f, 0.0f, fBlack });
+			}
+			stCinematicOverlay_.Update();
+			stCinematicCaption_.SetColor(bWon ? Vector4(1.0f, 0.85f, 0.47f, fTextAlpha)
+				: Vector4(1.0f, 0.32f, 0.29f, fTextAlpha));
+
+			if (fPhaseTime_ >= fEndingTime_)
+				pGameFlow_->ChangeScene(EnSceneID::Result);
+		}
+
+
+		void InGameScene::PlayCinematicSound(int iSoundKind)
+		{
+			if (g_soundEngine == nullptr || !g_soundEngine->GetWaveFileBank().FindWaveFile(iSoundKind))
+				return;
+
+			DeleteGO(pCinematicSound_);
+			pCinematicSound_ = NewGO<SoundSource>(0);
+			pCinematicSound_->Init(iSoundKind);
+			pCinematicSound_->SetVolume(g_soundEngine->GetSeVolume());
+			pCinematicSound_->Play(false);
 		}
 
 
@@ -437,14 +666,15 @@ namespace nsApp
 				return;
 
 			/* --- センサ: 状況をイベントとして発行する(各種一度だけ) --- */
-			if (pEventBus_ != nullptr)
+			if (pEventBus_ != nullptr && !nsSystem::IsGamePaused())
 			{
-				/* セーフルーム到達(高さ無視の水平距離)。*/
+				/* セーフルームの床の高さまで考慮して到達を判定する。*/
 				if (!bReachPublished_)
 				{
 					Vector3 vToGoal = vSafeRoomPos_ - pPlayer_->GetPosition();
+					const bool bAtRoomHeight = std::abs(vToGoal.y) <= fSafeRoomHeightTolerance_;
 					vToGoal.y = 0.0f;
-					if (vToGoal.Length() <= fSafeRoomRadius_)
+					if (bAtRoomHeight && vToGoal.Length() <= fSafeRoomRadius_)
 					{
 						pEventBus_->Publish({ nsEvent::EnGameEvent::PlayerReachedSafeRoom });
 						bReachPublished_ = true;
@@ -457,14 +687,8 @@ namespace nsApp
 				 */
 			}
 
-			/* --- 橋渡し: 勝敗管理が決着していればリザルトへ遷移予約する --- */
-			if (!bResultRequested_ && pGameRule_ != nullptr && pGameRule_->IsOver() && pGameFlow_ != nullptr)
-			{
-				pGameFlow_->SetMatchWon(pGameRule_->IsWin());
-				pGameFlow_->SetMatchRecord(iKillCount_, fPlayTime_);
-				pGameFlow_->ChangeScene(EnSceneID::Result);
-				bResultRequested_ = true;
-			}
+			if (pGameRule_ != nullptr && pGameRule_->IsOver() && pGameFlow_ != nullptr)
+				BeginEnding(pGameRule_->IsWin());
 		}
 
 		void InGameScene::CreatePlayer()
@@ -474,8 +698,11 @@ namespace nsApp
 			if (pPlayer_ == nullptr)
 				pPlayer_ = NewGO<nsActor::Player>(0, "player");
 
-			/* プレイヤーの位置を開始位置にする。*/
+			/* 開始地点から奥へ向いた状態にして、演出のあとそのまま前進できるようにする。*/
 			pPlayer_->SetPosition(vPlayerStartPos_);
+			const Vector3 vToSafeRoom = vSafeRoomPos_ - vPlayerStartPos_;
+			const float fStartYaw = std::atan2(vToSafeRoom.x, vToSafeRoom.z);
+			pPlayer_->AddCameraYaw(fStartYaw - pPlayer_->GetCameraYaw());
 		}
 
 

@@ -8,11 +8,22 @@ namespace nsApp
 		namespace
 		{
 			bool s_bPaused = false;	//! 現在ポーズ中か。
+			bool s_bCinematicActive = false;
 		}
 
 		bool IsGamePaused()
 		{
-			return s_bPaused;
+			return s_bPaused || s_bCinematicActive;
+		}
+
+		bool IsCinematicActive()
+		{
+			return s_bCinematicActive;
+		}
+
+		void SetCinematicActive(bool bActive)
+		{
+			s_bCinematicActive = bActive;
 		}
 
 		void SetGamePaused(bool bPaused)

@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "BilePuddle.h"
 #include "Src/System/GamePause.h"
+#include <algorithm>
 
 namespace
 {
@@ -20,6 +21,15 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		BilePuddle::~BilePuddle()
+		{
+			/* 寿命切れだけでなく、シーン終了で破棄された床も上限管理から外す。*/
+			const auto it = std::find(g_activePuddles.begin(), g_activePuddles.end(), this);
+			if (it != g_activePuddles.end())
+				g_activePuddles.erase(it);
+		}
+
+
 		void BilePuddle::Setup(const Vector3& pos, ICharacter* victim)
 		{
 			/* 着地点と対象を覚える。*/
@@ -70,7 +80,7 @@ namespace nsApp
 			lifeTimer_ += deltaTime_;
 			if (lifeTimer_ >= LIFE_TIME)
 			{
-				Expire();
+				DeleteGO(this);
 				return;
 			}
 
@@ -139,23 +149,6 @@ namespace nsApp
 			modelRender_.SetPosition(position_);
 			modelRender_.SetScale(scale_);
 			modelRender_.Update();
-		}
-
-
-		void BilePuddle::Expire()
-		{
-			/* 生存リストから自分を外す。*/
-			for (auto it = g_activePuddles.begin(); it != g_activePuddles.end(); ++it)
-			{
-				if (*it == this)
-				{
-					g_activePuddles.erase(it);
-					break;
-				}
-			}
-
-			/* 自分を消す。*/
-			DeleteGO(this);
 		}
 	}
 }
