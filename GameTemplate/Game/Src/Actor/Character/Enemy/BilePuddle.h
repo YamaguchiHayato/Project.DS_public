@@ -17,7 +17,7 @@ namespace nsApp
 		public:
 			/* コンストラクタとデストラクタ。*/
 			BilePuddle() = default;
-			virtual ~BilePuddle() = default;
+			~BilePuddle() override;
 
 
 		public:
@@ -63,12 +63,6 @@ namespace nsApp
 			 * @brief モデルの位置と拡縮を反映する。
 			 */
 			void ApplyModelTransform();
-
-			/**
-			 * @brief 生存リストから外して消す。
-			 */
-			void Expire();
-
 
 		private:
 			ModelRender modelRender_; //! 床のモデル。

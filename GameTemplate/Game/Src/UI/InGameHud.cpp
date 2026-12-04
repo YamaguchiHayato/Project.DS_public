@@ -536,6 +536,9 @@ namespace nsApp
 
 		void InGameHud::Render(RenderContext& rc)
 		{
+			if (nsSystem::IsCinematicActive())
+				return;
+
 			/* 幕を最初に描いて、他のUIはその上に重ねる。*/
 			stDamageOverlay_.Draw(rc);
 			stGrayOverlay_.Draw(rc);

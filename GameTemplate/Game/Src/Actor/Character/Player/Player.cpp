@@ -257,6 +257,9 @@ namespace nsApp
 
 		void Player::Render(RenderContext& rc)
 		{
+			if (nsSystem::IsCinematicActive())
+				return;
+
 			/* モデルを描画する。*/
 			systems_.Render(rc);
 		}

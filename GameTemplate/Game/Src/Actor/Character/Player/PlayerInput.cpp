@@ -90,18 +90,20 @@ namespace nsApp
 			if (g_hWnd == nullptr || GetForegroundWindow() != g_hWnd)
 				return;
 
-			/* 初回にカーソルを非表示にする。*/
-			if (!bCursorLocked_)
-			{
-				ShowCursor(FALSE);
-				bCursorLocked_ = true;
-			}
-
 			/* クライアント領域の中央のスクリーン座標を求める。*/
 			RECT rc;
 			GetClientRect(g_hWnd, &rc);
 			POINT center = { (rc.right - rc.left) / 2, (rc.bottom - rc.top) / 2 };
 			ClientToScreen(g_hWnd, &center);
+
+			/* 操作を受け取る最初のフレームは、カーソルを中央に置いてから視点移動を始める。*/
+			if (!bCursorLocked_)
+			{
+				ShowCursor(FALSE);
+				bCursorLocked_ = true;
+				SetCursorPos(center.x, center.y);
+				return;
+			}
 
 			/* 現在のカーソル位置と中央との横方向の差分を取る。*/
 			POINT cursor;

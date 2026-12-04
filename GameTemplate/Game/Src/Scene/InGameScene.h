@@ -56,6 +56,20 @@ namespace nsApp
 
 
 		private:
+			enum class EnPhase
+			{
+				Intro,
+				Playing,
+				Cleared,
+				Died,
+			};
+
+			void UpdateIntro(float fDeltaTime);
+			void UpdateIntroCamera();
+			void BeginEnding(bool bWon);
+			void UpdateEnding(float fDeltaTime);
+			void PlayCinematicSound(int iSoundKind);
+
 			/**
 			 * @brief カメラのニア・ファーを設定する。
 			 */
@@ -73,8 +87,7 @@ namespace nsApp
 			void UpdateViewModeSwitch();
 
 			/**
-			 * @brief 状況をイベント発行し、勝敗管理(ResolveGameWinner)の決着を見てリザルトへ橋渡しする。
-			 * @details センサ(到達/死亡)→EventBus発行→GameRuleが勝敗確定→ここでシーン遷移を予約。
+			 * @brief セーフルーム到達を通知し、勝敗が確定したら決着演出を始める。
 			 */
 			void UpdateResultJudge();
 
@@ -107,10 +120,17 @@ namespace nsApp
 			PhysicsStaticObject stGroundCollider_;		//! 地面の静的コライダ(キャラクターが接地・衝突するために必要)。
 			nsDirector::EnemyDirector* pEnemyDirector_ = nullptr;	//! 敵の湧き係。CommonEnemy を時間・上限で湧かせる。
 
-			Vector3 vSafeRoomPos_ = { 0.0f, 0.0f, 1500.0f };	//! セーフルーム(ゴール)の中心位置。
+			Vector3 vSafeRoomPos_ = { -185.0f, -123.0f, -65000.0f };	//! 最後の格納庫の奥にある小部屋の床。
 			float fSafeRoomRadius_ = 150.0f;	//! セーフルーム到達判定の半径(水平)。
 			ModelRender stSafeRoomModel_;			//! ゴールの目印。
-			bool bResultRequested_ = false;	//! リザルト遷移を予約済みか(多重予約防止)。
+			EnPhase enPhase_ = EnPhase::Intro;
+			float fPhaseTime_ = 0.0f;
+			Vector3 vEndingCameraStart_ = Vector3::Zero;
+			Vector3 vEndingTargetStart_ = Vector3::Zero;
+			SpriteRender stCinematicOverlay_;
+			FontRender stCinematicCaption_;
+			FontRender stSkipHint_;
+			SoundSource* pCinematicSound_ = nullptr;
 
 			nsEvent::EventBus* pEventBus_ = nullptr;		//! イベントバス(発行/購読の仲介)。
 			nsRule::ResolveGameWinner* pGameRule_ = nullptr;		//! 勝敗管理(バスを購読)。

@@ -3,6 +3,7 @@
 #include "Src/Scene/GameFlow.h"
 #include "Src/System/JobSystem/JobQueue.h"
 #include "Src/System/LoadingLog.h"
+#include "Src/System/GamePause.h"
 #include "Src/Build/InGameLoader.h"
 #include "Src/Actor/Stage/Stage.h"
 
@@ -95,6 +96,9 @@ namespace nsApp
 	{
 		bool LoadingScene::Start()
 		{
+			/* ロード中に生成するプレイヤーも、開始演出が終わるまで止める。*/
+			nsSystem::SetCinematicActive(true);
+
 			/* どのくらい読み込めばいいのか調べる。*/
 			nsSystem::nsLoading::InGameLoader::GetAsset().ResetProgress();
 			nsSystem::nsLoading::InGameLoader::GetAsset().Start();
@@ -115,10 +119,7 @@ namespace nsApp
 			isFinished_ = false;
 			ApplyProgressVisual(0.0f);
 
-			/* InGameLoader の初期化。*/
 			nsSystem::nsLog::LoadingLog::Push("loading start");
-			nsSystem::nsLoading::InGameLoader::GetAsset().ResetProgress();
-			nsSystem::nsLoading::InGameLoader::GetAsset().Start();
 			return true;
 		}
 
