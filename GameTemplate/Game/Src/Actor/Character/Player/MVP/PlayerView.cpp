@@ -1,7 +1,10 @@
 #include "stdafx.h"
+#include "Src/Data/WeaponStatusTable.h"
+#include "Weapon.h"
 #include "Src/Actor/Character/Player/MVP/PlayerView.h"
 #include "Src/Actor/Character/Player/Player.h"
 #include "Src/System/ModelBounds.h"
+
 
 namespace
 {
@@ -73,21 +76,10 @@ namespace nsApp
 
 		void PlayerView::BindModels(const nsData::PlayerStatus& status, const Vector3& vPosition)
 		{
+			/* 二度読みすると壊れるので、済みなら何もしない。*/
 			if (isModelsBound_)
 				return;
 
-			/* ここは今の Init と同じ：Initialize → LoadAnimation → LoadCharacterModel →
-			   スケール／ボーン検索 → viewModel_.Bind / viewModel_.Init */
-
-			/* 初期武器2種の tkm も先に Init する（パスは WeaponStatusTable から）。*/
-			/* Handgun / AssaultRifle の modelPath で weaponModels_[i].Init(...) */
-
-			isModelsBound_ = true;
-		}
-
-
-		void PlayerView::Init(const nsData::PlayerStatus& stStatus, const Vector3& vPosition)
-		{
 			/* 扱うモデルの種類をセットする。*/
 			animation_.Initialize(CharacterModelType::Survivor);
 			/* アニメーションをロードする。*/
@@ -102,24 +94,24 @@ namespace nsApp
 			 * 一人称では体を描かないので今まで見えていなかったが、三人称では他プレイヤーに見える。
 			 * 敵や地面と大きさが揃わない場合は player.json の bodyModelScale で合わせる。
 			 */
-			bodyModelScale_ = stStatus.fBodyModelScale_;
+			bodyModelScale_ = status.fBodyModelScale_;
 			model_.SetCharacterScale(Vector3(bodyModelScale_, bodyModelScale_, bodyModelScale_));
 
 			/* 実際の表示サイズを測っておく(三人称カメラの寄り引きに使う)。*/
-			CalcBodyModelSize(stStatus);
+			CalcBodyModelSize(status);
 			model_.Update();
 
 			/*
 			 * 三人称で銃を持たせるボーンを探しておく(毎フレーム名前で探さないため)。
 			 * 名前は player.json の handBoneName。見つからなければ -1 になり、銃は腰のあたりへ置かれる。
 			 */
-			rightHandBoneId_ = FindHandBoneId(stStatus.sHandBoneName_);
+			rightHandBoneId_ = FindHandBoneId(status.sHandBoneName_);
 
 			/*
 			 * 二丁持ちの左手ぶんも同じように引いておく。名前は player.json の leftHandBoneName。
 			 * 見つからなければ -1 になり、三人称では右手の1丁だけになる。
 			 */
-			leftHandBoneId_ = FindHandBoneId(stStatus.sLeftHandBoneName_);
+			leftHandBoneId_ = FindHandBoneId(status.sLeftHandBoneName_);
 
 			/*
 			 * 一人称で見える腕(MMDモデル)を読み込む。銃はこの腕の手に持たせる。
@@ -127,6 +119,46 @@ namespace nsApp
 			 */
 			viewModel_.Bind(pPlayer_);
 			viewModel_.Init();
+
+			/*
+			 * 初期所持の Handgun / AssaultRifle の見た目だけ先に読む。
+			 * Weapon インスタンスは Start で後から足す。再 Init は壊れるのでフラグで一度きり。
+			 */
+			{
+				const int handgun = static_cast<int>(nsWeapon::EnWeaponType::Handgun);
+				const int rifle = static_cast<int>(nsWeapon::EnWeaponType::AssaultRifle);
+				const char* handgunPath = nsData::WeaponStatusTable::Get(nsWeapon::EnWeaponType::Handgun).pModelPath_;
+				const char* riflePath = nsData::WeaponStatusTable::Get(nsWeapon::EnWeaponType::AssaultRifle).pModelPath_;
+
+				if (handgunPath != nullptr && !weaponModelLoaded_[handgun])
+				{
+					weaponModels_[handgun].Init(handgunPath, nullptr, 0, enModelUpAxisZ);
+					weaponModelLoaded_[handgun] = true;
+					CalcWeaponModelFit(handgun);
+				}
+				if (riflePath != nullptr && !weaponModelLoaded_[rifle])
+				{
+					weaponModels_[rifle].Init(riflePath, nullptr, 0, enModelUpAxisZ);
+					weaponModelLoaded_[rifle] = true;
+					CalcWeaponModelFit(rifle);
+				}
+			}
+
+			isModelsBound_ = true;
+		}
+
+
+		void PlayerView::Init(const nsData::PlayerStatus& stStatus, const Vector3& vPosition)
+		{
+			/* Loading 経由で BindModels 済みなら、ここで二度読みしない。*/
+			if (isModelsBound_)
+			{
+				model_.SetPosition(vPosition);
+				return;
+			}
+
+			/* 直 InGame 起動など、Loading を通っていないときのフォールバック。*/
+			BindModels(stStatus, vPosition);
 		}
 
 

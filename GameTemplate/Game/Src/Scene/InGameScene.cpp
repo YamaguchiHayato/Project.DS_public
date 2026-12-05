@@ -17,6 +17,7 @@
 #include "Src/InputObserver.h"
 #include "Src/UI/Pause/PauseUI.h"
 #include "Src/Sound/Types.h"
+#include "Src/Build/InGameLoader.h"
 #include "GraphicsSetting.h" //! 別ソリューション。
 #include <algorithm>
 #include <cmath>
@@ -255,7 +256,8 @@ namespace nsApp
 
 
 			/* ステージ全体へ銃と物資を撒く。床に合わせるレイを使うので、ステージの当たり判定を登録した後に呼ぶ。*/
-			SpawnPickups();
+			if (!nsSystem::nsLoading::InGameLoader::GetAsset().IsPickupsSpawned())
+				SpawnPickups();
 
 			/* プレイヤーを生成する。*/
 			CreatePlayer();
@@ -280,6 +282,7 @@ namespace nsApp
 
 		void InGameScene::Update()
 		{
+			/* フレーム時間を取得する。*/
 			const float fDeltaTime = g_gameTime->GetFrameDeltaTime();
 			if (enPhase_ == EnPhase::Intro)
 			{

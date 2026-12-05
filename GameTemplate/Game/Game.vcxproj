@@ -237,6 +237,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Src\UI\Title\ScreenShatterUI.cpp" />
     <ClCompile Include="Src\Scene\ShaderPreloadScene.cpp" />
     <ClCompile Include="Src\UI\Logo\ShaderPreloadUI.cpp" />
     <ClCompile Include="Src\System\ShaderCompile\ShaderCompileRunner.cpp" />
@@ -395,6 +396,7 @@
     <ClCompile Include="Tracer.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Src\UI\Title\ScreenShatterUI.h" />
     <ClInclude Include="Src\Scene\ShaderPreloadScene.h" />
     <ClInclude Include="Src\UI\Logo\ShaderPreloadUI.h" />
     <ClInclude Include="Src\System\ShaderCompile\ShaderCompileRunner.h" />

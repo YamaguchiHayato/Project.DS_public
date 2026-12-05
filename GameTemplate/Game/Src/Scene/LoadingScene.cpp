@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "LoadingScene.h"
+#include <algorithm>
 #include "Src/Scene/GameFlow.h"
 #include "Src/System/JobSystem/JobQueue.h"
 #include "Src/System/LoadingLog.h"
@@ -20,6 +21,7 @@ namespace
 	/* 画面中央が原点で、上が +Y。*/
 	const float SCREEN_WIDTH = 1920.0f;										//! 幕の幅(画面いっぱい)。
 	const float SCREEN_HEIGHT = 1080.0f;									//! 幕の高さ。
+	const float MAX_DELTA_TIME = 0.05f;										//! 重いフレーム直後にメーターがワープするのを防ぐ上限(秒)。
 
 	/* 銃を先に定義してから、バー右端を決める。*/
 	const float GUN_SIZE = 280.0f;											//! 銃の一辺(正方形表示。loading.png は 736x736)。
@@ -62,13 +64,10 @@ namespace
 	const Vector4 PERCENT_COLOR = { 0.9f, 0.92f, 0.95f, 1.0f };				//! 数値。
 
 	const float MIN_DISPLAY_SECONDS = 0.5f;									//! 一瞬で消える表示を防ぐ最短時間(秒)。
-	const float PROGRESS_FOLLOW_SPEED = 8.0f;								//! 表示進捗が実進捗へ寄る速さ。
-
-	/* 見積もり進捗の節目(本物の GetProgress が無い間の仮)。*/
-	const float PROGRESS_STARTED = 0.12f;									//! ロード開始直後。
-	const float PROGRESS_STAGE_CREATED = 0.45f;								//! Stage 生成済み。
-	const float PROGRESS_STAGE_BOUND = 0.72f;								//! Stage::Bind 済み。
-	const float PROGRESS_JOBS_IDLE = 0.88f;									//! ジョブが空になったとき。
+	const float REVEAL_HOLD_SECONDS = 0.35f;								//! ChangeScene直後は黒のまま置き、Startスパイクを隠す時間(秒)。
+	const float FADE_IN_SECONDS = 0.35f;									//! 黒待ちのあと、黒幕を開ける時間(秒)。
+	const float FADE_OUT_SECONDS = 0.25f;									//! 100%到達後の暗転所要時間(秒)。
+	const float PROGRESS_FOLLOW_SPEED = 2.0f;								//! 表示進捗が実進捗へ寄る速さ（視認後だけ使う）。
 
 	const Vector2 PIVOT_CENTER = { 0.5f, 0.5f };							//! スプライト中央。
 	const Vector2 PIVOT_LEFT_CENTER = { 0.0f, 0.5f };						//! 左中心(左から伸ばす用)。
@@ -99,25 +98,33 @@ namespace nsApp
 			/* ロード中に生成するプレイヤーも、開始演出が終わるまで止める。*/
 			nsSystem::SetCinematicActive(true);
 
-			/* どのくらい読み込めばいいのか調べる。*/
-			nsSystem::nsLoading::InGameLoader::GetAsset().ResetProgress();
-			nsSystem::nsLoading::InGameLoader::GetAsset().Start();
+			/* タイトル演出中に先行スタートしていなければ、ここで読み込みを始める。*/
+			nsSystem::nsLoading::InGameLoader& loader = nsSystem::nsLoading::InGameLoader::GetAsset();
+			if (!loader.IsStarted())
+			{
+				loader.ResetProgress();
+				loader.Start();
+			}
 
-			/* Start 直後の未完了読み込み作業の総数を覚えておく。*/
-			totalJobsAtStart_ = nsJob::JobQueue::GetInstance().GetActiveJobCount();
-			if (totalJobsAtStart_ < 1)
-				totalJobsAtStart_ = 1;	
-
-			/* 見た目の初期化。*/
+			/* 見た目の初期化（このフレームは黒幕の裏。固まりはREVEAL_HOLDで隠す）。*/
 			InitBackdrop();
 			InitGunMotif();
 			InitProgressBar();
+			InitFadeCurtain();
 
-			/* 進捗の初期化。*/
+			/*
+			 * 裏でファイルが進んでいても、見た目は0%から始める。
+			 * 「開けたらもう半分」に見えないようにする。
+			 */
 			displayProgress_ = 0.0f;
 			elapsed_ = 0.0f;
+			fadeElapsed_ = 0.0f;
+			fadeAlpha_ = 1.0f;
+			isFadingOut_ = false;
 			isFinished_ = false;
-			ApplyProgressVisual(0.0f);
+			isRevealStarted_ = false;
+			ApplyProgressVisual(displayProgress_);
+			UpdateFadeCurtain();
 
 			nsSystem::nsLog::LoadingLog::Push("loading start");
 			return true;
@@ -126,15 +133,34 @@ namespace nsApp
 
 		void LoadingScene::Update()
 		{
-			/* 経過時間を進める。*/
-			elapsed_ += g_gameTime->GetFrameDeltaTime();
+			if (isFinished_)
+				return;
 
-			/* ステージ Bind のタイミングなどを進める。*/
-			nsSystem::nsLoading::InGameLoader::GetAsset().Update();
+			/* 経過時間を進める(重いフレーム直後のワープを防ぐため上限をかける)。*/
+			const float dt = (std::min)(g_gameTime->GetFrameDeltaTime(), MAX_DELTA_TIME);
+			elapsed_ += dt;
+
+			/* 黒待ちが終わったらフェードイン開始フラグを立てる。*/
+			if (!isRevealStarted_ && elapsed_ >= REVEAL_HOLD_SECONDS)
+				isRevealStarted_ = true;
+
+			/*
+			 * 画面が見えてから重い Main 構築を始める。
+			 * 黒待ち＋フェードインのあいだは loader.Update しない（Workerのファイル読みは継続可）。
+			 */
+			const float revealElapsed = elapsed_ - REVEAL_HOLD_SECONDS;
+			const bool canBuildHeavy = isRevealStarted_ && revealElapsed >= FADE_IN_SECONDS;
+			if (canBuildHeavy)
+				nsSystem::nsLoading::InGameLoader::GetAsset().Update();
+
+			/* 完了後の暗転中ならフェード経過時間を進める。*/
+			if (isFadingOut_)
+				fadeElapsed_ += dt;
 
 			/* 見た目の進捗を実進捗に寄せる。*/
-			UpdateDisplayProgress();
-			UpdateSweepEffect();
+			UpdateDisplayProgress(dt);
+			UpdateSweepEffect(dt);
+			UpdateFadeCurtain();
 			TryFinishLoading();
 		}
 
@@ -152,6 +178,10 @@ namespace nsApp
 			barBack_.Draw(rc);
 			barFill_.Draw(rc);
 			percentText_.Draw(rc);
+
+			/* 開始時・完了時の暗転幕を最前面に描く。*/
+			if (fadeAlpha_ > 0.001f)
+				fadeCurtain_.Draw(rc);
 		}
 
 
@@ -185,7 +215,7 @@ namespace nsApp
 			glowInner_.Update();
 
 			/* 外側の光。穴の中心に重ねる。*/
-		    /* スイープ用。左から右へ伸びるので左中心ピボット。*/
+			/* スイープ用。左から右へ伸びるので左中心ピボット。*/
 			glowOuter_.Init(GLOW_OUTER_PATH, CIRCLE_SIZE, CIRCLE_SIZE);
 			glowOuter_.SetPivot(PIVOT_LEFT_CENTER);
 			glowOuter_.SetPosition({ holePos.x - CIRCLE_SIZE * 0.5f, holePos.y, 0.0f });
@@ -249,21 +279,67 @@ namespace nsApp
 		}
 
 
-		void LoadingScene::UpdateDisplayProgress()
+		void LoadingScene::InitFadeCurtain()
 		{
-			const float target = EstimateProgress();
-			const float dt = g_gameTime->GetFrameDeltaTime();
+			/* 画面全体を覆う黒幕。タイトル暗転からの引き継ぎ用に最初は不透明から始める。*/
+			fadeCurtain_.Init(BACKDROP_SPRITE_PATH, SCREEN_WIDTH, SCREEN_HEIGHT);
+			fadeCurtain_.SetPosition(Vector3::Zero);
+			fadeCurtain_.SetMulColor({ 0.0f, 0.0f, 0.0f, 1.0f });
+			fadeCurtain_.Update();
+		}
+
+
+		void LoadingScene::UpdateDisplayProgress(float dt)
+		{
+			/*
+			 * 黒幕が開くまでは表示を0のままにする。
+			 * 開けてから実進捗へゆっくり寄せる（ジャンプを目立たなくする）。
+			 */
+			const float revealElapsed = elapsed_ - REVEAL_HOLD_SECONDS;
+			const bool canShowProgress = isRevealStarted_ && revealElapsed >= 0.0f;
+			if (!canShowProgress)
+			{
+				displayProgress_ = 0.0f;
+				ApplyProgressVisual(displayProgress_);
+				return;
+			}
+
+			/* 実進捗に寄せる。暗転中は強制的に満タン表示。*/
+			const float target = isFadingOut_ ? 1.0f : nsSystem::nsLoading::InGameLoader::GetAsset().GetProgress();
 			const float follow = Clamp01(PROGRESS_FOLLOW_SPEED * dt);
 			displayProgress_ += (target - displayProgress_) * follow;
 			ApplyProgressVisual(displayProgress_);
 		}
 
 
-		void LoadingScene::UpdateSweepEffect()
+		void LoadingScene::UpdateSweepEffect(float dt)
 		{
 			/* 穴中心に固定。移動・回転・変形は sweepT がシェーダー内でやる。*/
 			sweepLight_.SetPosition(GetHolePosition());
-			sweepLight_.Update(g_gameTime->GetFrameDeltaTime());
+			sweepLight_.Update(dt);
+		}
+
+
+		void LoadingScene::UpdateFadeCurtain()
+		{
+			/* 完了後は暗転へ向かう。開始時は黒待ちのあとで明ける。*/
+			if (isFadingOut_)
+				fadeAlpha_ = Clamp01(fadeElapsed_ / FADE_OUT_SECONDS);
+			else if (!isRevealStarted_)
+				fadeAlpha_ = 1.0f;
+			else
+			{
+				const float revealElapsed = elapsed_ - REVEAL_HOLD_SECONDS;
+				fadeAlpha_ = 1.0f - Clamp01(revealElapsed / FADE_IN_SECONDS);
+			}
+
+			fadeCurtain_.SetMulColor({ 0.0f, 0.0f, 0.0f, fadeAlpha_ });
+			fadeCurtain_.Update();
+
+			/* FontRender は SpriteRender より手前に描かれるため、黒幕に合わせて文字もフェードさせる。*/
+			const float textAlpha = 1.0f - fadeAlpha_;
+			kanji_.SetColor({ KANJI_COLOR.x, KANJI_COLOR.y, KANJI_COLOR.z, KANJI_COLOR.w * textAlpha });
+			percentText_.SetColor({ PERCENT_COLOR.x, PERCENT_COLOR.y, PERCENT_COLOR.z, PERCENT_COLOR.w * textAlpha });
 		}
 
 
@@ -285,39 +361,6 @@ namespace nsApp
 		}
 
 
-		float LoadingScene::EstimateProgress() const
-		{
-			const nsSystem::nsLoading::InGameLoader& loader = nsSystem::nsLoading::InGameLoader::GetAsset();
-
-			/* 必須が終わっていれば満タン。*/
-			if (loader.IsEssetialDone())
-				return 1.0f;
-
-			/* 未完了ジョブの数を調べる。*/
-			const int remain = nsJob::JobQueue::GetInstance().GetActiveJobCount();
-			const float doneRatio = 1.0f - Clamp01(static_cast<float>(remain) / static_cast<float>(totalJobsAtStart_));
-
-			/* 読み込み中は 12%〜72% のあいだで動かす。*/
-			float progress = PROGRESS_STARTED + (PROGRESS_STAGE_BOUND - PROGRESS_STARTED) * doneRatio;
-
-			/* Stage が生成済みなら、進捗を少し上げる。*/
-			const nsActor::Stage* pStage = loader.GetStage();
-			if (pStage != nullptr && progress < PROGRESS_STAGE_CREATED)
-				progress = PROGRESS_STAGE_CREATED;
-
-			/* Stage が Bind 済みなら、進捗を少し上げる。*/
-			if (pStage != nullptr && pStage->IsBinded() && progress < PROGRESS_STAGE_BOUND)
-				progress = PROGRESS_STAGE_BOUND;
-
-			/* ジョブが空になったら、進捗を少し上げる。*/
-			if (remain == 0 && progress < PROGRESS_JOBS_IDLE)
-				progress = PROGRESS_JOBS_IDLE;
-			
-			/* 0〜1 に収める。*/
-			return Clamp01(progress);
-		}
-
-
 		void LoadingScene::TryFinishLoading()
 		{
 			/* まだ表示時間が短い、または切替済みなら何もしない。*/
@@ -328,14 +371,22 @@ namespace nsApp
 			if (!nsSystem::nsLoading::InGameLoader::GetAsset().IsEssetialDone())
 				return;
 
-			/* 見た目の進捗を満タンにして、バーと数値を更新する。*/
-			displayProgress_ = 1.0f;
-			ApplyProgressVisual(1.0);
+			/* 完了到達時にまず満タン表示にしてから、暗転フェードアウトを開始する。*/
+			if (!isFadingOut_)
+			{
+				isFadingOut_ = true;
+				displayProgress_ = 1.0f;
+				ApplyProgressVisual(1.0f);
+				return;
+			}
 
-			/* ここまで来たら、InGame へ切替。*/
-			isFinished_ = true;
-			nsSystem::nsLog::LoadingLog::Push("loading end ...");
-			pGameFlow_->ChangeScene(EnSceneID::InGame);
+			/* 暗転が完了したら、InGame へ切替。*/
+			if (fadeElapsed_ >= FADE_OUT_SECONDS)
+			{
+				isFinished_ = true;
+				nsSystem::nsLog::LoadingLog::Push("loading end ...");
+				pGameFlow_->ChangeScene(EnSceneID::InGame);
+			}
 		}
 
 
@@ -348,9 +399,10 @@ namespace nsApp
 			/* 銃の穴の位置は、銃の中心からのオフセットを回転させて求める。*/
 			Vector3 offset = HOLE_OFFSET;
 			gunRot.Apply(offset);
-			
+
 			/* 銃の中心座標にオフセットを足す。*/
 			return GUN_POS + offset;
 		}
+
 	}
 }
