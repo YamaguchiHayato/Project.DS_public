@@ -502,6 +502,7 @@
     <ClCompile Include="Src\System\ShaderCompile\ShaderCompileRunner.cpp" />
     <ClCompile Include="Src\UI\Logo\ShaderPreloadUI.cpp" />
     <ClCompile Include="Src\Scene\ShaderPreloadScene.cpp" />
+    <ClCompile Include="Src\UI\Title\ScreenShatterUI.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
@@ -945,6 +946,7 @@
     <ClInclude Include="Src\System\ShaderCompile\ShaderCompileRunner.h" />
     <ClInclude Include="Src\UI\Logo\ShaderPreloadUI.h" />
     <ClInclude Include="Src\Scene\ShaderPreloadScene.h" />
+    <ClInclude Include="Src\UI\Title\ScreenShatterUI.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Assets\shader\PMX_PS.hlsl" />

@@ -48,6 +48,22 @@ namespace nsApp
 				return isBuilt_;
 			}
 
+			/**
+			 * @brief いま何ステップ目まで進んだか（0〜総ステップ数）。
+			 */
+			inline int GetBindStepIndex() const
+			{
+				return bindStep_;
+			}
+
+			/**
+			 * @brief BindStep の総数。
+			 */
+			static constexpr int GetBindStepCount()
+			{
+				return 4;
+			}
+
 
 		private:
 			/**

@@ -13,6 +13,7 @@ namespace nsApp
 		 * @date   2026/11/12: 新規作成日。
 		 * @date   2026/11/16: 銃＋円の光＋読＋数値バーの演出に差し替え。
 		 * @date   2026/11/17: InGameLoader の進捗を見積もるように変更。
+		 * @date   2026/12/05: 先行ロードの引き継ぎと、開始時・完了時の暗転フェードを追加。
 		 */
 		class LoadingScene : public IScene
 		{
@@ -46,14 +47,26 @@ namespace nsApp
 			void InitProgressBar();
 
 			/**
-			 * @brief 表示用の進捗を実進捗へ寄せ、見た目を更新する。
+			 * @brief 開始時のフェードインと完了時のフェードアウトに使う黒幕を用意する。
 			 */
-			void UpdateDisplayProgress();
+			void InitFadeCurtain();
+
+			/**
+			 * @brief 表示用の進捗を実進捗へ寄せ、見た目を更新する。
+			 * @param dt 経過時間(秒)。
+			 */
+			void UpdateDisplayProgress(float dt);
 
 			/**
 			 * @brief 一定周期で画像に光を移動させる更新処理。
+			 * @param dt 経過時間(秒)。
 			 */
-			void UpdateSweepEffect();
+			void UpdateSweepEffect(float dt);
+
+			/**
+			 * @brief 開始時の暗転明けと、100%到達後の暗転フェードを更新する。
+			 */
+			void UpdateFadeCurtain();
 
 			/**
 			 * @brief バーと数値だけを進捗に合わせる。円と読は触らない。
@@ -62,12 +75,7 @@ namespace nsApp
 			void ApplyProgressVisual(float progress);
 
 			/**
-			 * @brief InGameLoader から見た目用の進捗(0〜1)を見積もる。
-			 */
-			float EstimateProgress() const;
-
-			/**
-			 * @brief 必須読み込みが終わり、最短表示時間を過ぎたら InGame へ進む。
+			 * @brief 必須読み込みが終わり、最短表示時間と暗転を過ぎたら InGame へ進む。
 			 */
 			void TryFinishLoading();
 
@@ -86,12 +94,16 @@ namespace nsApp
 			SpriteRender glowOuter_;						//! 円の外側の光。
 			SpriteRender barBack_;							//! 進捗バーの背景。
 			SpriteRender barFill_;							//! 進捗バーの塗り。
+			SpriteRender fadeCurtain_;						//! 開始時フェードイン・完了時フェードアウト用の黒幕。
 			FontRender kanji_;								//! 穴の中の「読」。
 			FontRender percentText_;						//! 進捗の数値。
 			float displayProgress_ = 0.0f;					//! 見た目に使う進捗(0〜1)。実進捗へ追従する。
 			float elapsed_ = 0.0f;							//! 画面が出てからの秒数。
+			float fadeElapsed_ = 0.0f;						//! 完了フェード開始からの秒数。
+			float fadeAlpha_ = 1.0f;						//! 黒幕の現在の不透明度(0〜1)。
+			bool isFadingOut_ = false;						//! 100%到達後の暗転フェード中か。
 			bool isFinished_ = false;						//! InGame への切替を予約済みか。
-			int totalJobsAtStart_ = 0;						//! Start 直後の未完了読み込み作業の総数。進捗の分母。
+			bool isRevealStarted_ = false;					//! 黒待ちを終え、フェードインを開始したか。
 		};
 	}
 }

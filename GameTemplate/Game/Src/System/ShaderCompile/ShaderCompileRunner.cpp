@@ -45,6 +45,14 @@ namespace
 		/* インゲームUIゲージ。*/
 		{ "Assets/shader/HPGauge.fx", "VSMain", true },
 		{ "Assets/shader/HPGauge.fx", "PSMain", false },
+
+		/* インゲームUIゲージ。*/
+		{ "Assets/shader/HPGauge.fx", "VSMain", true },
+		{ "Assets/shader/HPGauge.fx", "PSMain", false },
+
+		/* ローディング画面の爪ハイライト（LoadingScene::Start のコンパイルスパイク防止）。*/
+		{ "Assets/shader/Loading/LoadingCircleSweep.fx", "VSMain", true },
+		{ "Assets/shader/Loading/LoadingCircleSweep.fx", "PSMain", false },
 	};
 
 	const int TASK_COUNT = static_cast<int>(sizeof(kTasks) / sizeof(kTasks[0]));	//!< 事前コンパイル総タスク数。
