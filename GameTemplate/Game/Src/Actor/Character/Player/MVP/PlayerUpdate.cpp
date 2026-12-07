@@ -208,7 +208,7 @@ namespace nsApp
 			workStanceTarget_ = pPlayer_->GetPlayerStatus().stHealthRule_.fDownEyeHeight_;
 			if (pPlayer_->GetLifeState() == EnLifeState::Alive)
 			{
-				const bool bLowStance = pPlayer_->IsCrouching() || pPlayer_->GetValpurgis().IsSliding() || pPlayer_->GetValpurgis().IsDodging();
+				const bool bLowStance = pPlayer_->IsCrouching() || pPlayer_->GetValpurgis().IsSliding() || pPlayer_->GetValpurgis().IsDodging(); // 視点を低くする姿勢か。
 				workStanceTarget_ = bLowStance ? pPlayer_->GetPlayerStatus().fCrouchEyeHeight_ : pPlayer_->GetPlayerStatus().fEyeHeight_;
 			}
 
@@ -265,8 +265,8 @@ namespace nsApp
 			pPlayer_->SetCrouching(stIntent.bCrouchPress_);
 
 			/* カメラ相対の移動方向を作る(W=カメラ奥, S=手前, A/D=左右)。*/
-			const bool bHadSprintMomentum = pPlayer_->IsMoving() && pPlayer_->IsSprinting();
-			const bool bMoveInput = stIntent.vMoveAxis_.x != 0.0f || stIntent.vMoveAxis_.z != 0.0f;
+			const bool bHadSprintMomentum = pPlayer_->IsMoving() && pPlayer_->IsSprinting(); // 通常移動更新前に走行していたか。
+			const bool bMoveInput = stIntent.vMoveAxis_.x != 0.0f || stIntent.vMoveAxis_.z != 0.0f; // 集中射撃を解除する移動入力があるか。
 			workMoveDir_ = workCameraForward_ * stIntent.vMoveAxis_.z + workCameraRight_ * stIntent.vMoveAxis_.x;
 			if (bMoveInput)
 				workMoveDir_.Normalize();
@@ -286,13 +286,13 @@ namespace nsApp
 			if (pPlayer_->GetWeaponInventory().GetCurrentWeapon() != nullptr && pPlayer_->GetAdsRate() > 0.0f)
 				workMoveSpeed_ *= 1.0f + (pPlayer_->GetWeaponInventory().GetCurrentWeapon()->GetAdsSpeedRate() - 1.0f) * pPlayer_->GetAdsRate();
 
-			Vector3 velocity = workMoveDir_ * workMoveSpeed_;
+			Vector3 velocity = workMoveDir_ * workMoveSpeed_; // 通常の移動入力で決まる速度。
 			if (pPlayer_->IsValpurgisEquipped())
 			{
-				const auto& status = pPlayer_->GetPlayerStatus();
-				const float sprintBonus = (bHadSprintMomentum || pPlayer_->IsSprinting())
-					? status.fMoveSpeed_ * (std::max)(0.0f, status.fSprintRate_ - 1.0f) * pPlayer_->GetMoveSpeedRate()
-					: 0.0f;
+				const auto& status = pPlayer_->GetPlayerStatus(); // スライドに引き継ぐ走行速度の基礎値。
+				const bool bCarrySprint = bHadSprintMomentum || pPlayer_->IsSprinting(); // 走行速度をスライドに持ち越すか。
+				const float sprintRateBonus = (std::max)(0.0f, status.fSprintRate_ - 1.0f); // 歩行速度に対する走行の増加分。
+				const float sprintBonus = bCarrySprint ? status.fMoveSpeed_ * sprintRateBonus * pPlayer_->GetMoveSpeedRate() : 0.0f; // 走行から引き継ぐ速度。
 				Valpurgis& valpurgis = pPlayer_->GetValpurgis();
 				velocity = valpurgis.Move(*pPlayer_, velocity, workCameraForward_, bMoveInput, sprintBonus, fDeltaTime);
 				if (valpurgis.SlidThisFrame() || valpurgis.IsDodging())

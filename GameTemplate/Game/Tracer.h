@@ -30,6 +30,7 @@ namespace nsApp
 			 * @brief 表示する区間を設定する。NewGOした直後(Startより前)に呼ぶ。
 			 * @param vStart 始点(銃口)。
 			 * @param vEnd   終点(着弾点または最大射程の位置)。
+			 * @param bAwakened 解放中の弾道表示を使うか。
 			 */
 			void Setup(const Vector3& vStart, const Vector3& vEnd, bool bAwakened = false);
 
@@ -38,7 +39,7 @@ namespace nsApp
 			ModelRender stModel_;							//! トレーサーのモデル(細長く伸ばして使う)。
 			Vector3 vStart_ = Vector3::Zero;		//! 始点(銃口)。
 			Vector3 vEnd_ = Vector3::Zero;		//! 終点(着弾点/最大射程)。
-			bool bAwakened_ = false;
+			bool bAwakened_ = false; //! 解放時の弾道表示を使うか。
 			float fLifeTimer_ = 0.0f;					//! 残り表示時間(秒)。
 		};
 	}

@@ -8,86 +8,89 @@
 
 namespace
 {
-	constexpr float TIMER_EPSILON = 0.000001f;
-	constexpr float KILL_FOV_KICK_DURATION = 0.13f;
+	constexpr float TIMER_EPSILON = 0.000001f; // タイマーの丸め誤差を残り時間と見なさないための閾値。
+	constexpr float KILL_FOV_KICK_DURATION = 0.13f; // 解放中の撃破で画角を一時的に広げる時間（秒）。
 
+	//! JSONから読み込む調整値と、欠損時に使う既定値。
 	struct Tuning
 	{
-		float moveSpeedScale = 1.2f;
-		int maxCharges = 4;
-		float slideDuration = 0.25f;
-		float slideDistance = 400.0f;
-		float rechargeTime = 1.5f;
-		float slideCost = 0.04f;
-		float exitSpeedKeep = 0.6f;
-		float carryTime = 0.4f;
-		float slideEndLag = 0.3f;
-		float inputBuffer = 0.08f;
-		float postSlideFocusDuration = 1.2f;
-		float postSlideFireInterval = 0.08f;
-		float postSlideSpreadScale = 0.28f;
-		float postSlideRecoilScale = 0.30f;
-		float dodgeTime = 0.2f;
-		float dodgeDistance = 180.0f;
-		float dodgeHeal = 0.05f;
-		float dodgeCooldown = 0.5f;
-		float miasmaPause = 2.0f;
-		float commonKillCharges = 0.5f;
-		float killRechargeCooldown = 1.0f;
-		float killMiasmaPause = 1.0f;
-		float rearDamageBonus = 0.2f;
-		float rearDot = -0.5f;
-		float hitStop = 0.04f;
-		float slideFovDegrees = 10.0f;
-		float fovBlendRate = 16.0f;
-		float killKnockback = 60.0f;
-		float awakenedKillKnockback = 145.0f;
-		float awakenedKillFovDegrees = 2.2f;
-		Vector3 relicPosition = { -2400.0f, -120.0f, -13200.0f };
-		float relicAuraRadius = 1200.0f;
-		float relicPickupRadius = 200.0f;
-		float relicHoldTime = 1.5f;
-		float baseDrain = 0.02f;
-		float rampStart = 5.0f;
-		float rampPerSecond = 0.01f;
-		float maxDrain = 0.08f;
-		int hpFloor = 1;
-		float graceTime = 30.0f;
-		float miasmaOverlay = 0.14f;
-		float absorbRate = 0.1f;
-		float lowHpThreshold = 0.2f;
-		float lowHpMultiplier = 1.5f;
-		float perHitCap = 10.0f;
-		float perEnemyCap = 15.0f;
-		float perEnemyWindow = 1.0f;
-		bool awakeningEnabled = false;
-		float awakeningOnHit = 0.01f;
-		float awakeningOnKill = 0.10f;
-		float awakeningOnJustDodge = 0.15f;
-		float awakeningDecayRate = 0.05f;
-		float awakeningDecayDelay = 1.0f;
-		float awakeningDuration = 8.0f;
-		float awakeningMoveSpeed = 1.4f;
-		float awakeningDamageScale = 2.0f;
-		float awakeningFireSpeed = 1.8f;
-		int awakeningMaxTargets = 4;
-		float awakeningTimeOnKill = 0.85f;
-		float awakeningTimeOnJustDodge = 2.0f;
-		int awakeningAmmoOnKill = 2;
-		int awakeningAmmoOnJustDodge = 4;
-		float awakeningAbsorbRate = 0.20f;
-		float awakeningFovDegrees = 14.0f;
+		float moveSpeedScale = 1.2f; //! ヴァルプルギス装備中の移動速度倍率。
+		int maxCharges = 4; //! 保持できるスライドの最大回数。
+		float slideDuration = 0.25f; //! スライドによる強制移動の時間（秒）。
+		float slideDistance = 400.0f; //! スライド単体の移動距離（cm）。
+		float rechargeTime = 1.5f; //! スライド1回分の回復にかかる時間（秒）。
+		float slideCost = 0.04f; //! 1回のスライドで消費する最大HPの割合。
+		float exitSpeedKeep = 0.6f; //! スライド終了時に引き継ぐ速度の割合。
+		float carryTime = 0.4f; //! スライド後に残った速度が減衰する時間（秒）。
+		float slideEndLag = 0.3f; //! チャージ切れのスライド後に入力が制限される時間（秒）。
+		float inputBuffer = 0.08f; //! スライド入力を次に使えるまで保持する時間（秒）。
+		float postSlideFocusDuration = 1.2f; //! 集中射撃が続く最大時間（秒）。
+		float postSlideFireInterval = 0.08f; //! 集中射撃中の発射間隔（秒）。
+		float postSlideSpreadScale = 0.28f; //! 集中射撃中の弾の拡散倍率。
+		float postSlideRecoilScale = 0.30f; //! 集中射撃中の反動倍率。
+		float dodgeTime = 0.2f; //! 回避移動と成功判定が続く時間（秒）。
+		float dodgeDistance = 180.0f; //! 回避1回の移動距離（cm）。
+		float dodgeHeal = 0.05f; //! ジャスト回避成功時に回復する最大HPの割合。
+		float dodgeCooldown = 0.5f; //! 回避終了後に次の回避を始められない時間（秒）。
+		float miasmaPause = 2.0f; //! ジャスト回避成功時に瘴気を止める時間（秒）。
+		float commonKillCharges = 0.5f; //! 通常敵の撃破で回復するスライド回数。
+		float killRechargeCooldown = 1.0f; //! 撃破によるスライド回復の最短間隔（秒）。
+		float killMiasmaPause = 1.0f; //! 敵を倒したときに瘴気を止める時間（秒）。
+		float rearDamageBonus = 0.2f; //! 背面命中時に上乗せするダメージ倍率の増分。
+		float rearDot = -0.5f; //! 背面命中と判定する方向ベクトルの内積の上限。
+		float hitStop = 0.04f; //! 非致死の命中で敵を止める時間（秒）。
+		float slideFovDegrees = 10.0f; //! スライド中に広げる画角（度）。
+		float fovBlendRate = 16.0f; //! 画角が目標値へ近づく速さ。
+		float killKnockback = 60.0f; //! 通常状態で敵を倒したときの吹き飛び距離（cm）。
+		float awakenedKillKnockback = 145.0f; //! 解放中に敵を倒したときの吹き飛び距離（cm）。
+		float awakenedKillFovDegrees = 2.2f; //! 解放中の撃破で一瞬広げる画角（度）。
+		Vector3 relicPosition = { -2400.0f, -120.0f, -13200.0f }; //! レリックの配置座標。
+		float relicAuraRadius = 1200.0f; //! レリックの気配が届く半径（cm）。
+		float relicPickupRadius = 200.0f; //! レリックを取得できる半径（cm）。
+		float relicHoldTime = 1.5f; //! レリックの取得に必要な長押し時間（秒）。
+		float baseDrain = 0.02f; //! 瘴気が1秒で消費する最大HPの基本割合。
+		float rampStart = 5.0f; //! 瘴気のHP消費量が増え始めるまでの時間（秒）。
+		float rampPerSecond = 0.01f; //! 瘴気による1秒あたりのHP消費割合の増分。
+		float maxDrain = 0.08f; //! 瘴気が1秒で消費する最大HPの割合の上限。
+		int hpFloor = 1; //! 瘴気とスライドによるHP消費の下限。
+		float graceTime = 30.0f; //! 初回取得後に瘴気ダメージが始まるまでの時間（秒）。
+		float miasmaOverlay = 0.14f; //! 瘴気の影響を受けているときの画面効果の濃さ。
+		float absorbRate = 0.1f; //! 通常時に実際のダメージから吸収するHPの割合。
+		float lowHpThreshold = 0.2f; //! HP吸収に低体力補正を適用する最大HP比率。
+		float lowHpMultiplier = 1.5f; //! 低体力時に適用するHP吸収倍率。
+		float perHitCap = 10.0f; //! 命中1回で吸収できるHPの上限。
+		float perEnemyCap = 15.0f; //! 制限期間に同じ敵から吸収できるHPの上限。
+		float perEnemyWindow = 1.0f; //! 同じ敵からのHP吸収を制限する期間（秒）。
+		bool awakeningEnabled = false; //! 武器固有の解放を使用できるか。
+		float awakeningOnHit = 0.01f; //! 命中したときの解放ゲージ増加量。
+		float awakeningOnKill = 0.10f; //! 撃破したときの解放ゲージ増加量。
+		float awakeningOnJustDodge = 0.15f; //! ジャスト回避成功時の解放ゲージ増加量。
+		float awakeningDecayRate = 0.05f; //! 行動していないときの1秒あたりのゲージ減衰量。
+		float awakeningDecayDelay = 1.0f; //! ゲージを最後に得てから減衰が始まるまでの時間（秒）。
+		float awakeningDuration = 8.0f; //! 発動直後の解放時間と、報酬で戻せる残り時間の上限（秒）。
+		float awakeningMoveSpeed = 1.4f; //! 解放中の移動速度倍率。
+		float awakeningDamageScale = 2.0f; //! 解放中の射撃ダメージ倍率。
+		float awakeningFireSpeed = 1.8f; //! 解放中に発射タイマーを進める倍率。
+		int awakeningMaxTargets = 4; //! 解放中の1発で命中する敵の最大数。
+		float awakeningTimeOnKill = 0.85f; //! 解放中の撃破で残り時間に加算する秒数。
+		float awakeningTimeOnJustDodge = 2.0f; //! 解放中のジャスト回避で残り時間に加算する秒数。
+		int awakeningAmmoOnKill = 2; //! 解放中の撃破でマガジンに戻す弾数。
+		int awakeningAmmoOnJustDodge = 4; //! 解放中のジャスト回避でマガジンに戻す弾数。
+		float awakeningAbsorbRate = 0.20f; //! 解放中に実際のダメージから吸収するHPの割合。
+		float awakeningFovDegrees = 14.0f; //! 解放の持続中に広げる画角（度）。
 	};
 
+	//! 設定ファイルを読み込み、範囲を整えた調整値を返す。
 	bool LoadTuning(Tuning& tuning)
 	{
-		nsApp::nsData::ParameterFile file;
+		nsApp::nsData::ParameterFile file; // ヴァルプルギス用JSONの読み込み状態。
 		if (!file.Load("Assets/data/valpurgis.json"))
 			return false;
 
-		Tuning next;
+		Tuning next; // 既定値を出発点に読み込んだ調整値。
+		// 設定値を読み、非有限値や範囲外の値を安全な設定へ戻す。
 		const auto read = [&file](const char* key, float fallback, float min = 0.0f, float max = 10000.0f) {
-			const float value = file.GetFloat(key, fallback);
+			const float value = file.GetFloat(key, fallback); // 数値の有効性と範囲を確認する前の設定値。
 			return std::isfinite(value) ? std::clamp(value, min, max) : fallback;
 		};
 		next.moveSpeedScale = read("moveSpeedScale", next.moveSpeedScale, 0.01f);
@@ -192,35 +195,41 @@ namespace
 		return true;
 	}
 
+	//! 初回参照時に設定を読み込み、保持している調整値を返す。
 	Tuning& Settings()
 	{
+		// 読み込んだ調整値を起動中保持する。
 		static Tuning tuning = [] {
-			Tuning value;
+			Tuning value; // 初回読み込みに使う調整値。
 			LoadTuning(value);
 			return value;
 		}();
 		return tuning;
 	}
 
+	//! 時間を進め、誤差程度の残り時間を0に揃える。
 	float Remaining(float seconds, float dt)
 	{
-		const float remaining = seconds - dt;
+		const float remaining = seconds - dt; // 経過時間を引いたタイマー値。
 		return remaining > TIMER_EPSILON ? remaining : 0.0f;
 	}
 
+	//! 指定した経過時間までの瘴気消費量を最大HP比率で計算する。
 	double AccumulatedDrain(double seconds, const Tuning& tuning)
 	{
 		/* 1秒ごとの増加分を積分し、段差をまたいだフレームでも同じ量を引く。*/
-		const double ramp = (std::max)(0.0, seconds - tuning.rampStart);
-		const double limit = tuning.maxDrain - tuning.baseDrain;
-		const double increment = tuning.rampPerSecond;
+		const double ramp = (std::max)(0.0, seconds - tuning.rampStart); // 消費量の増加が始まってからの経過秒数。
+		const double limit = tuning.maxDrain - tuning.baseDrain; // 基本消費に上乗せできる割合の上限。
+		const double increment = tuning.rampPerSecond; // 1秒進むごとの消費率の増分。
 		if (increment == 0.0 || limit <= 0.0)
 			return seconds * tuning.baseDrain;
 
-		const double whole = std::floor(ramp);
-		const double rising = (std::min)(whole, std::ceil(limit / increment));
-		const double extra = increment * rising * (rising - 1.0) * 0.5
-			+ (whole - rising) * limit + (ramp - whole) * (std::min)(whole * increment, limit);
+		const double whole = std::floor(ramp); // 段階的な増加が終わった秒数。
+		const double rising = (std::min)(whole, std::ceil(limit / increment)); // 消費率が上限に達する前に経過した秒数。
+		const double risingDrain = increment * rising * (rising - 1.0) * 0.5; // 上限に達するまでの増加分。
+		const double cappedDrain = (whole - rising) * limit; // 上限に達したあとの増加分。
+		const double partialDrain = (ramp - whole) * (std::min)(whole * increment, limit); // 1秒未満の端数の増加分。
+		const double extra = risingDrain + cappedDrain + partialDrain; // 基本消費に上乗せする合計。
 		return seconds * tuning.baseDrain + extra;
 	}
 }
@@ -271,22 +280,22 @@ namespace nsApp::nsActor
 
 	void Valpurgis::Update(Player& player, float dt)
 	{
-		const bool equipped = player.IsValpurgisEquipped();
+		const bool equipped = player.IsValpurgisEquipped(); // 現在のフレームでヴァルプルギスを構えているか。
 		if (equipped)
 			Acquire();
 		if (!acquired_)
 			return;
 
-		const Tuning& tuning = Settings();
+		const Tuning& tuning = Settings(); // 固有アクションに適用する調整値。
 		playTime_ += dt;
 		killRechargeCooldown_ = Remaining(killRechargeCooldown_, dt);
 		dodgeCooldown_ = Remaining(dodgeCooldown_, dt);
 		dodgeFeedback_ = Remaining(dodgeFeedback_, dt);
 		killFovKickRemaining_ = Remaining(killFovKickRemaining_, dt);
-		const float awakeningTime = UpdateAwakening(player, dt, equipped);
-		const float fovTarget = IsAwakened() ? tuning.awakeningFovDegrees : (equipped && IsSliding() ? tuning.slideFovDegrees : 0.0f);
+		const float awakeningTime = UpdateAwakening(player, dt, equipped); // このフレームで解放が有効だった秒数。
+		const float fovTarget = IsAwakened() ? tuning.awakeningFovDegrees : (equipped && IsSliding() ? tuning.slideFovDegrees : 0.0f); // 現在の状態で目標とする画角の加算値（度）。
 		fovOffset_ += (fovTarget - fovOffset_) * (1.0f - std::exp(-tuning.fovBlendRate * dt));
-		const float protectedTime = (std::max)({graceRemaining_, miasmaPause_, awakeningTime});
+		const float protectedTime = (std::max)({graceRemaining_, miasmaPause_, awakeningTime}); // 瘴気が止まる条件のうち、最も長く残っている秒数。
 		graceRemaining_ = Remaining(graceRemaining_, dt);
 		miasmaPause_ = Remaining(miasmaPause_, dt);
 
@@ -319,11 +328,11 @@ namespace nsApp::nsActor
 		if (debugMiasmaDisabled_)
 			return;
 #endif
-		const float drainTime = Remaining(dt, protectedTime);
+		const float drainTime = Remaining(dt, protectedTime); // このフレーム中に瘴気でHPを消費する秒数。
 		if (drainTime > 0.0f)
 		{
-			const double nextTime = timeSinceHit_ + drainTime;
-			const double drainRate = AccumulatedDrain(nextTime, tuning) - AccumulatedDrain(timeSinceHit_, tuning);
+			const double nextTime = timeSinceHit_ + drainTime; // 今回の瘴気消費を含めた累積時間。
+			const double drainRate = AccumulatedDrain(nextTime, tuning) - AccumulatedDrain(timeSinceHit_, tuning); // 今回のHP消費量を最大HPに対する割合で取得する。
 			timeSinceHit_ = nextTime;
 			SpendHP(player, static_cast<float>(drainRate * player.GetMaxHP()), drainFraction_);
 			miasmaOverlay_ = tuning.miasmaOverlay;
@@ -352,7 +361,7 @@ namespace nsApp::nsActor
 
 	float Valpurgis::UpdateAwakening(Player& player, float dt, bool equipped)
 	{
-		const Tuning& tuning = Settings();
+		const Tuning& tuning = Settings(); // 固有アクションに適用する調整値。
 		awakeningActiveThisFrame_ = false;
 		if (!tuning.awakeningEnabled)
 		{
@@ -379,7 +388,7 @@ namespace nsApp::nsActor
 
 		if (awakeningRemaining_ > TIMER_EPSILON && equipped)
 		{
-			const float activeTime = (std::min)(GetAwakeningRemaining(), dt);
+			const float activeTime = (std::min)(GetAwakeningRemaining(), dt); // このフレームのうち解放が持続した時間。
 			awakeningRemaining_ = (std::max)(0.0, awakeningRemaining_ - dt);
 			awakeningActiveThisFrame_ = true;
 			return activeTime;
@@ -389,7 +398,7 @@ namespace nsApp::nsActor
 		/* 満タンになったら、発動するタイミングを選べるよう減衰を止める。 */
 		if (awakeningGauge_ < 1.0f)
 		{
-			const float decayTime = Remaining(dt, awakeningDecayDelay_);
+			const float decayTime = Remaining(dt, awakeningDecayDelay_); // 今のフレームで実際にゲージが減衰する時間。
 			awakeningDecayDelay_ = Remaining(awakeningDecayDelay_, dt);
 			awakeningGauge_ = Remaining(awakeningGauge_, tuning.awakeningDecayRate * decayTime);
 		}
@@ -414,21 +423,21 @@ namespace nsApp::nsActor
 
 	Vector3 Valpurgis::Move(Player& player, const Vector3& normalVelocity, const Vector3& forward, bool hasMoveInput, float sprintBonus, float dt)
 	{
-		const Tuning& tuning = Settings();
+		const Tuning& tuning = Settings(); // 固有アクションに適用する調整値。
 		if (hasMoveInput)
 			focusRemaining_ = 0.0f;
 
-		const bool pressed = player.GetIntent().bSlideTrigger_;
+		const bool pressed = player.GetIntent().bSlideTrigger_; // このフレームにスライドが入力されたか。
 		if (pressed)
 			slideBuffer_ = tuning.inputBuffer;
 
 		if (dt <= 0.0f)
 			return normalVelocity;
 
-		const bool hasDirection = normalVelocity.Dot(normalVelocity) > 0.0f;
-		const Vector3& direction = hasDirection ? normalVelocity : forward;
-		if (player.GetIntent().bJustDodgeTrigger_ && !IsSliding() && !IsDodging() &&
-			dodgeCooldown_ <= 0.0f && !player.IsHealing())
+		const bool hasDirection = normalVelocity.Dot(normalVelocity) > 0.0f; // 通常移動から進行方向を取得できるか。
+		const Vector3& direction = hasDirection ? normalVelocity : forward; // 移動系アクションの方向に使う入力速度または前方。
+		const bool canDodge = !IsSliding() && !IsDodging() && dodgeCooldown_ <= 0.0f && !player.IsHealing(); // 新しい回避を開始できるか。
+		if (player.GetIntent().bJustDodgeTrigger_ && canDodge)
 		{
 			dodgeDirection_ = hasDirection ? direction : Vector3(forward.z, 0.0f, -forward.x);
 			dodgeDirection_.Normalize();
@@ -441,19 +450,20 @@ namespace nsApp::nsActor
 			player.GetWeaponInventory().CancelReload();
 		}
 
-		float moveTime = dt;
-		Vector3 displacement = Vector3::Zero;
+		float moveTime = dt; // このフレームでまだ移動に使っていない時間。
+		Vector3 displacement = Vector3::Zero; // 回避、スライド、通常移動を合計した変位。
 		if (IsDodging() && !(dodgeRewarded_ && (pressed || slideBuffer_ > 0.0f) && (IsAwakened() || charges_ > 0)))
 		{
-			const float dodgeTime = (std::min)(dodgeRemaining_, moveTime);
+			const float dodgeTime = (std::min)(dodgeRemaining_, moveTime); // このフレームで回避移動に使う時間。
 			displacement += dodgeDirection_ * (tuning.dodgeDistance / tuning.dodgeTime * dodgeTime);
 			dodgeRemaining_ = Remaining(dodgeRemaining_, dodgeTime);
 			moveTime -= dodgeTime;
 			dodgedThisFrame_ = true;
 		}
 
-		if (moveTime > 0.0f && (pressed || slideBuffer_ > 0.0f) && !IsSliding() &&
-			(!IsDodging() || dodgeRewarded_) && (IsAwakened() || (charges_ > 0 && slideEndLag_ <= 0.0f)))
+		const bool canStartSlide = !IsSliding() && (!IsDodging() || dodgeRewarded_); // 現在のアクションからスライドへ移れるか。
+		const bool hasSlideCharge = IsAwakened() || (charges_ > 0 && slideEndLag_ <= 0.0f); // スライドを消費できるか。
+		if (moveTime > 0.0f && (pressed || slideBuffer_ > 0.0f) && canStartSlide && hasSlideCharge)
 		{
 			dodgeRemaining_ = 0.0f;
 			StartSlide(player, direction, sprintBonus);
@@ -461,7 +471,7 @@ namespace nsApp::nsActor
 
 		while (IsSliding() && moveTime > 0.0f)
 		{
-			const float slideTime = (std::min)(slideRemaining_, moveTime);
+			const float slideTime = (std::min)(slideRemaining_, moveTime); // このフレームでスライド移動に使う時間。
 			displacement += slideDirection_ * (slideSpeed_ * slideTime);
 			moveTime -= slideTime;
 			slideRemaining_ = Remaining(slideRemaining_, slideTime);
@@ -486,9 +496,9 @@ namespace nsApp::nsActor
 		displacement += normalVelocity * moveTime;
 		if (carryRemaining_ > 0.0f && tuning.carryTime > 0.0f)
 		{
-			const float carryStep = (std::min)(moveTime, carryRemaining_);
-			const float carryWeight = std::clamp((carryRemaining_ - carryStep * 0.5f) / tuning.carryTime, 0.0f, 1.0f);
-			const Vector3 carriedVelocity = slideDirection_ * (slideSpeed_ * tuning.exitSpeedKeep);
+			const float carryStep = (std::min)(moveTime, carryRemaining_); // このフレームでスライド慣性が残る時間。
+			const float carryWeight = std::clamp((carryRemaining_ - carryStep * 0.5f) / tuning.carryTime, 0.0f, 1.0f); // 経過時間に応じた慣性移動の平均割合。
+			const Vector3 carriedVelocity = slideDirection_ * (slideSpeed_ * tuning.exitSpeedKeep); // スライドを終えたときに引き継ぐ速度。
 			displacement += (carriedVelocity - normalVelocity) * (carryWeight * carryStep);
 			carryRemaining_ -= carryStep;
 		}
@@ -498,7 +508,7 @@ namespace nsApp::nsActor
 
 	void Valpurgis::StartSlide(Player& player, const Vector3& direction, float sprintBonus)
 	{
-		const Tuning& tuning = Settings();
+		const Tuning& tuning = Settings(); // 固有アクションに適用する調整値。
 		if (!IsAwakened())
 			--charges_;
 		exhaustedAtSlideStart_ = !IsAwakened() && charges_ == 0;
@@ -522,7 +532,7 @@ namespace nsApp::nsActor
 		if (!IsDodging())
 			return false;
 
-		Vector3 offset = dodgeOrigin_ - origin;
+		Vector3 offset = dodgeOrigin_ - origin; // 攻撃の中心から回避開始地点までの差。
 		offset.y = 0.0f;
 		return offset.Dot(offset) <= radius * radius;
 	}
@@ -531,7 +541,7 @@ namespace nsApp::nsActor
 	void Valpurgis::RewardAwakenedAction(Player& player, float seconds, int rounds)
 	{
 		/* 倒し続ける・避け続ける間は維持できる。残り時間の上限は発動直後と同じ。 */
-		const double duration = Settings().awakeningDuration;
+		const double duration = Settings().awakeningDuration; // 解放の残り時間を補充できる上限。
 		awakeningRemaining_ = (std::min)(duration, awakeningRemaining_ + seconds);
 		if (auto* weapon = player.GetWeaponInventory().GetCurrentWeapon())
 			weapon->AddLoadedAmmo(rounds);
@@ -547,7 +557,7 @@ namespace nsApp::nsActor
 		if (dodgeRewarded_)
 			return true;
 
-		const Tuning& tuning = Settings();
+		const Tuning& tuning = Settings(); // 固有アクションに適用する調整値。
 		dodgeRewarded_ = true;
 		dodgeFeedback_ = tuning.dodgeCooldown;
 		slideEndLag_ = 0.0f;
@@ -572,8 +582,8 @@ namespace nsApp::nsActor
 
 	void Valpurgis::OnKill(Player& player, IEnemy& enemy, const Vector3& hitPoint, const Vector3& shotDirection)
 	{
-		const Tuning& tuning = Settings();
-		const bool awakened = IsAwakened();
+		const Tuning& tuning = Settings(); // 固有アクションに適用する調整値。
+		const bool awakened = IsAwakened(); // 解放中の撃破報酬と演出を使うか。
 		enemy.StartDeathKnockback(shotDirection, awakened ? tuning.awakenedKillKnockback : tuning.killKnockback);
 		if (awakened)
 		{
@@ -582,8 +592,8 @@ namespace nsApp::nsActor
 		}
 
 		AddAwakeningGauge(player, tuning.awakeningOnKill);
-		player.PublishGameEvent(awakened ? nsEvent::EnGameEvent::ValpurgisAwakenedKill : nsEvent::EnGameEvent::ValpurgisKilled,
-			hitPoint, shotDirection);
+		const auto killEvent = awakened ? nsEvent::EnGameEvent::ValpurgisAwakenedKill : nsEvent::EnGameEvent::ValpurgisKilled; // 威力に応じた撃破演出の通知。
+		player.PublishGameEvent(killEvent, hitPoint, shotDirection);
 		miasmaPause_ = (std::max)(miasmaPause_, tuning.killMiasmaPause);
 		if (miasmaPause_ > 0.0f)
 			miasmaOverlay_ = 0.0f;
@@ -611,9 +621,9 @@ namespace nsApp::nsActor
 
 	int Valpurgis::ApplyDamageBonus(IEnemy& enemy, const Vector3& from, int damage) const
 	{
-		const Tuning& tuning = Settings();
-		float scale = IsAwakened() ? tuning.awakeningDamageScale : 1.0f;
-		Vector3 toShooter = from - enemy.GetPosition();
+		const Tuning& tuning = Settings(); // 固有アクションに適用する調整値。
+		float scale = IsAwakened() ? tuning.awakeningDamageScale : 1.0f; // 解放と背面命中を反映するダメージ倍率。
+		Vector3 toShooter = from - enemy.GetPosition(); // 敵から発射位置への方向を求めるための位置差。
 		toShooter.y = 0.0f;
 		if (toShooter.Dot(toShooter) > TIMER_EPSILON)
 		{
@@ -629,7 +639,7 @@ namespace nsApp::nsActor
 	float Valpurgis::GetHitStopDuration() const { return Settings().hitStop; }
 	float Valpurgis::GetFovOffset() const
 	{
-		const float kick = killFovKickRemaining_ / KILL_FOV_KICK_DURATION;
+		const float kick = killFovKickRemaining_ / KILL_FOV_KICK_DURATION; // 撃破時に広げる画角の残り割合。
 		return DirectX::XMConvertToRadians(fovOffset_ + Settings().awakenedKillFovDegrees * kick * kick);
 	}
 
@@ -640,14 +650,14 @@ namespace nsApp::nsActor
 			return;
 
 		timeSinceHit_ = 0.0;
-		const Tuning& tuning = Settings();
-		const float hpRate = static_cast<float>(player.GetTotalHP()) / player.GetMaxHP();
+		const Tuning& tuning = Settings(); // 固有アクションに適用する調整値。
+		const float hpRate = static_cast<float>(player.GetTotalHP()) / player.GetMaxHP(); // 一時HPを含む現在の体力の割合。
 		AddAwakeningGauge(player, tuning.awakeningOnHit);
-		const float absorbRate = IsAwakened() ? tuning.awakeningAbsorbRate : tuning.absorbRate;
-		const float rate = hpRate <= tuning.lowHpThreshold ? absorbRate * tuning.lowHpMultiplier : absorbRate;
-		const float missingHP = (std::max)(0.0f, player.GetMaxHP() - player.GetCurrentHP() - healFraction_);
-		const float amount = (std::min)({damageDealt * rate, tuning.perHitCap, missingHP});
-		const float absorb = amount > 0.0f ? enemy.LimitLifeSteal(amount, tuning.perEnemyCap, playTime_, tuning.perEnemyWindow) : 0.0f;
+		const float absorbRate = IsAwakened() ? tuning.awakeningAbsorbRate : tuning.absorbRate; // 解放の有無に応じたHP吸収の基本割合。
+		const float rate = hpRate <= tuning.lowHpThreshold ? absorbRate * tuning.lowHpMultiplier : absorbRate; // 低体力時の増加を含むHP吸収割合。
+		const float missingHP = (std::max)(0.0f, player.GetMaxHP() - player.GetCurrentHP() - healFraction_); // 既に繰り越した回復端数を除いて回復できる体力。
+		const float amount = (std::min)({damageDealt * rate, tuning.perHitCap, missingHP}); // 命中1回の上限と最大HPで制限した吸収量。
+		const float absorb = amount > 0.0f ? enemy.LimitLifeSteal(amount, tuning.perEnemyCap, playTime_, tuning.perEnemyWindow) : 0.0f; // 敵ごとの上限を適用した実際の回復量。
 		HealHP(player, absorb);
 #ifdef ENABLE_DEBUG_COMMANDS
 		DebugPrintW(L"[Valpurgis] Damage %d, lifesteal %.2f\n", damageDealt, absorb);
@@ -657,9 +667,9 @@ namespace nsApp::nsActor
 
 	void Valpurgis::SpendHP(Player& player, float amount, float& fraction)
 	{
-		const int available = (std::max)(0, player.GetCurrentHP() - Settings().hpFloor);
+		const int available = (std::max)(0, player.GetCurrentHP() - Settings().hpFloor); // HP下限を超えずに消費できる体力。
 		fraction = (std::min)(amount + fraction, static_cast<float>(available));
-		const int spent = static_cast<int>(fraction);
+		const int spent = static_cast<int>(fraction); // このフレームで実際に引く整数HP。
 		fraction -= spent;
 		player.AddCurrentHP(-spent);
 #ifdef ENABLE_DEBUG_COMMANDS
@@ -672,7 +682,7 @@ namespace nsApp::nsActor
 	void Valpurgis::HealHP(Player& player, float amount)
 	{
 		healFraction_ = (std::min)(healFraction_ + amount, static_cast<float>(player.GetMaxHP() - player.GetCurrentHP()));
-		const int healed = static_cast<int>(healFraction_);
+		const int healed = static_cast<int>(healFraction_); // このフレームで実際に回復する整数HP。
 		healFraction_ -= healed;
 		if (healed > 0)
 		{

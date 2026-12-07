@@ -148,6 +148,9 @@
     <ClCompile Include="Src\Actor\Character\Enemy\CommonEnemy.cpp">
       <Filter>Src\Actor\Character\Enemy</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Actor\Character\Enemy\IEnemy.cpp">
+      <Filter>Src\Actor\Character\Enemy</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Actor\Character\ICharacter.cpp">
       <Filter>Src\Actor\Character</Filter>
     </ClCompile>
@@ -972,6 +975,7 @@
     <ClCompile Include="Src\Input\CursorLocker\CursorLocker.cpp" />
     <ClCompile Include="Src\Input\CursorLocker\InputMapper.cpp" />
     <ClCompile Include="Src\Input\Context\InputMappingContext.cpp" />
+    <ClCompile Include="Src\Input\Context\PhysicalBinding.cpp" />
     <ClCompile Include="Src\Input\Device\GamePadDevice.cpp" />
     <ClCompile Include="Src\Input\Device\KeyboardDevice.cpp" />
     <ClCompile Include="Src\Input\Device\MouseDevice.cpp" />

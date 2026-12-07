@@ -358,7 +358,7 @@ namespace nsApp
 			 */
 			const float fAdsRate = pPlayer_->GetAdsRate();
 			const float fZoomRate = 1.0f + (pPlayer_->GetAdsZoomRate() - 1.0f) * fAdsRate;
-			const bool bSlideFov = nsData::GraphicsSetting::Get().GetCamera().IsON(nsData::CameraItem::SlideFov);
+			const bool bSlideFov = nsData::GraphicsSetting::Get().GetCamera().IsON(nsData::CameraItem::SlideFov); // ヴァルプルギスの画角演出を有効にするか。
 			g_camera3D->SetViewAngle(fBaseViewAngle_ * fZoomRate + (bSlideFov ? pPlayer_->GetValpurgis().GetFovOffset() : 0.0f));
 
 			g_camera3D->Update();

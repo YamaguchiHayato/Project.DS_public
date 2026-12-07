@@ -147,7 +147,7 @@ namespace nsApp
 			if (pPlayer_ == nullptr)
 				return;
 
-			const auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic");
+			const auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic"); // 取得進捗を参照するレリック。
 			if (relic != nullptr && relic->GetRelicHoldRatio() > 0.0f)
 				return;
 
@@ -217,13 +217,13 @@ namespace nsApp
 
 		void PlayerItem::UpdateValpurgisPickup(float dt)
 		{
-			auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic");
+			auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic"); // 長押しの進捗を更新するレリック。
 			if (relic == nullptr || relic->IsDead())
 				return;
 
-			const auto& valpurgis = pPlayer_->GetValpurgis();
-			const bool bHolding = pPlayer_->GetIntent().bUseHeld_ && !pPlayer_->IsHealing() &&
-				!valpurgis.SlidThisFrame() && !valpurgis.IsDodging();
+			const auto& valpurgis = pPlayer_->GetValpurgis(); // レリックの取得条件に使う移動アクションの状態。
+			const bool bInMotion = valpurgis.SlidThisFrame() || valpurgis.IsDodging(); // スライドか回避の最中か。
+			const bool bHolding = pPlayer_->GetIntent().bUseHeld_ && !pPlayer_->IsHealing() && !bInMotion; // 取得操作を進められる状態か。
 			if (!relic->AdvanceRelicHold(pPlayer_->GetPosition(), bHolding, dt))
 				return;
 
@@ -249,14 +249,14 @@ namespace nsApp
 			if (pPlayer_->GetValpurgis().IsAwakened())
 				return false;
 
-			const bool bValpurgis = pPickup->GetWeaponType() == nsWeapon::EnWeaponType::DualHandgun;
+			const bool bValpurgis = pPickup->GetWeaponType() == nsWeapon::EnWeaponType::DualHandgun; // 取得時に固有処理が必要なヴァルプルギスか。
 			if (bValpurgis && !bDebug && !nsData::GraphicsSetting::Get().IsValpurgisAllowed())
 				return false;
 
 			/* 枠の中身と入れ替える。入れ先が無ければ拾わない。*/
-			const auto* pMain = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Main);
-			const int iMainAmmo = pMain != nullptr ? pMain->GetCurrentAmmo() : 0;
-			const int iMainReserve = pMain != nullptr ? pMain->GetReserveAmmo() : 0;
+			const auto* pMain = pPlayer_->GetWeaponInventory().GetWeapon(nsWeapon::EnWeaponSlot::Main); // 交換前のメイン武器。
+			const int iMainAmmo = pMain != nullptr ? pMain->GetCurrentAmmo() : 0; // 地面に落とす武器に引き継ぐ装填弾数。
+			const int iMainReserve = pMain != nullptr ? pMain->GetReserveAmmo() : 0; // 地面に落とす武器に引き継ぐ予備弾数。
 			workOldWeaponType_ = nsWeapon::EnWeaponType::Num;
 			if (!pPlayer_->GetWeaponInventory().ReplaceWeapon(pPickup->GetWeaponType(), workOldWeaponType_))
 				return false;
@@ -278,7 +278,7 @@ namespace nsApp
 			 * 手放した銃はその場に落とす(本家と同じく、拾った場所で入れ替わる)。
 			 * 落とした銃は元の物資と同じ位置に置くので、拾い直せば元に戻せる。
 			 */
-			const bool bDroppedValpurgis = workOldWeaponType_ == nsWeapon::EnWeaponType::DualHandgun;
+			const bool bDroppedValpurgis = workOldWeaponType_ == nsWeapon::EnWeaponType::DualHandgun; // 武器交換でヴァルプルギスを落としたか。
 			NewGO<nsItem::Pickup>(0, "pickup")->SetupWeapon(workOldWeaponType_, pPickup->GetPosition(),
 				bDroppedValpurgis ? iMainAmmo : -1, bDroppedValpurgis ? iMainReserve : -1);
 

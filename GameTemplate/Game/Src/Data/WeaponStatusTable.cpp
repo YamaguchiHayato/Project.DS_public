@@ -159,8 +159,8 @@ namespace
 		"VIEW_HOLD_DEFAULT_TABLE の行数と EnWeaponType::Num が一致していません。");
 
 	/* 全武器共通の既定値(武器ごとの差はJSONで付ける)。*/
-	const int iDefaultDualBurstCount_ = 2;
-	const float fDefaultDualBurstInterval_ = 0.06f;
+	const int iDefaultDualBurstCount_ = 2; //! 設定がないときの二丁拳銃の点射数。
+	const float fDefaultDualBurstInterval_ = 0.06f; //! 設定がないときの右から左までの発射間隔（秒）。
 	const int iDefaultBurstCount_ = 3;				//! 点射の発数。
 	const float fDefaultBurstInterval_ = 0.07f;		//! 点射の中の間隔(秒)。
 	const float fDefaultDeployTime_ = 0.5f;			//! 持ち替え時間(秒)。

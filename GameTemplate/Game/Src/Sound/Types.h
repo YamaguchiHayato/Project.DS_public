@@ -58,12 +58,12 @@ enum enSoundKind
 	enSoundKind_Reset,						//設定初期化
 	enSoundKind_Notify,						//付け替え成功など
 
-	enSoundKind_ValpurgisWhoosh,
-	enSoundKind_ValpurgisHeartbeat,
-	enSoundKind_ValpurgisKill,
-	enSoundKind_ValpurgisAwakeningReady,
-	enSoundKind_ValpurgisAwakeningStart,
-	enSoundKind_ValpurgisFire,
+	enSoundKind_ValpurgisWhoosh, //! スライドの風切り音。
+	enSoundKind_ValpurgisHeartbeat, //! レリック付近と瘴気ダメージ中の心音。
+	enSoundKind_ValpurgisKill, //! ヴァルプルギスで敵を倒したときの衝撃音。
+	enSoundKind_ValpurgisAwakeningReady, //! 解放ゲージが満タンになったときの通知音。
+	enSoundKind_ValpurgisAwakeningStart, //! 解放した瞬間の発動音。
+	enSoundKind_ValpurgisFire, //! ヴァルプルギスの発砲音。
 
 	enSoundKind_SE_Max,
 

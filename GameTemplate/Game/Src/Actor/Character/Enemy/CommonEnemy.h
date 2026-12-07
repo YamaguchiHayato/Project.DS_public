@@ -58,12 +58,8 @@ namespace nsApp
 			 * @brief プール待機へ戻す。
 			 */
 			void Deactivate() override;
-			Vector3 GetFacingDirection() const override
-			{
-				Vector3 forward = Vector3::AxisZ;
-				qLook_.Apply(forward);
-				return forward;
-			}
+			//! 現在の姿勢から正面の方向ベクトルを求める。
+			Vector3 GetFacingDirection() const override;
 
 			/**
 			 * @brief プール待機中か。

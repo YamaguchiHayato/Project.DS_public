@@ -59,6 +59,21 @@ namespace nsApp
 		}
 
 
+		void Pickup::SetupWeapon(nsWeapon::EnWeaponType enWeaponType, const Vector3& vPosition, int iLoaded, int iReserve)
+		{
+			enType_ = EnPickupType::Weapon;
+			enWeaponType_ = enWeaponType;
+			vPosition_ = vPosition;
+			iLoadedAmmo_ = iLoaded;
+			iReserveAmmo_ = iReserve;
+		}
+
+		void Pickup::RestoreWeaponAmmo(nsWeapon::Weapon& weapon) const
+		{
+			if (iLoadedAmmo_ >= 0 && iReserveAmmo_ >= 0)
+				weapon.RestoreAmmo(iLoadedAmmo_, iReserveAmmo_);
+		}
+
 		void Pickup::SetupValpurgisRelic(const Vector3& position)
 		{
 			SetupWeapon(nsWeapon::EnWeaponType::DualHandgun, position);
@@ -68,8 +83,8 @@ namespace nsApp
 
 		bool Pickup::AdvanceRelicHold(const Vector3& playerPosition, bool held, float dt)
 		{
-			const bool bInReach = (vPosition_ - playerPosition).Length() <= nsActor::Valpurgis::GetRelicPickupRadius();
-			const Vector3 height(0.0f, kPickupHeight, 0.0f);
+			const bool bInReach = (vPosition_ - playerPosition).Length() <= nsActor::Valpurgis::GetRelicPickupRadius(); // レリックを拾える距離まで近づいたか。
+			const Vector3 height(0.0f, kPickupHeight, 0.0f); // 壁越しの拾得を防ぐレイを床面から上げる量。
 			if (!held || !bInReach || nsSystem::RaycastQuery().Trace(playerPosition + height, vPosition_ + height).bHit_)
 			{
 				ResetRelicHold();
@@ -89,12 +104,12 @@ namespace nsApp
 
 		void Pickup::UpdateRelicAura(float dt)
 		{
-			auto* player = FindGO<nsActor::Player>("player");
-			const float radius = nsActor::Valpurgis::GetRelicAuraRadius();
-			const bool bAlive = player != nullptr && player->GetLifeState() == nsActor::EnLifeState::Alive;
-			const float proximity = bAlive
-				? std::clamp(1.0f - (vPosition_ - player->GetPosition()).Length() / radius, 0.0f, 1.0f) : 0.0f;
-			const float aura = proximity * proximity * (3.0f - 2.0f * proximity);
+			auto* player = FindGO<nsActor::Player>("player"); // レリックの気配を感じる操作プレイヤー。
+			const float radius = nsActor::Valpurgis::GetRelicAuraRadius(); // レリックの演出が届く半径。
+			const bool bAlive = player != nullptr && player->GetLifeState() == nsActor::EnLifeState::Alive; // レリックの演出を有効にする生存中のプレイヤーがいるか。
+			const float distance = bAlive ? (vPosition_ - player->GetPosition()).Length() : radius; // レリックと生存中のプレイヤーの距離。
+			const float proximity = bAlive ? std::clamp(1.0f - distance / radius, 0.0f, 1.0f) : 0.0f; // レリックへの近さ（0〜1）。
+			const float aura = proximity * proximity * (3.0f - 2.0f * proximity); // 距離による演出の強さを滑らかに変化させる係数。
 			if (!bAlive)
 				ResetRelicHold();
 
@@ -107,12 +122,12 @@ namespace nsApp
 			if (pRelicSound_ != nullptr && pRelicSound_->IsPlaying())
 				pRelicSound_->SetVolume(aura * g_soundEngine->GetSeVolume() * 0.75f);
 
-			StageLightRender* fog = nullptr;
+			StageLightRender* fog = nullptr; // 周辺へ描画する瘴気。演出が有効な場合だけ設定する。
 			if (pRelicFog_ != nullptr && pRelicFog_->IsValid() && aura > 0.0f)
 			{
 				fog = pRelicFog_.get();
 				relicTime_ += dt;
-				auto& emitter = relicEmitters_.front();
+				auto& emitter = relicEmitters_.front(); // レリックの中心から瘴気を出す発生源。
 				emitter.params.y = 36.0f + aura * 144.0f;
 				emitter.colorA.w = aura * 0.65f;
 				fog->SetTime(relicTime_);
@@ -136,16 +151,16 @@ namespace nsApp
 			if (bRelic_)
 			{
 				pRelicFog_ = std::make_unique<StageLightRender>();
-				RenderTarget& target = g_renderingEngine->GetMainRenderTarget();
+				RenderTarget& target = g_renderingEngine->GetMainRenderTarget(); // レリックの霧を重ねる描画先。
 				if (pRelicFog_->Init(1, target.GetColorBufferFormat(), target.GetDepthBufferFormat()))
 				{
-					auto& settings = pRelicFog_->GetSettings();
+					auto& settings = pRelicFog_->GetSettings(); // 霧の強さと色を更新する描画設定。
 					settings.drawBackdrop = false;
 					settings.drawFloor = false;
 					settings.drawWall = false;
 					settings.poolIntensity = 0.0f;
 					relicEmitters_.resize(1);
-					auto& emitter = relicEmitters_.front();
+					auto& emitter = relicEmitters_.front(); // レリックの中心から瘴気を出す発生源。
 					emitter.position = { vPosition_.x, vPosition_.y + 4.0f, vPosition_.z };
 					emitter.extent = { 220.0f, 5.0f, 220.0f };
 					emitter.duration = 100000.0f;
@@ -222,7 +237,7 @@ namespace nsApp
 			}
 
 			/* 落ちているのが分かるよう、その場で回し続ける。*/
-			const float dt = g_gameTime->GetFrameDeltaTime();
+			const float dt = g_gameTime->GetFrameDeltaTime(); // レリック演出を進める1フレームの時間。
 			fSpinAngle_ += kSpinSpeed * dt;
 			if (bRelic_)
 				UpdateRelicAura(dt);

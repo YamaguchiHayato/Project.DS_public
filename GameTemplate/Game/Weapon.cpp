@@ -37,7 +37,7 @@ namespace nsApp
 
 		void Weapon::AddLoadedAmmo(int iAmount)
 		{
-			const int iSpace = stStatus_.iMaxAmmo_ - iCurrentAmmo_;
+			const int iSpace = stStatus_.iMaxAmmo_ - iCurrentAmmo_; // マガジンに直接補充できる空き弾数。
 			iCurrentAmmo_ += std::clamp(iAmount, 0, iSpace);
 		}
 
@@ -111,8 +111,8 @@ namespace nsApp
 		bool Weapon::HasAmmoToFire() const
 		{
 			/* 二丁持ちの点射は、左右を撃つぶんの弾が揃ってから始める。 */
-			const bool bStartingDualBurst = fFocusedFireInterval_ <= 0.0f && IsDualWield() &&
-				GetFireMode() == EnFireMode::Burst && !IsBurstPending();
+			const bool bDualBurst = IsDualWield() && GetFireMode() == EnFireMode::Burst; // 二丁持ちの点射武器か。
+			const bool bStartingDualBurst = fFocusedFireInterval_ <= 0.0f && bDualBurst && !IsBurstPending(); // 通常の点射を始める1発目か。
 			return iCurrentAmmo_ > 0 && (!bStartingDualBurst || iCurrentAmmo_ >= stStatus_.iBurstCount_);
 		}
 

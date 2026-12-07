@@ -49,14 +49,14 @@ namespace
 	const float fCriticalMarkerLifeTime_ = 0.35f;			//! 弱点の印の表示時間(秒)。普通の命中より長く残す。
 	const float fDamageLifeTime_ = 0.6f;					//! ダメージ数値の表示時間(秒)。
 	const char* sWhiteSpritePath_ = "Assets/sprite/white.dds";	//! 幕やバーに使う白い画像(色を掛けて使う)。
-	constexpr float SLIDE_TRAIL_LIFETIME = 0.22f;
-	constexpr float SLIDE_TRAIL_PERIOD = 0.018f;
+	constexpr float SLIDE_TRAIL_LIFETIME = 0.22f; //! 軌跡を採取してから残像が消えるまでの時間（秒）。
+	constexpr float SLIDE_TRAIL_PERIOD = 0.018f; //! 軌跡を採取する間隔（秒）。
 
-	constexpr float AWAKENING_FLASH_DURATION = 0.42f;
-	const Vector3 vAwakeningBarPos_ = { -420.0f, 379.0f, 0.0f };
-	const Vector4 vAwakeningBarColor_ = { 0.62f, 0.35f, 0.92f, 0.95f };
-	const Vector4 vAwakeningReadyColor_ = { 1.0f, 0.80f, 0.45f, 1.0f };
-	const Vector4 vAwakeningActiveColor_ = { 0.88f, 0.63f, 1.0f, 1.0f };
+	constexpr float AWAKENING_FLASH_DURATION = 0.42f; //! 解放発動時の画面効果が減衰する時間（秒）。
+	const Vector3 vAwakeningBarPos_ = { -420.0f, 379.0f, 0.0f }; //! 解放ゲージを置く画面座標。
+	const Vector4 vAwakeningBarColor_ = { 0.62f, 0.35f, 0.92f, 0.95f }; //! 蓄積中の解放ゲージの色。
+	const Vector4 vAwakeningReadyColor_ = { 1.0f, 0.80f, 0.45f, 1.0f }; //! 発動可能になったときの解放ゲージの色。
+	const Vector4 vAwakeningActiveColor_ = { 0.88f, 0.63f, 1.0f, 1.0f }; //! 発動後の残り時間を表示する解放ゲージの色。
 
 	const float fDamageFlashTime_ = 0.35f;					//! 被弾したときに赤い幕を出す時間(秒)。
 	const float fDamageFlashAlpha_ = 0.45f;					//! 被弾した瞬間の赤い幕の濃さ。
@@ -322,14 +322,14 @@ namespace nsApp
 				return;
 			}
 
-			const float dt = nsSystem::IsGamePaused() ? 0.0f : g_gameTime->GetFrameDeltaTime();
+			const float dt = nsSystem::IsGamePaused() ? 0.0f : g_gameTime->GetFrameDeltaTime(); // ポーズで演出を止めるための経過時間。
 			fValpurgisKillSoundCooldown_ = (std::max)(0.0f, fValpurgisKillSoundCooldown_ - dt);
 			UpdateSlideEffects(*pPlayer, dt);
 			UpdateAwakeningHud(*pPlayer, dt);
-			const auto& weaponEffects = pPlayer->GetValpurgis();
-			UpdateMiasmaSound(dt > 0.0f && pPlayer->IsValpurgisEquipped() &&
-				weaponEffects.GetGraceRemaining() <= 0.0f && weaponEffects.GetMiasmaOverlay() > 0.0f);
-			const auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic");
+			const auto& weaponEffects = pPlayer->GetValpurgis(); // 瘴気の表示と音に使う武器の状態。
+			const bool bMiasmaVisible = weaponEffects.GetGraceRemaining() <= 0.0f && weaponEffects.GetMiasmaOverlay() > 0.0f; // 猶予が終わり瘴気が出ているか。
+			UpdateMiasmaSound(dt > 0.0f && pPlayer->IsValpurgisEquipped() && bMiasmaVisible);
+			const auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic"); // 取得進捗をHUDに表示するレリック。
 			relicHoldRatio_ = relic != nullptr && !relic->IsDead() && dt > 0.0f ? relic->GetRelicHoldRatio() : 0.0f;
 			SetBarRate(relicHoldFill_, relicHoldRatio_);
 
@@ -342,9 +342,9 @@ namespace nsApp
 			stValpurgisText_.SetText(L"");
 			if (pPlayer->IsValpurgisEquipped() && pPlayer->GetLifeState() == nsActor::EnLifeState::Alive)
 			{
-				const nsActor::Valpurgis& valpurgis = pPlayer->GetValpurgis();
-				wchar_t text[128];
-				const wchar_t* state = L"";
+				const nsActor::Valpurgis& valpurgis = pPlayer->GetValpurgis(); // スライド残数と回避状態を描画する武器の状態。
+				wchar_t text[128]; // ヴァルプルギスの状態表示を組み立てる一時バッファ。
+				const wchar_t* state = L""; // 回避や集中射撃などの状態表示。
 				if (valpurgis.IsDodgeConfirmed())
 					state = L"   ジャスト回避";
 				else if (valpurgis.IsDodging())
@@ -354,14 +354,15 @@ namespace nsApp
 				else if (valpurgis.IsMiasmaPaused())
 					state = L"   瘴気停止";
 
+				const float charges = valpurgis.GetCharges() + valpurgis.GetChargeFraction(); // 次回分の回復進捗を含むスライド残数。
+				const int maxCharges = valpurgis.GetMaxCharges(); // スライド残数の上限。
+				const float grace = valpurgis.GetGraceRemaining(); // 瘴気の猶予時間（秒）。
 				if (valpurgis.IsAwakened())
 					swprintf_s(text, L"双魔銃《ヴァルプルギス》   スライド無制限%ls", state);
-				else if (state[0] == L'\0' && valpurgis.GetGraceRemaining() > 0.0f)
-					swprintf_s(text, L"双魔銃《ヴァルプルギス》   スライド %.1f/%d   猶予 %.0f秒",
-						valpurgis.GetCharges() + valpurgis.GetChargeFraction(), valpurgis.GetMaxCharges(), ceilf(valpurgis.GetGraceRemaining()));
+				else if (state[0] == L'\0' && grace > 0.0f)
+					swprintf_s(text, L"双魔銃《ヴァルプルギス》   スライド %.1f/%d   猶予 %.0f秒", charges, maxCharges, ceilf(grace));
 				else
-					swprintf_s(text, L"双魔銃《ヴァルプルギス》   スライド %.1f/%d%ls",
-						valpurgis.GetCharges() + valpurgis.GetChargeFraction(), valpurgis.GetMaxCharges(), state);
+					swprintf_s(text, L"双魔銃《ヴァルプルギス》   スライド %.1f/%d%ls", charges, maxCharges, state);
 				stValpurgisText_.SetText(text);
 			}
 
@@ -393,7 +394,7 @@ namespace nsApp
 			UpdateCrosshair(pPlayer);
 
 			/* 命中の手応えを時間で消す。*/
-			const float fDeltaTime = dt;
+			const float fDeltaTime = dt; // 命中マーカーとダメージ表示の経過時間。
 			if (fHitMarkerTimer_ > 0.0f)
 				fHitMarkerTimer_ -= fDeltaTime;
 			if (fDamageTimer_ > 0.0f)
@@ -562,8 +563,8 @@ namespace nsApp
 
 		void InGameHud::UpdateCrosshair(const nsActor::Player* pPlayer)
 		{
-			const bool bFocused = pPlayer->IsValpurgisEquipped() && pPlayer->GetValpurgis().IsFireFocused();
-			const Vector4 color = bFocused ? Vector4(0.81f, 0.68f, 1.0f, 1.0f) : vWhiteColor_;
+			const bool bFocused = pPlayer->IsValpurgisEquipped() && pPlayer->GetValpurgis().IsFireFocused(); // 集中射撃用のクロスヘアを表示するか。
+			const Vector4 color = bFocused ? Vector4(0.81f, 0.68f, 1.0f, 1.0f) : vWhiteColor_; // 集中状態に対応するクロスヘアの色。
 			for (auto& line : aCrosshair_)
 				line.SetColor(color);
 
@@ -593,9 +594,9 @@ namespace nsApp
 
 		void InGameHud::UpdateAwakeningHud(const nsActor::Player& player, float dt)
 		{
-			const auto& weapon = player.GetValpurgis();
-			showAwakeningHud_ = player.IsValpurgisEquipped() && player.GetLifeState() == nsActor::EnLifeState::Alive &&
-				weapon.IsAwakeningEnabled();
+			const auto& weapon = player.GetValpurgis(); // ゲージの値を取得するヴァルプルギスの状態。
+			const bool bAlive = player.GetLifeState() == nsActor::EnLifeState::Alive; // 生存中の操作プレイヤーか。
+			showAwakeningHud_ = bAlive && player.IsValpurgisEquipped() && weapon.IsAwakeningEnabled();
 			if (!showAwakeningHud_)
 			{
 				awakeningFlash_ = 0.0f;
@@ -603,15 +604,15 @@ namespace nsApp
 			}
 
 			awakeningFlash_ = (std::max)(0.0f, awakeningFlash_ - dt);
-			wchar_t text[64];
-			const bool active = weapon.IsAwakened();
-			const bool ready = weapon.IsAwakeningReady();
-			const Vector4 barColor = active ? vAwakeningActiveColor_ : (ready ? vAwakeningReadyColor_ : vAwakeningBarColor_);
+			wchar_t text[64]; // 解放の操作や残り時間の表示を組み立てる一時バッファ。
+			const bool active = weapon.IsAwakened(); // 解放の残り時間を表示する状態か。
+			const bool ready = weapon.IsAwakeningReady(); // 解放の入力案内を表示する状態か。
+			const Vector4 barColor = active ? vAwakeningActiveColor_ : (ready ? vAwakeningReadyColor_ : vAwakeningBarColor_); // ゲージの状態に合わせた色。
 			if (active)
 				swprintf_s(text, L"解放中  %.1f秒", weapon.GetAwakeningRemaining());
 			else if (ready)
 			{
-				const bool pad = nsInput::InputGuideText::GetActiveDevice() == nsInput::EnActiveInputDevice::Gamepad;
+				const bool pad = nsInput::InputGuideText::GetActiveDevice() == nsInput::EnActiveInputDevice::Gamepad; // ゲームパッドの操作案内を表示するか。
 				swprintf_s(text, L"解放可能  %ls", pad ? L"LT + RB" : L"X");
 			}
 			else
@@ -621,7 +622,7 @@ namespace nsApp
 			stAwakeningText_.SetColor(ready ? vAwakeningReadyColor_ : vWhiteColor_);
 			stAwakeningBarFill_.SetMulColor(barColor);
 			SetBarRate(stAwakeningBarFill_, active ? weapon.GetAwakeningTimeRatio() : weapon.GetAwakeningGauge());
-			const float alpha = active ? 0.11f + 0.26f * (awakeningFlash_ / AWAKENING_FLASH_DURATION) : 0.0f;
+			const float alpha = active ? 0.11f + 0.26f * (awakeningFlash_ / AWAKENING_FLASH_DURATION) : 0.0f; // 解放中の画面効果と発動直後の明滅を合わせた濃さ。
 			stAwakeningOverlay_.SetMulColor({ 0.38f, 0.12f, 0.62f, alpha });
 			stAwakeningOverlay_.Update();
 		}
@@ -659,15 +660,15 @@ namespace nsApp
 		{
 			for (int i = 0; i < TRAIL_COUNT; ++i)
 			{
-				const SlideTrail& trail = slideTrails_[i];
+				const SlideTrail& trail = slideTrails_[i]; // 画面に描く残像の軌跡データ。
 				if (trail.life <= 0.0f)
 					continue;
 
-				const float fade = trail.life / SLIDE_TRAIL_LIFETIME;
-				const float angle = static_cast<float>(i) * 2.399963f;
-				const float radius = 0.76f + (1.0f - fade) * 0.43f;
-				const Vector3 position(cosf(angle) * 890.0f * radius, sinf(angle) * 490.0f * radius, 0.0f);
-				Quaternion rotation;
+				const float fade = trail.life / SLIDE_TRAIL_LIFETIME; // 残像の濃さを減らすための残り表示割合。
+				const float angle = static_cast<float>(i) * 2.399963f; // 各速度線が画面上で広がる角度。
+				const float radius = 0.76f + (1.0f - fade) * 0.43f; // 速度線を画面中央から外に広げる距離係数。
+				const Vector3 position(cosf(angle) * 890.0f * radius, sinf(angle) * 490.0f * radius, 0.0f); // 速度線の画面座標。
+				Quaternion rotation; // 速度線を画面中央から外へ向ける回転。
 				rotation.SetRotation(Vector3::AxisZ, atan2f(position.y, position.x));
 				SpriteRender& line = speedLines_[i];
 				line.SetPosition(position);
@@ -677,14 +678,14 @@ namespace nsApp
 				line.Update();
 				line.Draw(rc);
 
-				const Vector3 center = trail.position + Vector3(0.0f, 63.0f, 0.0f);
-				const float depth = (center - g_camera3D->GetPosition()).Dot(g_camera3D->GetForward());
+				const Vector3 center = trail.position + Vector3(0.0f, 63.0f, 0.0f); // 残像の足元から胴体の中心へ補正した位置。
+				const float depth = (center - g_camera3D->GetPosition()).Dot(g_camera3D->GetForward()); // カメラの前方軸に沿った残像までの距離。
 				if (depth < 180.0f)
 					continue;
 
-				Vector2 projected;
+				Vector2 projected; // 残像のワールド位置を投影した画面座標。
 				g_camera3D->CalcScreenPositionFromWorldPosition(projected, center);
-				const float scale = 630.0f / depth;
+				const float scale = 630.0f / depth; // カメラからの距離を反映した残像のサイズ係数。
 				SpriteRender& afterimage = afterimages_[i];
 				afterimage.SetPosition({ projected.x, projected.y, 0.0f });
 				afterimage.SetScale({ scale, scale, 1.0f });
@@ -724,8 +725,8 @@ namespace nsApp
 				SoundManager::Get().PlaySE(enSoundKind_ValpurgisWhoosh);
 				return;
 			}
-			if (stEvent.enType_ == nsEvent::EnGameEvent::ValpurgisKilled ||
-				stEvent.enType_ == nsEvent::EnGameEvent::ValpurgisAwakenedKill)
+			const bool bValpurgisKill = stEvent.enType_ == nsEvent::EnGameEvent::ValpurgisKilled; // 通常時の撃破通知か。
+			if (bValpurgisKill || stEvent.enType_ == nsEvent::EnGameEvent::ValpurgisAwakenedKill)
 			{
 				/* 貫通で同時に倒した敵の数だけ金属音が重ならないようにする。*/
 				if (fValpurgisKillSoundCooldown_ <= 0.0f)

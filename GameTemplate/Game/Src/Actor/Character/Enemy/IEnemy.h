@@ -1,12 +1,12 @@
 #pragma once
 #include "Src/Actor/Character/ICharacter.h"
-#include "Src/Actor/Character/Common/CharacterMovement.h"
 #include "Src/Actor/Character/Enemy/Transition/EnEnemyState.h"
 #include "Src/StateMachine/StateMachine.h"
 #include <algorithm>
 
 namespace nsApp
 {
+	class CharacterMovement;
 	namespace nsActor
 	{
 		/**
@@ -218,87 +218,43 @@ namespace nsApp
 			 * @param vPosition 設定する位置。
 			 */
 			virtual void SetPosition(const Vector3& vPosition) = 0;
+			//! 正面を向くワールド空間の方向ベクトルを返す。
 			virtual Vector3 GetFacingDirection() const = 0;
+
+			//! 撃破時にスライド残数を全回復する特殊敵かを返す。
 			virtual bool IsSpecialEnemy() const { return false; }
 
+			//! 被弾時に指定秒数だけこの敵の更新を止める。
 			void StartHitStop(float duration) { hitStop_ = (std::max)(hitStop_, duration); }
 
-			void StartDeathKnockback(const Vector3& shotDirection, float distance)
-			{
-				hitStop_ = 0.0f;
-				Vector3 direction{ shotDirection.x, 0.0f, shotDirection.z };
-				if (distance <= 0.0f || direction.Length() <= 0.0001f)
-					return;
+			//! 着弾方向と飛距離を設定し、ヒットストップを解除する。
+			void StartDeathKnockback(const Vector3& shotDirection, float distance);
 
-				direction.Normalize();
-				deathKnockbackOffset_ = direction * distance;
-				deathKnockbackRemaining_ = DEATH_KNOCKBACK_DURATION;
-			}
-
-			//! この個体から一定時間内に吸収できるHPを制限する。
-			float LimitLifeSteal(float amount, float cap, double now, float window)
-			{
-				if (now >= lifeStealWindowEnd_)
-				{
-					lifeStealWindowEnd_ = now + window;
-					lifeStealUsed_ = 0.0f;
-				}
-				const float allowed = std::clamp(cap - lifeStealUsed_, 0.0f, amount);
-				lifeStealUsed_ += allowed;
-				return allowed;
-			}
+			//! 指定時間内にこの敵から吸収できる残りHPを返し、消費する。
+			float LimitLifeSteal(float amount, float cap, double now, float window);
 
 		protected:
+			//! 現在の死亡演出が吹き飛び付きかを返す。
 			bool HasDeathKnockback() const { return deathKnockbackOffset_.Length() > 0.0f; }
 
-			Quaternion GetDeathKnockbackTilt() const
-			{
-				Vector3 axis{ deathKnockbackOffset_.z, 0.0f, -deathKnockbackOffset_.x };
-				axis.Normalize();
-				const float remaining = deathKnockbackRemaining_ / DEATH_KNOCKBACK_DURATION;
-				Quaternion tilt;
-				tilt.SetRotation(axis, DirectX::XMConvertToRadians(78.0f) * (1.0f - remaining * remaining));
-				return tilt;
-			}
+			//! 吹き飛びの経過に応じたモデルの傾きを返す。
+			Quaternion GetDeathKnockbackTilt() const;
 
-			void UpdateDeathKnockback(CharacterMovement& movement, Vector3& position, float dt)
-			{
-				const float step = (std::min)(dt, deathKnockbackRemaining_);
-				if (step <= 0.0f)
-					return;
+			//! 減速しながら吹き飛び位置を更新する。
+			void UpdateDeathKnockback(CharacterMovement& movement, Vector3& position, float dt);
 
-				/* 減速中の平均速度で、フレーム間隔によらず同じ距離まで移動する。*/
-				const float remaining = deathKnockbackRemaining_ - step;
-				const float speedScale = (deathKnockbackRemaining_ + remaining) /
-					(DEATH_KNOCKBACK_DURATION * DEATH_KNOCKBACK_DURATION);
-				position = movement.Execute(deathKnockbackOffset_ * speedScale, step);
-				deathKnockbackRemaining_ = remaining;
-			}
+			//! ヒットストップの残り時間を進め、このフレームの停止を判定する。
+			bool IsHitStopped(float dt);
 
-			bool IsHitStopped(float dt)
-			{
-				if (hitStop_ <= 0.0f)
-					return false;
-				hitStop_ -= dt;
-				return true;
-			}
-
-			void ResetCombatState()
-			{
-				lifeStealWindowEnd_ = 0.0;
-				lifeStealUsed_ = 0.0f;
-				hitStop_ = 0.0f;
-				deathKnockbackOffset_ = Vector3::Zero;
-				deathKnockbackRemaining_ = 0.0f;
-			}
+			//! プールから再利用する個体の吸収と被弾の状態を初期化する。
+			void ResetCombatState();
 
 		private:
-			static constexpr float DEATH_KNOCKBACK_DURATION = 0.20f;
-			float hitStop_ = 0.0f;
-			Vector3 deathKnockbackOffset_ = Vector3::Zero;
-			float deathKnockbackRemaining_ = 0.0f;
-			double lifeStealWindowEnd_ = 0.0;
-			float lifeStealUsed_ = 0.0f;
+			float hitStop_ = 0.0f; //! 被弾で敵の更新を止める残り時間（秒）。
+			Vector3 deathKnockbackOffset_ = Vector3::Zero; //! 遮蔽物がなければ吹き飛ぶ水平変位（cm）。
+			float deathKnockbackRemaining_ = 0.0f; //! 死亡時の吹き飛び移動の残り時間（秒）。
+			double lifeStealWindowEnd_ = 0.0; //! この敵のHP吸収制限が解除される時刻（秒）。
+			float lifeStealUsed_ = 0.0f; //! 現在の吸収制限期間に消費したHP量。
 		};
 	}
 }

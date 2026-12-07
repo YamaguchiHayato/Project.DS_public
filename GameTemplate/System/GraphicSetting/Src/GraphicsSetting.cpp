@@ -10,8 +10,8 @@
 namespace
 {
 	const char* SETTING_PATH = "Assets/data/graphicSetting.tsv"; //! 設定ファイルの場所。
-	constexpr int SETTING_VERSION = 1;
-	const nsApp::nsData::SettingRange DIFFICULTY_RANGE = { "difficulty", 0.0f, 3.0f, 1.0f, 1.0f };
+	constexpr int SETTING_VERSION = 1; // ヴァルプルギスの解禁状態を保存する設定形式のバージョン。
+	const nsApp::nsData::SettingRange DIFFICULTY_RANGE = { "difficulty", 0.0f, 3.0f, 1.0f, 1.0f }; //! 難易度の保存名、範囲、刻み幅、初期値。
 }
 
 namespace nsApp
@@ -45,8 +45,8 @@ namespace nsApp
 			std::string line;
 			std::getline(file, line);
 
-			int version = 0;
-			bool unlocked = false;
+			int version = 0; // 読み込んだ設定形式のバージョン。
+			bool unlocked = false; // 設定から読み取った解禁状態。
 			while (std::getline(file, line))
 			{
 				/* タブ区切りで分割する。*/
@@ -56,9 +56,9 @@ namespace nsApp
 
 				/* 項目名と値を取得する。stof は数字でない値で例外を投げるので、落ちない strtof を使う。*/
 				const std::string name = line.substr(0, tab);
-				const char* const begin = line.c_str() + tab + 1;
-				char* end = nullptr;
-				const float value = std::strtof(begin, &end);
+				const char* const begin = line.c_str() + tab + 1; // 設定値の数値変換を始める位置。
+				char* end = nullptr; // 数字として読み取れた範囲の終点。
+				const float value = std::strtof(begin, &end); // 読み込んだ設定値。
 				if (begin == end || !std::isfinite(value))
 					continue;
 
@@ -83,8 +83,8 @@ namespace nsApp
 		bool GraphicsSetting::Save()
 		{
 			/* 設定項目を反映するTSVファイルを保存する。*/
-			const std::filesystem::path temporary = std::string(SETTING_PATH) + ".tmp";
-			std::ofstream file(temporary);
+			const std::filesystem::path temporary = std::string(SETTING_PATH) + ".tmp"; // 設定を置き換える前に保存内容を書き込む一時ファイル。
+			std::ofstream file(temporary); // 一時ファイルへの出力ストリーム。
 			if (!file.is_open())
 				return false;
 
@@ -94,11 +94,11 @@ namespace nsApp
 			control_.Write(file);
 			video_.Write(file);
 			sound_.Write(file);
-			file << "version\t" << SETTING_VERSION << '\n'
-				<< DIFFICULTY_RANGE.key_ << '\t' << static_cast<int>(difficulty_) << '\n'
-				<< "valpurgisUnlocked\t" << valpurgisUnlocked_ << '\n';
+			file << "version\t" << SETTING_VERSION << '\n';
+			file << DIFFICULTY_RANGE.key_ << '\t' << static_cast<int>(difficulty_) << '\n';
+			file << "valpurgisUnlocked\t" << valpurgisUnlocked_ << '\n';
 			file.close();
-			std::error_code error;
+			std::error_code error; // 保存ファイルの入れ替えに失敗したときの理由。
 			if (!file.fail())
 			{
 				std::filesystem::rename(temporary, SETTING_PATH, error);

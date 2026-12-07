@@ -24,8 +24,8 @@ namespace nsApp
 			workAimDir_ = pPlayer->GetLookDirection();
 
 			/* 武器を持っていなければ撃てない。*/
-			auto& inventory = pPlayer->GetWeaponInventory();
-			auto* pWeapon = inventory.GetCurrentWeapon();
+			auto& inventory = pPlayer->GetWeaponInventory(); // 現在の武器の確認と発射に使う所持武器。
+			auto* pWeapon = inventory.GetCurrentWeapon(); // 射撃入力を受け付ける武器。
 			if (pWeapon == nullptr)
 				return;
 
@@ -34,8 +34,8 @@ namespace nsApp
 				return;
 
 			/* フルオートとヴァルプルギスは、射撃ボタンを押している間だけ次の射撃を始める。*/
-			const auto& intent = pPlayer->GetIntent();
-			const bool bFireWhileHeld = pWeapon->IsFullAuto() || pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun;
+			const auto& intent = pPlayer->GetIntent(); // 単押しと長押しを判別するフレーム入力。
+			const bool bFireWhileHeld = pWeapon->IsFullAuto() || pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun; // 長押し中に次の射撃を始められる武器か。
 			workWantFire_ = bFireWhileHeld ? intent.bFirePress_ : intent.bFireTrigger_;
 
 			/* バースト射撃中ならボタンを離しても撃ち続ける。*/
@@ -73,8 +73,8 @@ namespace nsApp
 
 			/* 射撃の反動を加える。*/
 			pPlayer->ApplyFireRecoil(pWeapon);
-			const float fSpreadScale = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun
-				? pPlayer->GetValpurgis().GetFireSpreadScale() : 1.0f;
+			const bool bValpurgis = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun; // 集中射撃の補正対象か。
+			const float fSpreadScale = bValpurgis ? pPlayer->GetValpurgis().GetFireSpreadScale() : 1.0f; // 1発で増える拡散の倍率。
 			pPlayer->AddSpreadShot(pWeapon->GetSpreadPerShot() * fSpreadScale);
 
 			/* 拡散が最大値を超えないようにする。*/

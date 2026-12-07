@@ -23,12 +23,12 @@ namespace nsApp
 			bool bFirePress_ = false;		//! 射撃(押しっぱなし=フルオート)。
 			bool bFireTrigger_ = false;		//! 射撃(押した瞬間=単発)。
 			bool bShoveTrigger_ = false;		//! 近接(shove。押した瞬間)。
-			bool bSlideTrigger_ = false;
-			bool bJustDodgeTrigger_ = false;
-			bool bAwakeningTrigger_ = false;
+			bool bSlideTrigger_ = false; //! スライド操作を押した瞬間。
+			bool bJustDodgeTrigger_ = false; //! ジャスト回避操作を押した瞬間。
+			bool bAwakeningTrigger_ = false; //! 解放操作を押した瞬間。
 			bool bAdsPress_ = false;			//! 覗き込み(ADS。押しっぱなし)。
 			bool bReloadTrigger_ = false;	//! リロード(押した瞬間)。
-			bool bUseHeld_ = false;
+			bool bUseHeld_ = false; //! インタラクト操作を押している間。レリック取得の進捗に使う。
 			bool bUseTrigger_ = false;		//! 使用・インタラクト(押した瞬間。武器/アイテム/ドア等)。
 			bool bUseHold_ = false;			//! 使用・蘇生ホールド(押しっぱなし。ダウン中の味方を起こす)。
 			bool bWeaponNextTrigger_ = false;	//! 武器切替(次)。

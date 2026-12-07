@@ -64,8 +64,12 @@ namespace nsApp
 			/**
 			 * @brief 落ちている銃と手持ちを入れ替える。
 			 * @details 移設元: Player::SwapWeaponWithPickup。
+			 * @param pPickup 拾う武器。
+			 * @param bDebug デバッグ時に難易度制限を免除するか。
 			 */
 			bool SwapWeaponWithPickup(nsItem::Pickup* pPickup, bool bDebug = false);
+
+			//! 取得条件と長押し入力を確認し、完了したレリックを装備へ反映する。
 			void UpdateValpurgisPickup(float dt);
 
 

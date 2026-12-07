@@ -98,14 +98,14 @@ namespace nsApp
 				return 0.0f;
 
 			/* 武器が無ければ拡散も無い。*/
-			const auto* pWeapon = pPlayer_->GetWeaponInventory().GetCurrentWeapon();
+			const auto* pWeapon = pPlayer_->GetWeaponInventory().GetCurrentWeapon(); // 拡散を計算する装備中の武器。
 			if (pWeapon == nullptr)
 				return 0.0f;
 
-			const float fBaseSpread = pWeapon->GetSpreadHip() + (pWeapon->GetSpreadAds() - pWeapon->GetSpreadHip()) * pPlayer_->GetAdsRate();
-			const float fSpread = fBaseSpread * pPlayer_->GetStanceSpreadRate() + pPlayer_->GetSpreadShot();
-			const float fScale = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun
-				? pPlayer_->GetValpurgis().GetFireSpreadScale() : 1.0f;
+			const float fBaseSpread = pWeapon->GetSpreadHip() + (pWeapon->GetSpreadAds() - pWeapon->GetSpreadHip()) * pPlayer_->GetAdsRate(); // 覗き込みの割合に応じた基礎拡散角。
+			const float fSpread = fBaseSpread * pPlayer_->GetStanceSpreadRate() + pPlayer_->GetSpreadShot(); // 姿勢と連射を反映した拡散角。
+			const bool bValpurgis = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun; // 固有の拡散補正を使う武器か。
+			const float fScale = bValpurgis ? pPlayer_->GetValpurgis().GetFireSpreadScale() : 1.0f; // 集中射撃による拡散倍率。
 			return fSpread * fScale;
 		}
 
@@ -113,7 +113,7 @@ namespace nsApp
 		Vector3 PlayerCalc::MakeSpreadDirection(const Vector3& vAimDir) const
 		{
 			/* 弾とクロスヘアで同じ拡散角を使う。*/
-			const float fSpread = GetCurrentSpread();
+			const float fSpread = GetCurrentSpread(); // クロスヘアの表示と共通の拡散角。
 			if (fSpread <= 0.0001f)
 				return vAimDir;
 
@@ -164,9 +164,9 @@ namespace nsApp
 
 			/* 覗き込みとスライド後の集中射撃では視点の跳ねを抑える。*/
 			workAdsMul_ = 1.0f - (1.0f - ADS_RECOIL_RATE) * pPlayer_->GetAdsRate();
-			const float fRecoilScale = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun
-				? pPlayer_->GetValpurgis().GetFireRecoilScale() : 1.0f;
-			const float fViewRecoil = workAdsMul_ * fRecoilScale;
+			const bool bValpurgis = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun; // 固有の反動補正を使う武器か。
+			const float fRecoilScale = bValpurgis ? pPlayer_->GetValpurgis().GetFireRecoilScale() : 1.0f; // 集中射撃による反動倍率。
+			const float fViewRecoil = workAdsMul_ * fRecoilScale; // 視点の跳ねに適用する反動倍率。
 
 			/* パターンの倍率に武器の反動量を掛けて、視点を跳ね上げる。*/
 			pPlayer_->AddRecoilPitch(pWeapon->GetRecoilPitch() * pWeapon->GetLastRecoilStep().fPitch_ * fViewRecoil);
@@ -177,8 +177,7 @@ namespace nsApp
 		}
 
 
-		void PlayerCalc::FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, float fRange, int iMaxCount,
-			std::vector<HitEnemy>& vecOutHits, bool skipDeadEnemies)
+		void PlayerCalc::FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, float fRange, int iMaxCount, std::vector<HitEnemy>& vecOutHits, bool skipDeadEnemies)
 		{
 			/* nullの場合、処理しない。*/
 			if (pPlayer_ == nullptr)
@@ -198,8 +197,8 @@ namespace nsApp
 
 				/* レイに触れなければスキップ。*/
 				workHit_ = HitEnemy();
-				if (!nsCombat::HitBoxSet::GetShared(CharacterModelType::Common).FindHitPart(
-					vRayStart, vRayDirection, fRange, pEnemy->GetPosition(), workHit_.stResult_))
+				const auto& hitBoxes = nsCombat::HitBoxSet::GetShared(CharacterModelType::Common); // 敵の部位判定を取得する。
+				if (!hitBoxes.FindHitPart(vRayStart, vRayDirection, fRange, pEnemy->GetPosition(), workHit_.stResult_))
 					continue;
 
 				/* 命中した敵を記録する。*/
@@ -231,16 +230,16 @@ namespace nsApp
 			/* 拡散のぶんだけ照準をばらつかせた、実際の弾道。*/
 			workShotDir_ = MakeSpreadDirection(vAimDir);
 
-			const bool bValpurgis = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun;
-			const auto& valpurgis = pPlayer_->GetValpurgis();
-			const bool bAwakened = bValpurgis && valpurgis.IsAwakened();
-			const int iMaxCount = bAwakened ? valpurgis.GetAwakenedMaxTargets() : pWeapon->GetPenetrateCount() + 1;
-			float fRange = pPlayer_->GetPlayerStatus().fWeaponRange_;
-			Vector3 vRayEnd = vEyePos + workShotDir_ * fRange;
+			const bool bValpurgis = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun; // 固有の射撃判定を使うヴァルプルギスか。
+			const auto& valpurgis = pPlayer_->GetValpurgis(); // 発射時に参照するヴァルプルギスの状態。
+			const bool bAwakened = bValpurgis && valpurgis.IsAwakened(); // 解放時の貫通と弾道を適用するか。
+			const int iMaxCount = bAwakened ? valpurgis.GetAwakenedMaxTargets() : pWeapon->GetPenetrateCount() + 1; // 1発で拾う敵の最大数。
+			float fRange = pPlayer_->GetPlayerStatus().fWeaponRange_; // 遮蔽物で短縮する前の最大射程。
+			Vector3 vRayEnd = vEyePos + workShotDir_ * fRange; // 射程、遮蔽物、敵の命中点から決まる弾道終点。
 			if (bAwakened)
 			{
 				/* 解放中は敵を貫通するが、壁や床に届いたらそこで止まる。*/
-				const auto obstacle = nsSystem::RaycastQuery().TraceStatic(vEyePos, vRayEnd);
+				const auto obstacle = nsSystem::RaycastQuery().TraceStatic(vEyePos, vRayEnd); // 解放弾を止める最初の壁や床。
 				if (obstacle.bHit_)
 				{
 					fRange = obstacle.fDistance_;
@@ -251,9 +250,9 @@ namespace nsApp
 
 			for (const HitEnemy& hit : workHits_)
 			{
-				const auto& part = hit.stResult_;
-				const float fDamageRate = part.fDamageRate_ * pWeapon->CalcFalloffRate(part.fDistance_);
-				const int iDamage = static_cast<int>(pWeapon->GetAttackPower() * fDamageRate);
+				const auto& part = hit.stResult_; // 実際に当たった部位と命中位置。
+				const float fDamageRate = part.fDamageRate_ * pWeapon->CalcFalloffRate(part.fDistance_); // 部位と距離によるダメージ倍率。
+				const int iDamage = static_cast<int>(pWeapon->GetAttackPower() * fDamageRate); // 武器の固有効果を適用する前のダメージ。
 				pPlayer_->DealBulletDamage(hit.pEnemy_, iDamage, part.vHitPoint_, workShotDir_, part.enPart_ == nsCombat::EnHitPart::Head);
 			}
 

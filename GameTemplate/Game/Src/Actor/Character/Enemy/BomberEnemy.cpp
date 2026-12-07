@@ -17,6 +17,13 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		Vector3 BomberEnemy::GetFacingDirection() const
+		{
+			Vector3 forward = Vector3::AxisZ; // 姿勢を適用する前のモデルの前方軸。
+			qLook_.Apply(forward);
+			return forward;
+		}
+
 #define TYPE_BOMBER CharacterModelType::Bomber
 
 
@@ -291,8 +298,8 @@ namespace nsApp
 				return;
 
 			/* 爆発半径外ならダメージを出さない。*/
-			if (GetDistanceToTarget() > stStatus_.fExplodeRange_ &&
-				!pTarget_->IsDodgingAttackInRange(vPosition_, stStatus_.fExplodeRange_))
+			const float fBlastRange = stStatus_.fExplodeRange_; // 爆風ダメージが届く半径。
+			if (GetDistanceToTarget() > fBlastRange && !pTarget_->IsDodgingAttackInRange(vPosition_, fBlastRange))
 				return;
 
 			/* 範囲内の対象へダメージを出す。*/
@@ -508,7 +515,7 @@ namespace nsApp
 				return;
 
 			/* 経過時間を更新する。*/
-			const float dt = g_gameTime->GetFrameDeltaTime();
+			const float dt = g_gameTime->GetFrameDeltaTime(); // 今回の死亡演出に使う経過時間（秒）。
 			UpdateDeathKnockback(stMovement_, vPosition_, dt);
 			fDeathFadeTimer_ += dt;
 

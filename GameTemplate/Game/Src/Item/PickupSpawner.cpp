@@ -220,10 +220,10 @@ namespace nsApp
 		void PickupSpawner::SpawnValpurgisRelic(const Vector3& position)
 		{
 			/* 配置点の床が障害物でふさがっていたら、同じ区画の近くを探す。 */
-			Vector3 floor;
-			if (!FindFloorPosition(position, floor) &&
-				!FindFloorPosition(position + Vector3(400.0f, 0.0f, -250.0f), floor) &&
-				!FindFloorPosition(position + Vector3(1050.0f, 0.0f, 0.0f), floor))
+			Vector3 floor; // レリックを置ける床面の座標。
+			const Vector3 nearby = position + Vector3(400.0f, 0.0f, -250.0f); // 第1候補がふさがっていた場合の近傍候補。
+			const Vector3 farther = position + Vector3(1050.0f, 0.0f, 0.0f); // 近傍候補もふさがっていた場合の候補。
+			if (!FindFloorPosition(position, floor) && !FindFloorPosition(nearby, floor) && !FindFloorPosition(farther, floor))
 			{
 				DebugPrintW(L"[Valpurgis] No valid floor for relic\n");
 				return;

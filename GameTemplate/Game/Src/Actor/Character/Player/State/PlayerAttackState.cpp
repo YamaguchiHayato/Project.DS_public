@@ -45,12 +45,12 @@ namespace nsApp
 				return;
 
 			/* 武器のクールタイム・リロード進行などを進める。アドレナリン中は手が速い。*/
-			const Valpurgis& valpurgis = pPlayer->GetValpurgis();
-			const bool bDodging = valpurgis.IsDodging();
-			const bool bCanHandleWeapon = !valpurgis.SlidThisFrame() && !bDodging;
-			const bool bValpurgis = pPlayer->IsValpurgisEquipped();
-			const float fFocusedFireInterval = bValpurgis ? valpurgis.GetFocusedFireInterval() : 0.0f;
-			const float fFireSpeedRate = bValpurgis ? valpurgis.GetFireSpeedScale() : 1.0f;
+			const Valpurgis& valpurgis = pPlayer->GetValpurgis(); // 武器操作に影響する移動アクションと解放の状態。
+			const bool bDodging = valpurgis.IsDodging(); // 射撃を受け付けない回避中か。
+			const bool bCanHandleWeapon = !valpurgis.SlidThisFrame() && !bDodging; // リロードや持ち替えを受け付けられるか。
+			const bool bValpurgis = pPlayer->IsValpurgisEquipped(); // ヴァルプルギス固有の射撃設定を使うか。
+			const float fFocusedFireInterval = bValpurgis ? valpurgis.GetFocusedFireInterval() : 0.0f; // 集中射撃の専用発射間隔。
+			const float fFireSpeedRate = bValpurgis ? valpurgis.GetFireSpeedScale() : 1.0f; // 解放の有無を反映した発射タイマー倍率。
 			pPlayer->GetWeaponInventory().Update(deltaTime, pPlayer->GetActionSpeedRate(), fFocusedFireInterval, fFireSpeedRate);
 
 			/* 覗き込みは Strategy に任せる。*/

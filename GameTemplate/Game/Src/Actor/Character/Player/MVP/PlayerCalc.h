@@ -73,11 +73,15 @@ namespace nsApp
 			void ApplyFireRecoil(nsWeapon::Weapon* pWeapon);
 
 			/**
-			 * @brief レイ上の敵を集める。
-			 * @details 移設元: Player::FindHitEnemies。
+			 * @brief 射程内でレイに触れた敵を手前から集める。
+			 * @param vRayStart レイの始点。
+			 * @param vRayDirection レイの正規化された方向。
+			 * @param fRange 射程（cm）。
+			 * @param iMaxCount 取得する命中の最大数。
+			 * @param vecOutHits 近い順の命中結果を受け取る配列。
+			 * @param skipDeadEnemies 死亡済みの敵を候補から除外するか。
 			 */
-			void FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, float fRange, int iMaxCount,
-				std::vector<HitEnemy>& vecOutHits, bool skipDeadEnemies = false);
+			void FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, float fRange, int iMaxCount, std::vector<HitEnemy>& vecOutHits, bool skipDeadEnemies = false);
 
 			/**
 			 * @brief ヒットスキャン1発を処理する。

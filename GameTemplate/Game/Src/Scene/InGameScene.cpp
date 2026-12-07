@@ -261,7 +261,7 @@ namespace nsApp
 			if (!nsSystem::nsLoading::InGameLoader::GetAsset().IsPickupsSpawned())
 				SpawnPickups();
 
-			const auto& settings = nsData::GraphicsSetting::Get();
+			const auto& settings = nsData::GraphicsSetting::Get(); // レリックの配置と装備に使う難易度・解禁状態。
 			if (settings.IsValpurgisAllowed() && !settings.IsValpurgisUnlocked())
 				stPickupSpawner_.SpawnValpurgisRelic(nsActor::Valpurgis::GetRelicPosition());
 
@@ -423,7 +423,7 @@ namespace nsApp
 				UpdateCamera();
 				stSafeRoomModel_.SetRimLight(0.0f, 2.0f, vBeaconLightColor_);
 				nsSystem::SetCinematicActive(false);
-				const auto& settings = nsData::GraphicsSetting::Get();
+				const auto& settings = nsData::GraphicsSetting::Get(); // レリックの配置と装備に使う難易度・解禁状態。
 				if (pPlayer_ != nullptr && settings.IsValpurgisAllowed() && settings.IsValpurgisUnlocked())
 					pPlayer_->GiveValpurgis();
 				return;
@@ -665,7 +665,7 @@ namespace nsApp
 			/* 覗き込むほど画角を狭めて、拡大されたように見せる。*/
 			const float fAdsRate = pPlayer_->GetAdsRate();
 			const float fZoomRate = 1.0f + (pPlayer_->GetAdsZoomRate() - 1.0f) * fAdsRate;
-			const bool bSlideFov = nsData::GraphicsSetting::Get().GetCamera().IsON(nsData::CameraItem::SlideFov);
+			const bool bSlideFov = nsData::GraphicsSetting::Get().GetCamera().IsON(nsData::CameraItem::SlideFov); // ヴァルプルギスの画角演出を有効にするか。
 			g_camera3D->SetViewAngle(fBaseViewAngle_ * fZoomRate + (bSlideFov ? pPlayer_->GetValpurgis().GetFovOffset() : 0.0f));
 
 			g_camera3D->Update();

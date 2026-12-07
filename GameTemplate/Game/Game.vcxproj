@@ -255,6 +255,7 @@
     <ClCompile Include="Src\Input\CursorLocker\CursorLocker.cpp" />
     <ClCompile Include="Src\Input\CursorLocker\InputMapper.cpp" />
     <ClCompile Include="Src\Input\Context\InputMappingContext.cpp" />
+    <ClCompile Include="Src\Input\Context\PhysicalBinding.cpp" />
     <ClCompile Include="Src\Input\Device\GamePadDevice.cpp" />
     <ClCompile Include="Src\Input\Device\KeyboardDevice.cpp" />
     <ClCompile Include="Src\Input\Device\MouseDevice.cpp" />
@@ -331,6 +332,7 @@
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyChaseState.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyIdleState.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\CommonEnemy.cpp" />
+    <ClCompile Include="Src\Actor\Character\Enemy\IEnemy.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameCamera.cpp" />
     <ClCompile Include="Src\Scene\InGameScene.cpp" />

@@ -134,7 +134,7 @@ namespace nsApp
 			systems_.Init(this, stPlayerStatus_, vPosition_);
 
 			/* プレイ開始時の難易度を、その周回の被ダメージに反映する。 */
-			const auto& health = stPlayerStatus_.stHealthRule_;
+			const auto& health = stPlayerStatus_.stHealthRule_; // 難易度別の被ダメージ倍率を持つ体力設定。
 			switch (nsData::GraphicsSetting::Get().GetDifficulty())
 			{
 			case nsData::Difficulty::Easy: fDifficultyDamageScale_ = health.fEasyDamageScale_; break;
@@ -176,9 +176,10 @@ namespace nsApp
 			const float fDeltaTime = g_gameTime->GetFrameDeltaTime();
 
 			/* 1.操作意図を取得する(ローカル入力 or ネット受信をコントローラが吸収する)。*/
-			const bool bValpurgisEquipped = IsValpurgisEquipped();
-			if (bValpurgisEquipped && stValpurgis_.IsAwakeningReady() && enLifeState_ == EnLifeState::Alive &&
-				!IsHealing() && !nsSystem::IsGamePaused())
+			const bool bValpurgisEquipped = IsValpurgisEquipped(); // 入力を読む時点でヴァルプルギスを構えているか。
+			const bool bAwakeningReady = bValpurgisEquipped && stValpurgis_.IsAwakeningReady(); // 構えた武器が解放可能か。
+			const bool bCanAct = enLifeState_ == EnLifeState::Alive && !IsHealing() && !nsSystem::IsGamePaused(); // 解放入力を受け付ける状態か。
+			if (bAwakeningReady && bCanAct)
 			{
 				nsInput::InputMapper::GetInputManager().ConsumePadChord(nsInput::EnAction::Awakening);
 			}
@@ -352,14 +353,14 @@ namespace nsApp
 			if (iDamage < 1)
 				iDamage = 1;
 
-			const bool bValpurgis = enLifeState_ == EnLifeState::Alive && IsValpurgisEquipped();
+			const bool bValpurgis = enLifeState_ == EnLifeState::Alive && IsValpurgisEquipped(); // 命中にヴァルプルギスの固有効果を適用するか。
 			if (bValpurgis)
 				iDamage = stValpurgis_.ApplyDamageBonus(*pEnemy, GetEyePosition(), iDamage);
 
-			const int iHpBefore = pEnemy->GetCurrentHP();
+			const int iHpBefore = pEnemy->GetCurrentHP(); // ダメージを受ける前の敵のHP。
 			pEnemy->ApplyDamage(iDamage);
-			const int iDealt = iHpBefore - pEnemy->GetCurrentHP();
-			const bool bKilled = iHpBefore > 0 && pEnemy->IsDead();
+			const int iDealt = iHpBefore - pEnemy->GetCurrentHP(); // 吸収の計算に使う実際に減ったHP。
+			const bool bKilled = iHpBefore > 0 && pEnemy->IsDead(); // 今回の命中で初めて敵を倒したか。
 			if (bValpurgis && iDealt > 0)
 			{
 				stValpurgis_.OnHit(*this, *pEnemy, iDealt);
@@ -475,7 +476,7 @@ namespace nsApp
 			if (bCanJustDodge && enLifeState_ == EnLifeState::Alive && stValpurgis_.TryDodge(*this))
 				return;
 
-			const float damageScale = std::isfinite(fDifficultyDamageScale_) ? std::clamp(fDifficultyDamageScale_, 0.01f, 10.0f) : 1.0f;
+			const float damageScale = std::isfinite(fDifficultyDamageScale_) ? std::clamp(fDifficultyDamageScale_, 0.01f, 10.0f) : 1.0f; // 設定値を有効範囲へ収めた被ダメージ倍率。
 			iDamage = (std::max)(1, static_cast<int>(std::lround(iDamage * damageScale)));
 
 			/* 攻撃を受けたことを通知する(画面の赤い幕など)。一時体力で受け止めた場合も痛みは伝える。*/
@@ -556,16 +557,31 @@ namespace nsApp
 		}
 
 
+		bool Player::IsDodgingAttackInRange(const Vector3& origin, float radius) const
+		{
+			return IsValpurgisEquipped() && stValpurgis_.WasInDodgeRange(origin, radius);
+		}
+
+		bool Player::IsLimping() const
+		{
+			return !IsValpurgisEquipped() && !IsAdrenalineActive() && (GetTotalHP() < stPlayerStatus_.stHealthRule_.iLimpHP_);
+		}
+
+		void Player::FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, int iMaxCount, std::vector<HitEnemy>& vecOutHits)
+		{
+			systems_.GetCalc().FindHitEnemies(vRayStart, vRayDirection, GetPlayerStatus().fWeaponRange_, iMaxCount, vecOutHits);
+		}
+
 		bool Player::IsValpurgisEquipped() const
 		{
-			const nsWeapon::Weapon* weapon = stWeaponInventory_.GetWeapon(stWeaponInventory_.GetCurrentSlot());
+			const nsWeapon::Weapon* weapon = stWeaponInventory_.GetWeapon(stWeaponInventory_.GetCurrentSlot()); // 現在構えている武器。
 			return weapon != nullptr && weapon->GetType() == nsWeapon::EnWeaponType::DualHandgun;
 		}
 
 
 		void Player::UpdateValpurgisDebug()
 		{
-			const auto& mapper = nsInput::InputMapper::GetInputManager();
+			const auto& mapper = nsInput::InputMapper::GetInputManager(); // 調整とデバッグ付与の操作を取得する入力管理。
 #ifdef ENABLE_DEBUG_COMMANDS
 			if (mapper.IsActionActive(nsInput::EnAction::DebugReloadValpurgis))
 				DebugPrintW(L"[Valpurgis] JSON: %ls\n", Valpurgis::ReloadSettings() ? L"reloaded" : L"load failed");
@@ -583,11 +599,11 @@ namespace nsApp
 
 		void Player::GiveValpurgis(bool bDebug)
 		{
-			const nsWeapon::Weapon* main = stWeaponInventory_.GetWeapon(nsWeapon::EnWeaponSlot::Main);
+			const nsWeapon::Weapon* main = stWeaponInventory_.GetWeapon(nsWeapon::EnWeaponSlot::Main); // 付与前に確認するメイン武器。
 			if (main != nullptr && main->GetType() == nsWeapon::EnWeaponType::DualHandgun)
 				return;
 
-			auto* pickup = NewGO<nsItem::Pickup>(0, "pickup");
+			auto* pickup = NewGO<nsItem::Pickup>(0, "pickup"); // 通常の拾得処理を経由して武器を付与するための拾得物。
 			pickup->SetupWeapon(nsWeapon::EnWeaponType::DualHandgun, vPosition_);
 			systems_.GetItem().SwapWeaponWithPickup(pickup, bDebug);
 			DeleteGO(pickup);

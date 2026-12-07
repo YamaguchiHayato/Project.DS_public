@@ -15,6 +15,13 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		Vector3 BiteEnemy::GetFacingDirection() const
+		{
+			Vector3 forward = Vector3::AxisZ; // 姿勢を適用する前のモデルの前方軸。
+			look_.Apply(forward);
+			return forward;
+		}
+
 #define TYPE_BITE CharacterModelType::Bite
 
 
@@ -566,9 +573,11 @@ namespace nsApp
 		bool BiteEnemy::IsTargetInMeleeRange()
 		{
 			/* 近接円以内なら true。*/
-			return GetDistanceToTarget() <= meleeRange_ ||
-				(target_ != nullptr && transition_.GetCurrentState() == EnEnemyState::Melee &&
-					target_->IsDodgingAttackInRange(position_, meleeRange_));
+			if (GetDistanceToTarget() <= meleeRange_)
+				return true;
+
+			const bool bMelee = transition_.GetCurrentState() == EnEnemyState::Melee; // 近接攻撃が始まっているか。
+			return target_ != nullptr && bMelee && target_->IsDodgingAttackInRange(position_, meleeRange_);
 		}
 
 

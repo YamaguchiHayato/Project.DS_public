@@ -17,6 +17,13 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		Vector3 CommonEnemy::GetFacingDirection() const
+		{
+			Vector3 forward = Vector3::AxisZ; // 姿勢を適用する前のモデルの前方軸。
+			qLook_.Apply(forward);
+			return forward;
+		}
+
 #define TYPE_COMMON CharacterModelType::Common
 
 		void CommonEnemy::InitCharacterModel()
@@ -168,9 +175,12 @@ namespace nsApp
 		bool CommonEnemy::IsTargetInAttackRange()
 		{
 			/* 攻撃距離以内ならtrue。*/
-			return GetDistanceToTarget() <= stStatus_.fAttackRange_ ||
-				(pTarget_ != nullptr && stTransition_.GetCurrentState() == EnEnemyState::Attack &&
-					pTarget_->IsDodgingAttackInRange(vPosition_, stStatus_.fAttackRange_));
+			const float fRange = stStatus_.fAttackRange_; // 通常攻撃の届く距離。
+			if (GetDistanceToTarget() <= fRange)
+				return true;
+
+			const bool bAttacking = stTransition_.GetCurrentState() == EnEnemyState::Attack; // 通常攻撃が始まっているか。
+			return pTarget_ != nullptr && bAttacking && pTarget_->IsDodgingAttackInRange(vPosition_, fRange);
 		}
 
 
@@ -339,7 +349,7 @@ namespace nsApp
 			stModel_.SetAlpha(1.0f);
 
 			/* 吹き飛ぶときは待機ポーズを使い、モデル全体を着弾方向へ倒す。*/
-			const ANIM_LIST animation = HasDeathKnockback() ? ANIM_LIST::Idle : ANIM_LIST::Run;
+			const ANIM_LIST animation = HasDeathKnockback() ? ANIM_LIST::Idle : ANIM_LIST::Run; // 吹き飛びの有無に応じた死亡演出の土台になる姿勢。
 			iPlayingAnimation_ = stAnimation_.GetBasicAnimationIndex(animation);
 			stModel_.PlayAnimation(iPlayingAnimation_, 0.0f);
 		}
@@ -460,7 +470,7 @@ namespace nsApp
 				return;
 			
 			/* 経過時間を更新する。*/
-			const float dt = g_gameTime->GetFrameDeltaTime();
+			const float dt = g_gameTime->GetFrameDeltaTime(); // 今回の死亡演出に使う経過時間（秒）。
 			UpdateDeathKnockback(stMovement_, vPosition_, dt);
 			fDeathFadeTimer_ += dt;
 

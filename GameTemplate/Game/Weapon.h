@@ -182,6 +182,8 @@ namespace nsApp
 			 * @brief 毎フレームの更新処理(発射クールタイム・リロードの経過)。
 			 * @param fDeltaTime       1フレームの経過時間(秒)。
 			 * @param fActionSpeedRate リロードと構えの速さの倍率(アドレナリン中は1より大きくなる。発射間隔には掛けない)。
+			 * @param fFocusedFireInterval 集中射撃の発射間隔（秒）。0は通常射撃。
+			 * @param fFireSpeedRate 発射クールタイムを進める速度の倍率。
 			 */
 			void Update(float fDeltaTime, float fActionSpeedRate = 1.0f, float fFocusedFireInterval = 0.0f, float fFireSpeedRate = 1.0f);
 

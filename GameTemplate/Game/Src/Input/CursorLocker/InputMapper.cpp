@@ -145,7 +145,7 @@ namespace nsApp
 			if (activeContext_ == nullptr || !IsActionActive(action))
 				return;
 
-			const ActionMapping* chordAction = activeContext_->Find(action);
+			const ActionMapping* chordAction = activeContext_->Find(action); // 組み合わせ入力を探す対象のマッピング。
 			if (chordAction == nullptr)
 				return;
 
@@ -158,12 +158,12 @@ namespace nsApp
 				consumedPadChord_ = chord;
 				for (const auto& mapping : activeContext_->GetMappings())
 				{
-					const int index = static_cast<int>(mapping.action_);
+					const int index = static_cast<int>(mapping.action_); // マッピングに対応する入力状態配列の添字。
 					if (index < 0 || index >= ACTION_COUNT || mapping.action_ == action || !actionActive_[index])
 						continue;
 
-					const bool usesChordButton = std::any_of(mapping.bindings_.begin(), mapping.bindings_.end(),
-						[this](const PhysicalBinding& binding) { return IsConsumedPadButton(binding); });
+					const auto isConsumed = [this](const PhysicalBinding& binding) { return IsConsumedPadButton(binding); }; // 組み合わせに使用中のボタンかを判定する。
+					const bool usesChordButton = std::any_of(mapping.bindings_.begin(), mapping.bindings_.end(), isConsumed); // 単体操作が組み合わせと入力を共有しているか。
 					if (usesChordButton && !IsMappingPressed(mapping))
 						actionActive_[index] = false;
 				}
@@ -241,7 +241,7 @@ namespace nsApp
 
 		bool InputMapper::IsActionHeld(EnAction action) const
 		{
-			const ActionMapping* mapping = activeContext_ != nullptr ? activeContext_->Find(action) : nullptr;
+			const ActionMapping* mapping = activeContext_ != nullptr ? activeContext_->Find(action) : nullptr; // 長押し状態を調べる操作のマッピング。
 			return mapping != nullptr && IsMappingPressed(*mapping);
 		}
 
@@ -345,8 +345,9 @@ namespace nsApp
 
 		bool InputMapper::IsConsumedPadButton(const PhysicalBinding& binding) const
 		{
-			return consumedPadChord_.kind == EnPhysicalKind::PadChord && binding.kind == EnPhysicalKind::PadButton &&
-				(binding.code == consumedPadChord_.code || binding.code == consumedPadChord_.modifierCode);
+			const bool bHasChord = consumedPadChord_.kind == EnPhysicalKind::PadChord; // 組み合わせ入力を消費中か。
+			const bool bMatches = binding.code == consumedPadChord_.code || binding.code == consumedPadChord_.modifierCode; // 構成ボタンのどちらかに一致するか。
+			return bHasChord && binding.kind == EnPhysicalKind::PadButton && bMatches;
 		}
 
 

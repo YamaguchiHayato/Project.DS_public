@@ -59,12 +59,9 @@ namespace nsApp
 			 * @brief プール待機へ戻す。
 			 */
 			void Deactivate() override;
-			Vector3 GetFacingDirection() const override
-			{
-				Vector3 forward = Vector3::AxisZ;
-				qLook_.Apply(forward);
-				return forward;
-			}
+			//! 現在の姿勢から正面の方向ベクトルを求める。
+			Vector3 GetFacingDirection() const override;
+			//! 撃破時に特殊敵としてスライド残数を全回復する。
 			bool IsSpecialEnemy() const override { return true; }
 
 			/**

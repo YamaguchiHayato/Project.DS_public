@@ -46,6 +46,8 @@ namespace nsApp
 			 * @brief 毎フレーム呼ぶ更新処理(現在武器のクールタイム等を進める)。
 			 * @param fDeltaTime       1フレームの経過時間(秒)。
 			 * @param fActionSpeedRate リロードと構えの速さの倍率(アドレナリン中は1より大きくなる)。
+			 * @param fFocusedFireInterval 集中射撃の発射間隔（秒）。0は通常射撃。
+			 * @param fFireSpeedRate 発射クールタイムを進める速度の倍率。
 			 */
 			void Update(float fDeltaTime, float fActionSpeedRate = 1.0f, float fFocusedFireInterval = 0.0f, float fFireSpeedRate = 1.0f);
 
@@ -112,6 +114,7 @@ namespace nsApp
 			 * @return その枠の武器。持っていなければ nullptr。
 			 */
 			Weapon* GetWeapon(EnWeaponSlot enSlot);
+			//! 指定枠の武器を参照する。空き枠なら nullptr を返す。
 			const Weapon* GetWeapon(EnWeaponSlot enSlot) const;
 
 			/**

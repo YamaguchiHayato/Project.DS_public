@@ -82,11 +82,10 @@ namespace nsApp
 
 			/**
 			 * @brief パッドの2ボタンを組み合わせた割り当てを作る。
+			 * @param modifier 先に押し続ける補助ボタン。
+			 * @param button 組み合わせを発動するメインボタン。
 			 */
-			static PhysicalBinding PadChord(nsK2EngineLow::EnButton modifier, nsK2EngineLow::EnButton button)
-			{
-				return { EnPhysicalKind::PadChord, static_cast<int>(button), static_cast<int>(modifier) };
-			}
+			static PhysicalBinding PadChord(nsK2EngineLow::EnButton modifier, nsK2EngineLow::EnButton button);
 
 			//! パッドの単独ボタン割り当てを作る。
 			static PhysicalBinding PadButton(nsK2EngineLow::EnButton button)

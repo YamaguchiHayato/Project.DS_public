@@ -230,7 +230,7 @@ namespace nsApp
 			const int iNatural = static_cast<int>(enNatural);
 
 			/* 所持中のヴァルプルギスを同じ銃で置き換えて弾を補充できないようにする。*/
-			const Weapon* pMain = GetWeapon(EnWeaponSlot::Main);
+			const Weapon* pMain = GetWeapon(EnWeaponSlot::Main); // 二丁持ちへの統合条件を調べるメイン枠の武器。
 			if (enNewType == EnWeaponType::DualHandgun && pMain != nullptr && pMain->GetType() == enNewType)
 				return EnWeaponSlot::Num;
 

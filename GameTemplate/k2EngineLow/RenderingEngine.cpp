@@ -477,6 +477,17 @@ void nsK2EngineLow::RenderingEngine::PMXModelDraw(RenderContext& rc)
 	rc.WaitUntilFinishDrawingToRenderTargets(2, rts);
 }
 
+void nsK2EngineLow::RenderingEngine::SetAtmosphere(StageLightRender* fog, float intensity)
+{
+	m_atmosphereFog = fog;
+	m_atmosphereIntensity = intensity;
+}
+
+void nsK2EngineLow::RenderingEngine::SetSceneBrightness(float brightness)
+{
+	m_sceneBrightness = brightness;
+}
+
 void nsK2EngineLow::RenderingEngine::StageLightDraw(RenderContext& rc, StageLightRender& stageLight)
 {
 	// PMX と同じく、メインRT（色）と速度RTへ、メインRTの深度を共有して描く

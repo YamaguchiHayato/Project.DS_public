@@ -51,10 +51,10 @@ namespace nsApp
 			Slide,			//! ヴァルプルギスのスライド。
 			JustDodge,		//! ヴァルプルギスのジャスト回避。
 			Awakening,		//! ヴァルプルギスの解放。
-			DebugGiveValpurgis,
+			DebugGiveValpurgis, //! デバッグ用にヴァルプルギスを付与する。
 #ifdef ENABLE_DEBUG_COMMANDS
-			DebugReloadValpurgis,
-			DebugToggleMiasma,
+			DebugReloadValpurgis, //! ヴァルプルギスの設定を再読み込みする。
+			DebugToggleMiasma, //! デバッグ用に瘴気のHP減少を切り替える。
 #endif
 			Count,			//! 操作の数。配列の大きさに使う。
 		};
