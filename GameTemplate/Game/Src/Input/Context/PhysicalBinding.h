@@ -19,7 +19,8 @@ namespace nsApp
 			MouseButton,	//! マウスボタン。code_ は EnMouseButton。
 			MouseWheelUp,	//! ホイール奥。code_ は未使用。
 			MouseWheelDown,	//! ホイール手前。code_ は未使用。
-			PadButton,		//! パッドボタン。code_ は EnButton。
+			PadButton,		//! パッドボタン。code は EnButton。
+			PadChord,		//! パッドの2ボタンを組み合わせる。
 		};
 
 		/**
@@ -33,6 +34,7 @@ namespace nsApp
 		{
 			EnPhysicalKind kind = EnPhysicalKind::None; //! 入力の種類。
 			int code = 0; //! キー／ボタン番号。種類によって意味が変わる。
+			int modifierCode = 0; //! PadChord の補助ボタン。
 
 			/**
 			 * @brief キーボード割り当てを作る。
@@ -79,9 +81,14 @@ namespace nsApp
 			}
 
 			/**
-			 * @brief パッドボタン割り当てを作る。
-			 * @param button エンジンの仮想ボタン。
+			 * @brief パッドの2ボタンを組み合わせた割り当てを作る。
 			 */
+			static PhysicalBinding PadChord(nsK2EngineLow::EnButton modifier, nsK2EngineLow::EnButton button)
+			{
+				return { EnPhysicalKind::PadChord, static_cast<int>(button), static_cast<int>(modifier) };
+			}
+
+			//! パッドの単独ボタン割り当てを作る。
 			static PhysicalBinding PadButton(nsK2EngineLow::EnButton button)
 			{
 				PhysicalBinding binding;

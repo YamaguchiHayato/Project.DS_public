@@ -76,7 +76,8 @@ namespace nsApp
 			 * @brief レイ上の敵を集める。
 			 * @details 移設元: Player::FindHitEnemies。
 			 */
-			void FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, int iMaxCount, std::vector<HitEnemy>& vecOutHits);
+			void FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, float fRange, int iMaxCount,
+				std::vector<HitEnemy>& vecOutHits, bool skipDeadEnemies = false);
 
 			/**
 			 * @brief ヒットスキャン1発を処理する。
@@ -101,10 +102,7 @@ namespace nsApp
 			float workAdsMul_ = 0.0f; //! 覗き込み中の反動倍率の作業用。
 			HitEnemy workHit_; //! 敵1体ぶんの命中記録の作業用。
 			Vector3 workShotDir_ = Vector3::Zero;	//! 拡散後の弾道方向。
-			Vector3 workHitPoint_ = Vector3::Zero;	//! レイ終点／命中点。
 			std::vector<HitEnemy> workHits_; //! 命中した敵の一覧。
-			int workHitIndex_ = 0; //! 命中ループの添字。
-			int workDamage_ = 0; //! 1発ぶんのダメージ。
 		};
 	}
 }

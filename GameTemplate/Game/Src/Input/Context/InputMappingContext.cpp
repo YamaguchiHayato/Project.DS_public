@@ -182,6 +182,43 @@ namespace nsApp
 				context.AddOrReplace(mapping);
 			}
 			{
+				ActionMapping mapping = MakePressed(EnAction::Slide);
+				mapping.AddBinding(PhysicalBinding::Keyboard(VK_SPACE));
+				mapping.AddBinding(PhysicalBinding::PadButton(nsK2EngineLow::enButtonLB1));
+				context.AddOrReplace(mapping);
+			}
+			{
+				ActionMapping mapping = MakePressed(EnAction::JustDodge);
+				mapping.AddBinding(PhysicalBinding::Keyboard('Q'));
+				mapping.AddBinding(PhysicalBinding::PadButton(nsK2EngineLow::enButtonRB3));
+				context.AddOrReplace(mapping);
+			}
+			{
+				ActionMapping mapping = MakePressed(EnAction::Awakening);
+				mapping.AddBinding(PhysicalBinding::Keyboard('X'));
+				mapping.AddBinding(PhysicalBinding::PadChord(nsK2EngineLow::enButtonLB2, nsK2EngineLow::enButtonRB1));
+				context.AddOrReplace(mapping);
+			}
+#ifndef ENABLE_DEBUG_COMMANDS
+			/* Releaseの動作確認でも、デバッガーから起動したときはF2で支給できる。 */
+			if (::IsDebuggerPresent())
+#endif
+			{
+				ActionMapping mapping = MakePressed(EnAction::DebugGiveValpurgis);
+				mapping.AddBinding(PhysicalBinding::Keyboard(VK_F2));
+				context.AddOrReplace(mapping);
+			}
+#ifdef ENABLE_DEBUG_COMMANDS
+			for (const auto& [action, key] : {
+				std::pair{ EnAction::DebugReloadValpurgis, VK_F3 },
+				std::pair{ EnAction::DebugToggleMiasma, VK_F4 } })
+			{
+				ActionMapping mapping = MakePressed(action);
+				mapping.AddBinding(PhysicalBinding::Keyboard(key));
+				context.AddOrReplace(mapping);
+			}
+#endif
+			{
 				ActionMapping mapping = MakePressed(EnAction::MainWeapon);
 				mapping.AddBinding(PhysicalBinding::Keyboard('1'));
 				context.AddOrReplace(mapping);

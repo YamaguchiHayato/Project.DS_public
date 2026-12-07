@@ -2,6 +2,7 @@
 #include "Weapon.h"
 #include "Src/Data/WeaponStatusTable.h"
 #include "Src/Sound/SoundManager.h"
+#include <algorithm>
 
 namespace nsApp
 {
@@ -20,13 +21,28 @@ namespace nsApp
 			fReloadTimer_ = 0.0f;
 			iRecoilIndex_ = 0;
 			iBurstRemain_ = 0;
+			fFocusedFireInterval_ = 0.0f;
 			fRecoilResetTimer_ = 0.0f;
 			bIsReloading_ = false;
 			bIsNextMuzzleLeft_ = false;
 		}
 
 
-		void Weapon::Update(float fDeltaTime, float fActionSpeedRate)
+		void Weapon::RestoreAmmo(int iLoaded, int iReserve)
+		{
+			iCurrentAmmo_ = std::clamp(iLoaded, 0, stStatus_.iMaxAmmo_);
+			iReserveAmmo_ = std::clamp(iReserve, 0, stStatus_.iMaxReserveAmmo_);
+		}
+
+
+		void Weapon::AddLoadedAmmo(int iAmount)
+		{
+			const int iSpace = stStatus_.iMaxAmmo_ - iCurrentAmmo_;
+			iCurrentAmmo_ += std::clamp(iAmount, 0, iSpace);
+		}
+
+
+		void Weapon::Update(float fDeltaTime, float fActionSpeedRate, float fFocusedFireInterval, float fFireSpeedRate)
 		{
 			/* 手の動き(構え・リロード)だけ倍率を掛ける。銃の連射速度は薬だけでは変わらない。*/
 			const float fActionDelta = fDeltaTime * fActionSpeedRate;
@@ -36,8 +52,11 @@ namespace nsApp
 				fDeployTimer_ -= fActionDelta;
 
 			/* 発射クールタイムを進める。*/
+			if (fFocusedFireInterval > 0.0f && fFocusedFireInterval != fFocusedFireInterval_)
+				fFireTimer_ = (std::min)(fFireTimer_, fFocusedFireInterval);
+			fFocusedFireInterval_ = fFocusedFireInterval;
 			if (fFireTimer_ > 0.0f)
-				fFireTimer_ -= fDeltaTime;
+				fFireTimer_ -= fDeltaTime * fFireSpeedRate;
 
 			/* 撃つのをやめてしばらく経ったら、リコイルパターンを最初へ戻す。*/
 			fRecoilResetTimer_ += fDeltaTime;
@@ -89,6 +108,24 @@ namespace nsApp
 		}
 
 
+		bool Weapon::HasAmmoToFire() const
+		{
+			/* 二丁持ちの点射は、左右を撃つぶんの弾が揃ってから始める。 */
+			const bool bStartingDualBurst = fFocusedFireInterval_ <= 0.0f && IsDualWield() &&
+				GetFireMode() == EnFireMode::Burst && !IsBurstPending();
+			return iCurrentAmmo_ > 0 && (!bStartingDualBurst || iCurrentAmmo_ >= stStatus_.iBurstCount_);
+		}
+
+
+		bool Weapon::IsNextMuzzleLeft() const
+		{
+			if (fFocusedFireInterval_ <= 0.0f && IsDualWield() && GetFireMode() == EnFireMode::Burst)
+				return IsBurstPending() && (stStatus_.iBurstCount_ - iBurstRemain_) % 2 != 0;
+
+			return bIsNextMuzzleLeft_;
+		}
+
+
 		bool Weapon::Fire(const Vector3& vPosition, const Vector3& vDirection)
 		{
 			/* 構えている途中は撃てない。*/
@@ -108,8 +145,8 @@ namespace nsApp
 			if (fFireTimer_ > 0.0f)
 				return false;
 
-			/* 弾切れなら自動でリロードを開始し、今回は撃てない扱いにする。点射の途中でもそこで終わる。*/
-			if (iCurrentAmmo_ <= 0)
+			/* 次の射撃に必要な弾が足りなければリロードする。 */
+			if (!HasAmmoToFire())
 			{
 				iBurstRemain_ = 0;
 				Reload();
@@ -125,6 +162,9 @@ namespace nsApp
 				/* ハンドガン */
 				case EnWeaponType::Handgun:
 					nsApp::SoundManager::Get().PlaySE(enSoundKind::enSoundKind_HandGun_Fire);
+					break;
+				case EnWeaponType::DualHandgun:
+					nsApp::SoundManager::Get().PlaySE(enSoundKind::enSoundKind_ValpurgisFire);
 					break;
 
 				/* アサルトライフル */
@@ -151,12 +191,21 @@ namespace nsApp
 
 			/* 弾を1発消費する。*/
 			iCurrentAmmo_--;
+			if (IsDualWield())
+				bIsNextMuzzleLeft_ = !IsNextMuzzleLeft();
 
 			/*
 			 * 次に撃てるまでの時間。
 			 * 点射は「引き金を引いた瞬間に残りの発数を予約し、短い間隔で撃ち切ってから通常の間隔を空ける」。
 			 */
-			if (stStatus_.enFireMode_ == EnFireMode::Burst)
+			if (fFocusedFireInterval_ > 0.0f)
+			{
+				/* 集中に入る前の点射は撃ち切り、その後は1発ずつ一定間隔で撃つ。 */
+				if (IsBurstPending())
+					--iBurstRemain_;
+				fFireTimer_ = fFocusedFireInterval_;
+			}
+			else if (stStatus_.enFireMode_ == EnFireMode::Burst)
 			{
 				if (iBurstRemain_ <= 0)
 					iBurstRemain_ = stStatus_.iBurstCount_ - 1;
@@ -183,10 +232,6 @@ namespace nsApp
 
 			/* 撃ったので、パターンが戻るまでの時間を数え直す。*/
 			fRecoilResetTimer_ = 0.0f;
-
-			/* 二丁持ちは1発ごとに左右の銃口を入れ替える(同時ではなく交互に撃つ)。*/
-			if (stStatus_.bIsDualWield_)
-				bIsNextMuzzleLeft_ = !bIsNextMuzzleLeft_;
 
 			/*
 			 * 命中判定はここでは行わない。散弾数・貫通数を見て弾を飛ばすのは持ち主(Player)の役目。
@@ -233,6 +278,7 @@ namespace nsApp
 			/* 持ち替えたのでリロードは中断する。点射の予約も消える。*/
 			CancelReload();
 			iBurstRemain_ = 0;
+			fFocusedFireInterval_ = 0.0f;
 
 			/* 構え直したら、二丁持ちは右の銃口から撃ち始める。*/
 			bIsNextMuzzleLeft_ = false;

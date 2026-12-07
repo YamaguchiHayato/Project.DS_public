@@ -18,6 +18,7 @@ namespace nsApp
 			Control,	//! 操作。
 			Video,		//! グラフィックス。
 			Sound,		//! サウンド。
+			Gameplay,	//! ゲーム開始前の設定。
 			Count
 		};
 
@@ -28,6 +29,8 @@ namespace nsApp
 		 * @author Yamaguchi Hayato
 		 * @date 2026/11/04: 最終更新日。カテゴリごとのクラスに分けた。
 		 */
+		enum class Difficulty : int { Easy, Normal, Hard, Nightmare };
+
 		class GraphicsSetting
 		{
 		public:
@@ -57,6 +60,11 @@ namespace nsApp
 			 * @return 保存結果。
 			 */
 			bool Save();
+
+			Difficulty GetDifficulty() const { return difficulty_; }
+			bool IsValpurgisAllowed() const { return difficulty_ >= Difficulty::Nightmare; }
+			bool IsValpurgisUnlocked() const { return valpurgisUnlocked_; }
+			bool UnlockValpurgis();
 
 			/**
 			 * @brief 画角を設定する。
@@ -229,6 +237,8 @@ namespace nsApp
 			CameraSetting camera_; //! カメラの設定を管理。
 			ControlSetting control_; //! 操作の設定を管理。
 			VideoSetting video_; //! グラフィックスの設定を管理。
+			Difficulty difficulty_ = Difficulty::Normal;
+			bool valpurgisUnlocked_ = false;
 			SoundSetting sound_; //! サウンドの設定を管理。
 		};
 	}

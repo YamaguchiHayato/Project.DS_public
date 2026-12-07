@@ -51,6 +51,9 @@
 	 *        メディキットは恒久HPを、鎮痛剤・アドレナリンは一時体力を増やす。
 	 */
 	"health": {
+		"easyDamageScale": 0.75,
+		"hardDamageScale": 1.25,
+		"nightmareDamageScale": 1.5,
 		"tempHPDecayRate": 0.5,                         //! 一時体力が1秒あたりに減る量。50なら100秒でなくなる。
 
 		"medkitUseTime": 3.0,                           //! メディキットを使い切るまでに押し続ける時間(秒)。途中で動くと最初からになる。

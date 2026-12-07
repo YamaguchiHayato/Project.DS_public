@@ -4,6 +4,10 @@
 #include "Weapon.h"
 #include "Src/System/GamePause.h"
 #include "Src/Event/EventBus.h"
+#include "Src/Item/Pickup.h"
+#include "Src/Input/InputGuideText.h"
+#include "Src/Sound/SoundManager.h"
+#include <algorithm>
 #include <cstdio>
 
 namespace
@@ -45,6 +49,15 @@ namespace
 	const float fCriticalMarkerLifeTime_ = 0.35f;			//! 弱点の印の表示時間(秒)。普通の命中より長く残す。
 	const float fDamageLifeTime_ = 0.6f;					//! ダメージ数値の表示時間(秒)。
 	const char* sWhiteSpritePath_ = "Assets/sprite/white.dds";	//! 幕やバーに使う白い画像(色を掛けて使う)。
+	constexpr float SLIDE_TRAIL_LIFETIME = 0.22f;
+	constexpr float SLIDE_TRAIL_PERIOD = 0.018f;
+
+	constexpr float AWAKENING_FLASH_DURATION = 0.42f;
+	const Vector3 vAwakeningBarPos_ = { -420.0f, 379.0f, 0.0f };
+	const Vector4 vAwakeningBarColor_ = { 0.62f, 0.35f, 0.92f, 0.95f };
+	const Vector4 vAwakeningReadyColor_ = { 1.0f, 0.80f, 0.45f, 1.0f };
+	const Vector4 vAwakeningActiveColor_ = { 0.88f, 0.63f, 1.0f, 1.0f };
+
 	const float fDamageFlashTime_ = 0.35f;					//! 被弾したときに赤い幕を出す時間(秒)。
 	const float fDamageFlashAlpha_ = 0.45f;					//! 被弾した瞬間の赤い幕の濃さ。
 
@@ -196,6 +209,22 @@ namespace nsApp
 			stObjective_.SetColor(vObjectiveColor_);
 			stObjective_.SetText(L"OBJECTIVE: REACH THE SAFE ROOM");
 
+			stValpurgisText_.SetPosition(-420.0f, 439.0f, 0.0f);
+			stValpurgisText_.SetScale(fHudFontScale_ * 0.8f);
+			stValpurgisText_.SetColor(0.96f, 0.8f, 1.0f, 1.0f);
+			stValpurgisText_.SetisDrawShadow(true);
+			stValpurgisText_.SetText(L"");
+
+			stAwakeningText_.SetPosition(-420.0f, 405.0f, 0.0f);
+			stAwakeningText_.SetScale(fHudFontScale_ * 0.69f);
+			stAwakeningText_.SetisDrawShadow(true);
+			stAwakeningText_.SetText(L"");
+			SetupBar(stAwakeningBarBack_, vAwakeningBarPos_, 270.0f, 5.0f, vBarBackColor_);
+			SetupBar(stAwakeningBarFill_, vAwakeningBarPos_, 270.0f, 5.0f, vAwakeningBarColor_);
+			stAwakeningOverlay_.Init(sWhiteSpritePath_, fOverlayWidth_, fOverlayHeight_);
+			stAwakeningOverlay_.SetMulColor({ 0.38f, 0.12f, 0.62f, 0.0f });
+			stAwakeningOverlay_.Update();
+
 			/* アイテムスロット(下・中央)。*/
 			stItemText_.SetPosition(vItemPos_);
 			stItemText_.SetScale(fHudFontScale_);
@@ -249,6 +278,14 @@ namespace nsApp
 			stDamageText_.SetScale(fDamageScale_);
 			stDamageText_.SetText(wcDamage_);
 
+			SetupBar(relicHoldBack_, { -100.0f, -110.0f, 0.0f }, 200.0f, 4.0f, vBarBackColor_);
+			SetupBar(relicHoldFill_, { -100.0f, -110.0f, 0.0f }, 200.0f, 4.0f, { 0.9f, 0.15f, 0.23f, 0.95f });
+			for (int i = 0; i < TRAIL_COUNT; ++i)
+			{
+				speedLines_[i].Init(sWhiteSpritePath_, 150.0f, 2.0f);
+				afterimages_[i].Init(sWhiteSpritePath_, 76.0f, 156.0f, "Assets/shader/ValpurgisAfterimage.fx");
+			}
+
 			/* 命中の通知を受け取れるよう購読する。*/
 			nsEvent::EventBus* pBus = FindGO<nsEvent::EventBus>("eventBus");
 			if (pBus != nullptr)
@@ -258,26 +295,75 @@ namespace nsApp
 		}
 
 
+		InGameHud::~InGameHud()
+		{
+			if (pMiasmaSound_ != nullptr)
+				DeleteGO(pMiasmaSound_);
+		}
+
+
 		void InGameHud::Update()
 		{
 			/* プレイヤーを取得する。いなければ表示を空にする。*/
 			nsActor::Player* pPlayer = FindGO<nsActor::Player>("player");
 			if (pPlayer == nullptr)
 			{
+				UpdateMiasmaSound(false);
+				showAwakeningHud_ = false;
+				awakeningFlash_ = 0.0f;
 				wcHp_[0] = L'\0';
 				wcAmmo_[0] = L'\0';
 				wcStatus_[0] = L'\0';
 				stHpText_.SetText(wcHp_);
 				stAmmoText_.SetText(wcAmmo_);
 				stStatusText_.SetText(wcStatus_);
+				stValpurgisText_.SetText(L"");
+				stHitMarker_.SetText(L"");
 				return;
 			}
+
+			const float dt = nsSystem::IsGamePaused() ? 0.0f : g_gameTime->GetFrameDeltaTime();
+			fValpurgisKillSoundCooldown_ = (std::max)(0.0f, fValpurgisKillSoundCooldown_ - dt);
+			UpdateSlideEffects(*pPlayer, dt);
+			UpdateAwakeningHud(*pPlayer, dt);
+			const auto& weaponEffects = pPlayer->GetValpurgis();
+			UpdateMiasmaSound(dt > 0.0f && pPlayer->IsValpurgisEquipped() &&
+				weaponEffects.GetGraceRemaining() <= 0.0f && weaponEffects.GetMiasmaOverlay() > 0.0f);
+			const auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic");
+			relicHoldRatio_ = relic != nullptr && !relic->IsDead() && dt > 0.0f ? relic->GetRelicHoldRatio() : 0.0f;
+			SetBarRate(relicHoldFill_, relicHoldRatio_);
 
 			/* 体力。*/
 			UpdateHealthBar(pPlayer);
 			UpdateHealBar(pPlayer);
 			UpdateStatusText(pPlayer);
 			UpdateOverlay(pPlayer);
+
+			stValpurgisText_.SetText(L"");
+			if (pPlayer->IsValpurgisEquipped() && pPlayer->GetLifeState() == nsActor::EnLifeState::Alive)
+			{
+				const nsActor::Valpurgis& valpurgis = pPlayer->GetValpurgis();
+				wchar_t text[128];
+				const wchar_t* state = L"";
+				if (valpurgis.IsDodgeConfirmed())
+					state = L"   ジャスト回避";
+				else if (valpurgis.IsDodging())
+					state = L"   回避中";
+				else if (valpurgis.IsFireFocused())
+					state = L"   集中射撃";
+				else if (valpurgis.IsMiasmaPaused())
+					state = L"   瘴気停止";
+
+				if (valpurgis.IsAwakened())
+					swprintf_s(text, L"双魔銃《ヴァルプルギス》   スライド無制限%ls", state);
+				else if (state[0] == L'\0' && valpurgis.GetGraceRemaining() > 0.0f)
+					swprintf_s(text, L"双魔銃《ヴァルプルギス》   スライド %.1f/%d   猶予 %.0f秒",
+						valpurgis.GetCharges() + valpurgis.GetChargeFraction(), valpurgis.GetMaxCharges(), ceilf(valpurgis.GetGraceRemaining()));
+				else
+					swprintf_s(text, L"双魔銃《ヴァルプルギス》   スライド %.1f/%d%ls",
+						valpurgis.GetCharges() + valpurgis.GetChargeFraction(), valpurgis.GetMaxCharges(), state);
+				stValpurgisText_.SetText(text);
+			}
 
 			/* 弾数(リロード中は表示を切り替える)。武器名(narrow)は %hs で埋め込む。*/
 			nsWeapon::Weapon* pWeapon = pPlayer->GetEquippedWeapon();
@@ -307,7 +393,7 @@ namespace nsApp
 			UpdateCrosshair(pPlayer);
 
 			/* 命中の手応えを時間で消す。*/
-			const float fDeltaTime = g_gameTime->GetFrameDeltaTime();
+			const float fDeltaTime = dt;
 			if (fHitMarkerTimer_ > 0.0f)
 				fHitMarkerTimer_ -= fDeltaTime;
 			if (fDamageTimer_ > 0.0f)
@@ -459,6 +545,7 @@ namespace nsApp
 				}
 			}
 
+			fOverlayAlpha = (std::max)({fOverlayAlpha, pPlayer->GetValpurgis().GetMiasmaOverlay(), relicHoldRatio_ * 0.55f});
 			stDamageOverlay_.SetMulColor({ vOverlayColor_.x, vOverlayColor_.y, vOverlayColor_.z, fOverlayAlpha });
 			stDamageOverlay_.Update();
 
@@ -475,6 +562,11 @@ namespace nsApp
 
 		void InGameHud::UpdateCrosshair(const nsActor::Player* pPlayer)
 		{
+			const bool bFocused = pPlayer->IsValpurgisEquipped() && pPlayer->GetValpurgis().IsFireFocused();
+			const Vector4 color = bFocused ? Vector4(0.81f, 0.68f, 1.0f, 1.0f) : vWhiteColor_;
+			for (auto& line : aCrosshair_)
+				line.SetColor(color);
+
 			/* 拡散が大きいほどクロスヘアを広げ、いまの精度が見て分かるようにする。*/
 			float fGap = fCrosshairBaseGap_ + pPlayer->GetCurrentSpread() * fCrosshairSpreadScale_;
 			if (fGap > fCrosshairMaxGap_)
@@ -499,8 +591,151 @@ namespace nsApp
 		}
 
 
+		void InGameHud::UpdateAwakeningHud(const nsActor::Player& player, float dt)
+		{
+			const auto& weapon = player.GetValpurgis();
+			showAwakeningHud_ = player.IsValpurgisEquipped() && player.GetLifeState() == nsActor::EnLifeState::Alive &&
+				weapon.IsAwakeningEnabled();
+			if (!showAwakeningHud_)
+			{
+				awakeningFlash_ = 0.0f;
+				return;
+			}
+
+			awakeningFlash_ = (std::max)(0.0f, awakeningFlash_ - dt);
+			wchar_t text[64];
+			const bool active = weapon.IsAwakened();
+			const bool ready = weapon.IsAwakeningReady();
+			const Vector4 barColor = active ? vAwakeningActiveColor_ : (ready ? vAwakeningReadyColor_ : vAwakeningBarColor_);
+			if (active)
+				swprintf_s(text, L"解放中  %.1f秒", weapon.GetAwakeningRemaining());
+			else if (ready)
+			{
+				const bool pad = nsInput::InputGuideText::GetActiveDevice() == nsInput::EnActiveInputDevice::Gamepad;
+				swprintf_s(text, L"解放可能  %ls", pad ? L"LT + RB" : L"X");
+			}
+			else
+				swprintf_s(text, L"解放  %.0f%%", floorf(weapon.GetAwakeningGauge() * 100.0f + 0.0001f));
+
+			stAwakeningText_.SetText(text);
+			stAwakeningText_.SetColor(ready ? vAwakeningReadyColor_ : vWhiteColor_);
+			stAwakeningBarFill_.SetMulColor(barColor);
+			SetBarRate(stAwakeningBarFill_, active ? weapon.GetAwakeningTimeRatio() : weapon.GetAwakeningGauge());
+			const float alpha = active ? 0.11f + 0.26f * (awakeningFlash_ / AWAKENING_FLASH_DURATION) : 0.0f;
+			stAwakeningOverlay_.SetMulColor({ 0.38f, 0.12f, 0.62f, alpha });
+			stAwakeningOverlay_.Update();
+		}
+
+
+		void InGameHud::UpdateMiasmaSound(bool bDraining)
+		{
+			if (bDraining && pMiasmaSound_ == nullptr)
+			{
+				pMiasmaSound_ = NewGO<SoundSource>(0);
+				pMiasmaSound_->Init(enSoundKind_ValpurgisHeartbeat);
+				pMiasmaSound_->Play(true);
+			}
+			if (pMiasmaSound_ != nullptr && pMiasmaSound_->IsPlaying())
+				pMiasmaSound_->SetVolume(bDraining ? g_soundEngine->GetSeVolume() * 0.22f : 0.0f);
+		}
+
+
+		void InGameHud::UpdateSlideEffects(nsActor::Player& player, float dt)
+		{
+			for (SlideTrail& trail : slideTrails_)
+				trail.life = (std::max)(0.0f, trail.life - dt);
+
+			slideTrailSample_ = (std::max)(0.0f, slideTrailSample_ - dt);
+			if (dt <= 0.0f || slideTrailSample_ > 0.0f || !player.GetValpurgis().SlidThisFrame())
+				return;
+
+			slideTrails_[nextSlideTrail_] = { player.GetPosition(), SLIDE_TRAIL_LIFETIME };
+			nextSlideTrail_ = (nextSlideTrail_ + 1) % TRAIL_COUNT;
+			slideTrailSample_ = SLIDE_TRAIL_PERIOD;
+		}
+
+
+		void InGameHud::DrawAfterimages(RenderContext& rc)
+		{
+			for (int i = 0; i < TRAIL_COUNT; ++i)
+			{
+				const SlideTrail& trail = slideTrails_[i];
+				if (trail.life <= 0.0f)
+					continue;
+
+				const float fade = trail.life / SLIDE_TRAIL_LIFETIME;
+				const float angle = static_cast<float>(i) * 2.399963f;
+				const float radius = 0.76f + (1.0f - fade) * 0.43f;
+				const Vector3 position(cosf(angle) * 890.0f * radius, sinf(angle) * 490.0f * radius, 0.0f);
+				Quaternion rotation;
+				rotation.SetRotation(Vector3::AxisZ, atan2f(position.y, position.x));
+				SpriteRender& line = speedLines_[i];
+				line.SetPosition(position);
+				line.SetRotation(rotation);
+				line.SetScale({ 0.65f + fade * 0.55f, 1.0f, 1.0f });
+				line.SetMulColor({ 0.77f, 0.53f, 1.0f, fade * 0.37f });
+				line.Update();
+				line.Draw(rc);
+
+				const Vector3 center = trail.position + Vector3(0.0f, 63.0f, 0.0f);
+				const float depth = (center - g_camera3D->GetPosition()).Dot(g_camera3D->GetForward());
+				if (depth < 180.0f)
+					continue;
+
+				Vector2 projected;
+				g_camera3D->CalcScreenPositionFromWorldPosition(projected, center);
+				const float scale = 630.0f / depth;
+				SpriteRender& afterimage = afterimages_[i];
+				afterimage.SetPosition({ projected.x, projected.y, 0.0f });
+				afterimage.SetScale({ scale, scale, 1.0f });
+				afterimage.SetMulColor({ 0.62f, 0.31f, 0.92f, fade * 0.22f });
+				afterimage.Update();
+				afterimage.Draw(rc);
+			}
+		}
+
+
 		void InGameHud::OnGameEvent(const nsEvent::GameEvent& stEvent)
 		{
+			if (stEvent.enType_ == nsEvent::EnGameEvent::PlayerJustDodged)
+			{
+				SoundManager::Get().PlaySE(enSoundKind_Notify);
+				return;
+			}
+
+			if (stEvent.enType_ == nsEvent::EnGameEvent::WeaponDualWielded)
+			{
+				SoundManager::Get().PlaySE(enSoundKind_Notify);
+				return;
+			}
+			if (stEvent.enType_ == nsEvent::EnGameEvent::ValpurgisAwakeningReady)
+			{
+				SoundManager::Get().PlaySE(enSoundKind_ValpurgisAwakeningReady);
+				return;
+			}
+			if (stEvent.enType_ == nsEvent::EnGameEvent::ValpurgisAwakeningStarted)
+			{
+				awakeningFlash_ = AWAKENING_FLASH_DURATION;
+				SoundManager::Get().PlaySE(enSoundKind_ValpurgisAwakeningStart);
+				return;
+			}
+			if (stEvent.enType_ == nsEvent::EnGameEvent::ValpurgisSlideStarted)
+			{
+				SoundManager::Get().PlaySE(enSoundKind_ValpurgisWhoosh);
+				return;
+			}
+			if (stEvent.enType_ == nsEvent::EnGameEvent::ValpurgisKilled ||
+				stEvent.enType_ == nsEvent::EnGameEvent::ValpurgisAwakenedKill)
+			{
+				/* 貫通で同時に倒した敵の数だけ金属音が重ならないようにする。*/
+				if (fValpurgisKillSoundCooldown_ <= 0.0f)
+				{
+					SoundManager::Get().PlaySE(enSoundKind_ValpurgisKill);
+					fValpurgisKillSoundCooldown_ = 0.075f;
+				}
+				return;
+			}
+
 			/* 攻撃を受けたら画面を赤く光らせる。*/
 			if (stEvent.enType_ == nsEvent::EnGameEvent::PlayerDamaged)
 			{
@@ -542,6 +777,15 @@ namespace nsApp
 			/* 幕を最初に描いて、他のUIはその上に重ねる。*/
 			stDamageOverlay_.Draw(rc);
 			stGrayOverlay_.Draw(rc);
+			if (showAwakeningHud_)
+				stAwakeningOverlay_.Draw(rc);
+			if (!nsSystem::IsGamePaused())
+				DrawAfterimages(rc);
+			if (relicHoldRatio_ > 0.0f)
+			{
+				relicHoldBack_.Draw(rc);
+				relicHoldFill_.Draw(rc);
+			}
 
 			/* 体力バー(下地→恒久→一時)。*/
 			//stHealthBarBack_.Draw(rc);
@@ -559,6 +803,13 @@ namespace nsApp
 			stBuffText_.Draw(rc);
 			//stAmmoText_.Draw(rc);
 			stObjective_.Draw(rc);
+			stValpurgisText_.Draw(rc);
+			if (showAwakeningHud_)
+			{
+				stAwakeningBarBack_.Draw(rc);
+				stAwakeningBarFill_.Draw(rc);
+				stAwakeningText_.Draw(rc);
+			}
 			stItemText_.Draw(rc);
 			stStatusText_.Draw(rc);
 			stHealText_.Draw(rc);

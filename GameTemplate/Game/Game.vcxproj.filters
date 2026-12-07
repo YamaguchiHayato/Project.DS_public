@@ -364,6 +364,9 @@
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerCombat.cpp">
       <Filter>Src\Actor\Character\Player\MVP</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Actor\Character\Player\Valpurgis.cpp">
+      <Filter>Src\Actor\Character\Player</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerUpdate.cpp">
       <Filter>Src\Actor\Character\Player\MVP</Filter>
     </ClCompile>
@@ -795,6 +798,9 @@
       <Filter>Src\Actor\Character\Player\MVP</Filter>
     </ClInclude>
     <ClInclude Include="Src\Actor\Character\Player\IPlayerController.h">
+      <Filter>Src\Actor\Character\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Actor\Character\Player\Valpurgis.h">
       <Filter>Src\Actor\Character\Player</Filter>
     </ClInclude>
     <ClInclude Include="Src\Actor\Character\Player\LocalPlayerController.h">

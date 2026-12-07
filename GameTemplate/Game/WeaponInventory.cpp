@@ -54,12 +54,12 @@ namespace nsApp
 		}
 
 
-		void WeaponInventory::Update(float fDeltaTime, float fActionSpeedRate)
+		void WeaponInventory::Update(float fDeltaTime, float fActionSpeedRate, float fFocusedFireInterval, float fFireSpeedRate)
 		{
 			/* 現在の武器だけ更新する。*/
 			Weapon* pCurrent = GetCurrentWeapon();
 			if (pCurrent != nullptr)
-				pCurrent->Update(fDeltaTime, fActionSpeedRate);
+				pCurrent->Update(fDeltaTime, fActionSpeedRate, fFocusedFireInterval, fFireSpeedRate);
 		}
 
 
@@ -207,6 +207,12 @@ namespace nsApp
 		}
 
 
+		const Weapon* WeaponInventory::GetWeapon(EnWeaponSlot enSlot) const
+		{
+			return HasWeapon(enSlot) ? &aWeapons_[static_cast<int>(enSlot)] : nullptr;
+		}
+
+
 		bool WeaponInventory::HasWeapon(EnWeaponSlot enSlot) const
 		{
 			/* どの枠でもない指定は持っていない扱い。*/
@@ -223,6 +229,11 @@ namespace nsApp
 			const EnWeaponSlot enNatural = nsData::WeaponStatusTable::Get(enNewType).enSlot_;
 			const int iNatural = static_cast<int>(enNatural);
 
+			/* 所持中のヴァルプルギスを同じ銃で置き換えて弾を補充できないようにする。*/
+			const Weapon* pMain = GetWeapon(EnWeaponSlot::Main);
+			if (enNewType == EnWeaponType::DualHandgun && pMain != nullptr && pMain->GetType() == enNewType)
+				return EnWeaponSlot::Num;
+
 			/* 空いていれば素直にそこへ入れる。*/
 			if (!abHasWeapon_[iNatural])
 				return enNatural;
@@ -236,7 +247,7 @@ namespace nsApp
 			 * サブ武器にかぎり、もう1丁をメイン枠へ回して二丁持ちにできる。
 			 * メイン武器の二丁持ちは本家に無いので認めない。
 			 */
-			if (enNatural == EnWeaponSlot::Sub)
+			if (enNatural == EnWeaponSlot::Sub && enNewType != EnWeaponType::Handgun)
 				return EnWeaponSlot::Main;
 
 			/* 拾っても意味が無いので、その場に残す。*/
@@ -259,16 +270,12 @@ namespace nsApp
 
 			/* 2丁揃えても変化しない銃(マグナムなど)はそのまま2枠を占める。*/
 			const EnWeaponType enDualType = aWeapons_[iSub].GetDualType();
-			if (enDualType == EnWeaponType::Num)
+			if (enDualType == EnWeaponType::Num || enDualType == EnWeaponType::DualHandgun)
 				return false;
 
-			/* サブ枠を二丁持ちへ変え、メイン枠を空ける。*/
-			aWeapons_[iSub].Init(enDualType);
-			abHasWeapon_[iMain] = false;
-			EquipSlot(EnWeaponSlot::Sub);
-
-			/* まとまったことを、演出のために1回だけ伝える(PopDualMerged)。*/
-			bIsDualMerged_ = true;
+			/* メインを二丁持ちへ変え、弾切れやダウン時に使う拳銃はサブに残す。*/
+			aWeapons_[iMain].Init(enDualType);
+			EquipSlot(EnWeaponSlot::Main);
 
 			return true;
 		}

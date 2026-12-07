@@ -18,6 +18,7 @@ namespace
 	const wchar_t* const ADS_CHOICES[] = { L"押している間", L"切り替え" };
 	const wchar_t* const ON_OFF_CHOICES[] = { L"OFF", L"ON" };
 	const wchar_t* const WINDOW_CHOICES[] = { L"1280 x 720", L"1600 x 900", L"1920 x 1080" };
+	const wchar_t* const DIFFICULTY_CHOICES[] = { L"EASY", L"NORMAL", L"HARD", L"NIGHTMARE" };
 	const wchar_t* const FRAME_RATE_CHOICES[] = { L"30", L"60", L"無制限" };
 
 	/**
@@ -49,7 +50,12 @@ namespace nsApp
 			{ OptionTab::Camera, OptionRowType::Gauge, SettingCategory::Camera, ToItem(CameraItem::ShakeScale), 100.0f,
 				L"カメラ感度", L"歩きや視点移動に伴うカメラの揺れの強さです。\n0 で無し、100 で標準です。", nullptr },
 
+			{ OptionTab::Camera, OptionRowType::Choice, SettingCategory::Camera, ToItem(CameraItem::SlideFov), 1.0f,
+				L"スライド時の視野角", L"スライド中や解放中に視野角を広げます。", ON_OFF_CHOICES },
+
 			/* 操作。 */
+			{ OptionTab::Control, OptionRowType::Choice, SettingCategory::Gameplay, 0, 1.0f,
+				L"難易度", L"次に始めるゲームの難易度を設定します。", DIFFICULTY_CHOICES },
 			{ OptionTab::Control, OptionRowType::Gauge, SettingCategory::Control, ToItem(ControlItem::Sensitivity), 10.0f,
 				L"マウス感度", L"視点を動かす速さです。\n数値が大きいほど速く動きます。", nullptr },
 			{ OptionTab::Control, OptionRowType::Gauge, SettingCategory::Control, ToItem(ControlItem::AdsSensitivity), 10.0f,

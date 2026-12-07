@@ -34,6 +34,7 @@ namespace nsApp
 			 * @return 1つでも置けたら true。表が読めなければ false(物資なしで続行する)。
 			 */
 			bool Spawn(const char* pFilePath);
+			void SpawnValpurgisRelic(const Vector3& position);
 
 
 		private:

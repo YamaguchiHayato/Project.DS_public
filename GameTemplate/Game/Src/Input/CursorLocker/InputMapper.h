@@ -121,6 +121,8 @@ namespace nsApp
 			 * @return Trigger の結果。未登録なら false。
 			 */
 			bool IsActionActive(EnAction action) const;
+			bool IsActionHeld(EnAction action) const;
+			void ConsumePadChord(EnAction action);
 
 			/**
 			 * @brief 移動ベクトル。X=左右(右+) Y=前後(前+)。おおむね -1〜1。
@@ -210,6 +212,8 @@ namespace nsApp
 			 * @brief 1つの PhysicalBinding がいま押されているか。
 			 */
 			bool IsPhysicalPress(const PhysicalBinding& binding) const;
+			bool IsConsumedPadButton(const PhysicalBinding& binding) const;
+			PhysicalBinding consumedPadChord_;
 
 			/**
 			 * @brief 割り当てに書かれた bindings のいずれかか。

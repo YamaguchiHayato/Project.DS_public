@@ -34,7 +34,13 @@ namespace nsApp
 			PlayerHealed,			//! プレイヤーが回復した。
 			PlayerDamaged,			//! プレイヤーが攻撃を受けた。
 			ItemPickedUp,			//! 落ちている物資を拾った。
-			WeaponDualWielded,		//! 同じ銃を2丁そろえて二丁持ちになった(位置は目の高さ)。
+			WeaponDualWielded,		//! 二丁拳銃を初めて装備した(位置は目の高さ)。
+			PlayerJustDodged,		//! ヴァルプルギスで攻撃を回避した。
+			ValpurgisSlideStarted,	//! スライド開始。
+			ValpurgisKilled,		//! ヴァルプルギスで敵を倒した。
+			ValpurgisAwakeningReady,	//! 解放ゲージが満タンになった。
+			ValpurgisAwakeningStarted,	//! 解放した。
+			ValpurgisAwakenedKill,	//! 解放中のヴァルプルギスで敵を倒した。
 		};
 
 		/**

@@ -3,6 +3,7 @@ invertY	0
 invertX	0
 fov	60
 shakeScale	0.05
+slideFov	1
 sensitivity	2
 adsSensitivity	1
 adsToggle	0
@@ -18,3 +19,6 @@ mute	0
 masterVolume	1
 bgmVolume	1
 seVolume	0.1
+version	1
+difficulty	1
+valpurgisUnlocked	0

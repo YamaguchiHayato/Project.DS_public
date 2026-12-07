@@ -217,6 +217,22 @@ namespace nsApp
 		}
 
 
+		void PickupSpawner::SpawnValpurgisRelic(const Vector3& position)
+		{
+			/* 配置点の床が障害物でふさがっていたら、同じ区画の近くを探す。 */
+			Vector3 floor;
+			if (!FindFloorPosition(position, floor) &&
+				!FindFloorPosition(position + Vector3(400.0f, 0.0f, -250.0f), floor) &&
+				!FindFloorPosition(position + Vector3(1050.0f, 0.0f, 0.0f), floor))
+			{
+				DebugPrintW(L"[Valpurgis] No valid floor for relic\n");
+				return;
+			}
+
+			NewGO<Pickup>(0, "valpurgisRelic")->SetupValpurgisRelic(floor);
+		}
+
+
 		bool PickupSpawner::FindFloorPosition(const Vector3& vCandidate, Vector3& vOutFloor) const
 		{
 			/* 候補の真上から真下へレイを飛ばし、ステージの当たり判定か地面に当てる。*/

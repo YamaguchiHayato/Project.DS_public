@@ -35,6 +35,9 @@ namespace nsApp
 			 * @return ヒット結果。
 			 */
 			RaycastHit Trace(const Vector3& vFrom, const Vector3& vTo) const;
+
+			//! キャラクターを除き、壁や床など一番手前の静的コライダーを調べる。
+			RaycastHit TraceStatic(const Vector3& vFrom, const Vector3& vTo) const;
 		};
 	}
 }

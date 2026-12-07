@@ -48,6 +48,14 @@ namespace nsApp
 			PrevTab,		//! UI: 前のタブ。
 			NextTab,		//! UI: 次のタブ。
 			ResetOption,	//! UI: 選択中の項目を初期値に戻す。
+			Slide,			//! ヴァルプルギスのスライド。
+			JustDodge,		//! ヴァルプルギスのジャスト回避。
+			Awakening,		//! ヴァルプルギスの解放。
+			DebugGiveValpurgis,
+#ifdef ENABLE_DEBUG_COMMANDS
+			DebugReloadValpurgis,
+			DebugToggleMiasma,
+#endif
 			Count,			//! 操作の数。配列の大きさに使う。
 		};
 	}

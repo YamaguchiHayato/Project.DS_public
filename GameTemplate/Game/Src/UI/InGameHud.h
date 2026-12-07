@@ -24,7 +24,7 @@ namespace nsApp
 		public:
 			/* コンストラクタとデストラクタ。*/
 			InGameHud() = default;
-			virtual ~InGameHud() = default;
+			~InGameHud() override;
 
 
 		public:
@@ -70,6 +70,10 @@ namespace nsApp
 			 * @param pPlayer 表示するプレイヤー。
 			 */
 			void UpdateCrosshair(const nsActor::Player* pPlayer);
+			void UpdateSlideEffects(nsActor::Player& player, float dt);
+			void DrawAfterimages(RenderContext& rc);
+			void UpdateMiasmaSound(bool bDraining);
+			void UpdateAwakeningHud(const nsActor::Player& player, float dt);
 
 
 		private:
@@ -77,6 +81,8 @@ namespace nsApp
 			FontRender stHpText_;		//! HP表示。
 			FontRender stAmmoText_;	//! 弾数表示。
 			FontRender stObjective_;	//! 目標表示。
+			FontRender stAwakeningText_;
+			FontRender stValpurgisText_;	//! スライド残数とジャスト回避の状態。
 			FontRender stItemText_;	//! アイテムスロット(3投擲/4メディキット/5即効)の所持状況。
 			FontRender stStatusText_;	//! ダウン等の状態表示(中央・大)。
 			FontRender stBuffText_;	//! アドレナリン等、効いている効果の表示。
@@ -84,15 +90,36 @@ namespace nsApp
 			FontRender stPauseText_;	//! ポーズ中の中央表示。
 			SpriteRender stDamageOverlay_;	//! 被弾したときに画面へ重ねる赤い幕。
 			SpriteRender stGrayOverlay_;	//! 白黒(次にダウンしたら死亡)のときに画面へ重ねる灰色の幕。
+			SpriteRender stAwakeningOverlay_;
+			SpriteRender stAwakeningBarBack_;
+			SpriteRender stAwakeningBarFill_;
 			SpriteRender stDualFlashOverlay_;	//! 二丁持ちになった瞬間に画面全体を紫がかった黒に沈める幕。
 			SpriteRender stHealthBarBack_;	//! 体力バーの下地。
 			SpriteRender stHealthBarMain_;	//! 体力バーの恒久HPぶん。
 			SpriteRender stHealthBarTemp_;	//! 体力バーの一時体力ぶん(恒久HPの右に続けて描く)。
+			struct SlideTrail
+			{
+				Vector3 position = Vector3::Zero;
+				float life = 0.0f;
+			};
+			static constexpr int TRAIL_COUNT = 12;
+			SlideTrail slideTrails_[TRAIL_COUNT];
+			SpriteRender speedLines_[TRAIL_COUNT];
+			SpriteRender afterimages_[TRAIL_COUNT];
+			SoundSource* pMiasmaSound_ = nullptr;
+			int nextSlideTrail_ = 0;
+			float slideTrailSample_ = 0.0f;
+			float relicHoldRatio_ = 0.0f;
+			float awakeningFlash_ = 0.0f;
+			bool showAwakeningHud_ = false;
+			SpriteRender relicHoldFill_;
+			SpriteRender relicHoldBack_;
 			SpriteRender stHealBarBack_;	//! メディキットの進行バーの下地。
 			SpriteRender stHealBarFill_;	//! メディキットの進行バーの中身。
 			FontRender stHitMarker_;	//! 命中したときにクロスヘアへ重ねる印。
 			FontRender stDamageText_;	//! 命中したダメージ量の表示。
 			float fHitMarkerTimer_ = 0.0f;	//! ヒットマーカーの残り表示時間(秒)。
+			float fValpurgisKillSoundCooldown_ = 0.0f;
 			float fDamageTimer_ = 0.0f;		//! ダメージ数値の残り表示時間(秒)。
 			bool bLastHitCritical_ = false;	//! 直前の命中が弱点(頭)だったか。
 			float fDamageFlashTimer_ = 0.0f;	//! 被弾したときの赤い幕の残り時間(秒)。

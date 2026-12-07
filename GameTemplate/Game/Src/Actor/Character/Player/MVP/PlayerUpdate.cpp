@@ -52,6 +52,12 @@ namespace nsApp
 				return;
 
 			/* いまの姿勢と移動から目標の倍率を決める。しゃがみ＞走り＞歩き＞立ち止まりの優先で見る。*/
+			if (pPlayer_->IsValpurgisEquipped())
+			{
+				pPlayer_->AddStanceSpreadRate(1.0f - pPlayer_->GetStanceSpreadRate());
+				return;
+			}
+
 			workStanceTarget_ = 1.0f;
 
 			/* しゃがみ＞走り＞歩き＞立ち止まりの優先で倍率を決める。*/
@@ -201,7 +207,10 @@ namespace nsApp
 			/* 倒れている(死んでいる)ときは低く、しゃがんでいれば中くらい、立っていれば通常の高さ。*/
 			workStanceTarget_ = pPlayer_->GetPlayerStatus().stHealthRule_.fDownEyeHeight_;
 			if (pPlayer_->GetLifeState() == EnLifeState::Alive)
-				workStanceTarget_ = pPlayer_->IsCrouching() ? pPlayer_->GetPlayerStatus().fCrouchEyeHeight_ : pPlayer_->GetPlayerStatus().fEyeHeight_;
+			{
+				const bool bLowStance = pPlayer_->IsCrouching() || pPlayer_->GetValpurgis().IsSliding() || pPlayer_->GetValpurgis().IsDodging();
+				workStanceTarget_ = bLowStance ? pPlayer_->GetPlayerStatus().fCrouchEyeHeight_ : pPlayer_->GetPlayerStatus().fEyeHeight_;
+			}
 
 			/* 目標へ滑らかに寄せる。倒れ込む・起き上がる動きに見える。*/
 			workBlendRate_ = std::clamp(fDeltaTime * pPlayer_->GetPlayerStatus().stHealthRule_.fEyeHeightFollowRate_, 0.0f, 1.0f);
@@ -255,24 +264,15 @@ namespace nsApp
 			/* しゃがみ(Ctrl)。止まっていても姿勢は変わるので、移動入力より先に見る。*/
 			pPlayer_->SetCrouching(stIntent.bCrouchPress_);
 
-			/* 移動入力が無ければ座標も向きも変えない(向きは維持してアイドルへ)。*/
-			if (stIntent.vMoveAxis_.x == 0.0f && stIntent.vMoveAxis_.z == 0.0f)
-			{
-				pPlayer_->SetMoving(false);
-				pPlayer_->SetSprinting(false);
-
-				/* 止まっていても移動処理は回す(壁との押し戻しを効かせるため)。*/
-				pPlayer_->StandStillMove(fDeltaTime);
-				return;
-			}
-
 			/* カメラ相対の移動方向を作る(W=カメラ奥, S=手前, A/D=左右)。*/
+			const bool bHadSprintMomentum = pPlayer_->IsMoving() && pPlayer_->IsSprinting();
+			const bool bMoveInput = stIntent.vMoveAxis_.x != 0.0f || stIntent.vMoveAxis_.z != 0.0f;
 			workMoveDir_ = workCameraForward_ * stIntent.vMoveAxis_.z + workCameraRight_ * stIntent.vMoveAxis_.x;
-			workMoveDir_.y = 0.0f;
-			workMoveDir_.Normalize();
+			if (bMoveInput)
+				workMoveDir_.Normalize();
 
 			/* スプリント(Shift)中は移動速度を上げて進む。しゃがんだままでは走れない。*/
-			pPlayer_->SetSprinting(stIntent.bSprintPress_ && !pPlayer_->IsCrouching());
+			pPlayer_->SetSprinting(bMoveInput && stIntent.bSprintPress_ && !pPlayer_->IsCrouching());
 			workMoveSpeed_ = pPlayer_->IsSprinting() ? (pPlayer_->GetPlayerStatus().fMoveSpeed_ * pPlayer_->GetPlayerStatus().fSprintRate_) : pPlayer_->GetPlayerStatus().fMoveSpeed_;
 
 			/* しゃがみ歩きはゆっくり。*/
@@ -285,6 +285,32 @@ namespace nsApp
 			/* 覗き込み中はゆっくり歩く。*/
 			if (pPlayer_->GetWeaponInventory().GetCurrentWeapon() != nullptr && pPlayer_->GetAdsRate() > 0.0f)
 				workMoveSpeed_ *= 1.0f + (pPlayer_->GetWeaponInventory().GetCurrentWeapon()->GetAdsSpeedRate() - 1.0f) * pPlayer_->GetAdsRate();
+
+			Vector3 velocity = workMoveDir_ * workMoveSpeed_;
+			if (pPlayer_->IsValpurgisEquipped())
+			{
+				const auto& status = pPlayer_->GetPlayerStatus();
+				const float sprintBonus = (bHadSprintMomentum || pPlayer_->IsSprinting())
+					? status.fMoveSpeed_ * (std::max)(0.0f, status.fSprintRate_ - 1.0f) * pPlayer_->GetMoveSpeedRate()
+					: 0.0f;
+				Valpurgis& valpurgis = pPlayer_->GetValpurgis();
+				velocity = valpurgis.Move(*pPlayer_, velocity, workCameraForward_, bMoveInput, sprintBonus, fDeltaTime);
+				if (valpurgis.SlidThisFrame() || valpurgis.IsDodging())
+				{
+					pPlayer_->SetCrouching(false);
+					pPlayer_->SetSprinting(false);
+				}
+			}
+
+			workMoveSpeed_ = velocity.Length();
+			if (workMoveSpeed_ <= 0.0001f)
+			{
+				pPlayer_->SetMoving(false);
+				pPlayer_->SetSprinting(false);
+				pPlayer_->StandStillMove(fDeltaTime);
+				return;
+			}
+			workMoveDir_ = velocity * (1.0f / workMoveSpeed_);
 
 			/* 移動計算と壁との押し戻しは CharacterMovement クラスに一任する。*/
 			pPlayer_->MoveOnDirection(workMoveDir_, workMoveSpeed_, fDeltaTime);

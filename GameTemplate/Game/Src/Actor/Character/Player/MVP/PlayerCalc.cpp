@@ -6,6 +6,7 @@
 #include "Src/Actor/Character/Enemy/BomberEnemy.h"
 #include "Src/Actor/Character/Enemy/BiteEnemy.h"
 #include "Src/Combat/HitBoxSet.h"
+#include "Src/System/RayTest/RaycastQuery.h"
 #include <algorithm>
 #include "Tracer.h"
 #include "Weapon.h"
@@ -97,34 +98,28 @@ namespace nsApp
 				return 0.0f;
 
 			/* 武器が無ければ拡散も無い。*/
-			if (pPlayer_->GetWeaponInventory().GetCurrentWeapon() == nullptr)
+			const auto* pWeapon = pPlayer_->GetWeaponInventory().GetCurrentWeapon();
+			if (pWeapon == nullptr)
 				return 0.0f;
 
-			/* 覗き込みの度合いで腰だめとADSの拡散を混ぜ、姿勢と移動の倍率を掛け、連射ぶんを足す。*/
-			return (pPlayer_->GetWeaponInventory().GetCurrentWeapon()->GetSpreadHip()
-				+ (pPlayer_->GetWeaponInventory().GetCurrentWeapon()->GetSpreadAds() - pPlayer_->GetWeaponInventory().GetCurrentWeapon()->GetSpreadHip()) * pPlayer_->GetAdsRate())
-				* pPlayer_->GetStanceSpreadRate()
-				+ pPlayer_->GetSpreadShot();
+			const float fBaseSpread = pWeapon->GetSpreadHip() + (pWeapon->GetSpreadAds() - pWeapon->GetSpreadHip()) * pPlayer_->GetAdsRate();
+			const float fSpread = fBaseSpread * pPlayer_->GetStanceSpreadRate() + pPlayer_->GetSpreadShot();
+			const float fScale = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun
+				? pPlayer_->GetValpurgis().GetFireSpreadScale() : 1.0f;
+			return fSpread * fScale;
 		}
 
 
 		Vector3 PlayerCalc::MakeSpreadDirection(const Vector3& vAimDir) const
 		{
-			/* nullの場合、拡散させない。*/
-			if (pPlayer_ == nullptr)
-				return vAimDir;
-
-			/* 武器が無ければ拡散させない。*/
-			if (pPlayer_->GetWeaponInventory().GetCurrentWeapon() == nullptr)
-				return vAimDir;
-
-			/* いまの拡散角を取り出す。*/
-			if (GetCurrentSpread() <= 0.0001f)
+			/* 弾とクロスヘアで同じ拡散角を使う。*/
+			const float fSpread = GetCurrentSpread();
+			if (fSpread <= 0.0001f)
 				return vAimDir;
 
 			/* 照準を軸に、円錐の内側へランダムにずらす。*/
 			workAngle_ = (static_cast<float>(rand()) / static_cast<float>(RAND_MAX)) * 2.0f * PI;
-			workRadius_ = (static_cast<float>(rand()) / static_cast<float>(RAND_MAX)) * GetCurrentSpread();
+			workRadius_ = (static_cast<float>(rand()) / static_cast<float>(RAND_MAX)) * fSpread;
 
 			/* 照準に垂直な2軸を作る。*/
 			workRight_ = { cosf(pPlayer_->GetCameraYaw()), 0.0f, -sinf(pPlayer_->GetCameraYaw()) };
@@ -167,19 +162,23 @@ namespace nsApp
 			if (pWeapon == nullptr)
 				return;
 
-			 /* 覗き込み中は反動を抑える。*/
+			/* 覗き込みとスライド後の集中射撃では視点の跳ねを抑える。*/
 			workAdsMul_ = 1.0f - (1.0f - ADS_RECOIL_RATE) * pPlayer_->GetAdsRate();
+			const float fRecoilScale = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun
+				? pPlayer_->GetValpurgis().GetFireRecoilScale() : 1.0f;
+			const float fViewRecoil = workAdsMul_ * fRecoilScale;
 
 			/* パターンの倍率に武器の反動量を掛けて、視点を跳ね上げる。*/
-			pPlayer_->AddRecoilPitch(pWeapon->GetRecoilPitch() * pWeapon->GetLastRecoilStep().fPitch_ * workAdsMul_);
-			pPlayer_->AddRecoilYaw(pWeapon->GetRecoilYaw() * pWeapon->GetLastRecoilStep().fYaw_ * workAdsMul_);
+			pPlayer_->AddRecoilPitch(pWeapon->GetRecoilPitch() * pWeapon->GetLastRecoilStep().fPitch_ * fViewRecoil);
+			pPlayer_->AddRecoilYaw(pWeapon->GetRecoilYaw() * pWeapon->GetLastRecoilStep().fYaw_ * fViewRecoil);
 
 			/* 銃を手前へ下げる(次のフレームから元へ戻っていく)。*/
-			pPlayer_->SetWeaponKickBack(pWeapon->GetKickBack());
+			pPlayer_->SetWeaponKickBack(pWeapon->GetKickBack() * fRecoilScale);
 		}
 
 
-		void PlayerCalc::FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, int iMaxCount, std::vector<HitEnemy>& vecOutHits)
+		void PlayerCalc::FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, float fRange, int iMaxCount,
+			std::vector<HitEnemy>& vecOutHits, bool skipDeadEnemies)
 		{
 			/* nullの場合、処理しない。*/
 			if (pPlayer_ == nullptr)
@@ -193,14 +192,14 @@ namespace nsApp
 			/* 敵の数だけループして、レイに触れる敵を拾う。*/
 			for (IEnemy* pEnemy : enemies)
 			{
-				/* nullの場合はスキップ。*/
-				if (pEnemy == nullptr)
+				/* ヴァルプルギスの連射では、倒れ切る前の敵に次の弾を吸われないようにする。 */
+				if (pEnemy == nullptr || (skipDeadEnemies && pEnemy->IsDead()))
 					continue;
 
 				/* レイに触れなければスキップ。*/
 				workHit_ = HitEnemy();
 				if (!nsCombat::HitBoxSet::GetShared(CharacterModelType::Common).FindHitPart(
-					vRayStart, vRayDirection, pPlayer_->GetPlayerStatus().fWeaponRange_, pEnemy->GetPosition(), workHit_.stResult_))
+					vRayStart, vRayDirection, fRange, pEnemy->GetPosition(), workHit_.stResult_))
 					continue;
 
 				/* 命中した敵を記録する。*/
@@ -232,27 +231,36 @@ namespace nsApp
 			/* 拡散のぶんだけ照準をばらつかせた、実際の弾道。*/
 			workShotDir_ = MakeSpreadDirection(vAimDir);
 
-			/* レイの終点(最大射程)。命中したら一番奥の命中点に置き換える。*/
-			workHitPoint_ = vEyePos + workShotDir_ * pPlayer_->GetPlayerStatus().fWeaponRange_;
-
-			/* 弾道に触れる敵を手前から拾う。貫通しない武器は1体、貫通する武器はその数だけ奥まで。*/
-			FindHitEnemies(vEyePos, workShotDir_, pWeapon->GetPenetrateCount() + 1, workHits_);
-
-			/* 命中した敵の数だけループしてダメージを与える。*/
-			for (workHitIndex_ = 0; workHitIndex_ < static_cast<int>(workHits_.size()); workHitIndex_++)
+			const bool bValpurgis = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun;
+			const auto& valpurgis = pPlayer_->GetValpurgis();
+			const bool bAwakened = bValpurgis && valpurgis.IsAwakened();
+			const int iMaxCount = bAwakened ? valpurgis.GetAwakenedMaxTargets() : pWeapon->GetPenetrateCount() + 1;
+			float fRange = pPlayer_->GetPlayerStatus().fWeaponRange_;
+			Vector3 vRayEnd = vEyePos + workShotDir_ * fRange;
+			if (bAwakened)
 			{
-				/* 命中点を更新する。*/
-				workHitPoint_ = workHits_[workHitIndex_].stResult_.vHitPoint_;
+				/* 解放中は敵を貫通するが、壁や床に届いたらそこで止まる。*/
+				const auto obstacle = nsSystem::RaycastQuery().TraceStatic(vEyePos, vRayEnd);
+				if (obstacle.bHit_)
+				{
+					fRange = obstacle.fDistance_;
+					vRayEnd = obstacle.vHitPos_;
+				}
+			}
+			FindHitEnemies(vEyePos, workShotDir_, fRange, iMaxCount, workHits_, bValpurgis);
 
-				/* 当たった部位の倍率(頭なら大ダメージ、脚なら効きが悪い)と、距離による減衰を掛ける。*/
-				workDamage_ = static_cast<int>(static_cast<float>(pWeapon->GetAttackPower())*(workHits_[workHitIndex_].stResult_.fDamageRate_* pWeapon->CalcFalloffRate(workHits_[workHitIndex_].stResult_.fDistance_)));
-
-				/* 頭に当たったかはUIと演出で使う。*/
-				pPlayer_->DealBulletDamage(workHits_[workHitIndex_].pEnemy_,workDamage_,workHitPoint_,workShotDir_,workHits_[workHitIndex_].stResult_.enPart_ == nsCombat::EnHitPart::Head);
+			for (const HitEnemy& hit : workHits_)
+			{
+				const auto& part = hit.stResult_;
+				const float fDamageRate = part.fDamageRate_ * pWeapon->CalcFalloffRate(part.fDistance_);
+				const int iDamage = static_cast<int>(pWeapon->GetAttackPower() * fDamageRate);
+				pPlayer_->DealBulletDamage(hit.pEnemy_, iDamage, part.vHitPoint_, workShotDir_, part.enPart_ == nsCombat::EnHitPart::Head);
 			}
 
-			/* 見せるためのトレーサー(曳光弾)を一瞬だけ表示する。貫通したときは一番奥の敵まで伸びる。*/
-			NewGO<nsWeapon::Tracer>(0, "tracer")->Setup(vMuzzlePos, workHitPoint_);
+			/* 解放弾は貫通数を使い切るまで奥へ伸びる。*/
+			if (!workHits_.empty() && (!bAwakened || static_cast<int>(workHits_.size()) == iMaxCount))
+				vRayEnd = workHits_.back().stResult_.vHitPoint_;
+			NewGO<nsWeapon::Tracer>(0, "tracer")->Setup(vMuzzlePos, vRayEnd, bAwakened);
 		}	
 	}
 }

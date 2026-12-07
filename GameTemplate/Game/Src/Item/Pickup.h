@@ -1,5 +1,6 @@
 #pragma once
 #include "Weapon.h"
+#include "StageLightRender.h"
 
 namespace nsApp
 {
@@ -32,7 +33,7 @@ namespace nsApp
 		public:
 			/* コンストラクタとデストラクタ。*/
 			Pickup() = default;
-			virtual ~Pickup() = default;
+			~Pickup() override;
 
 
 		public:
@@ -58,11 +59,24 @@ namespace nsApp
 			 * @param enWeaponType 銃の種類。
 			 * @param vPosition    置く場所。
 			 */
-			void SetupWeapon(nsWeapon::EnWeaponType enWeaponType, const Vector3& vPosition)
+			void SetupWeapon(nsWeapon::EnWeaponType enWeaponType, const Vector3& vPosition, int iLoaded = -1, int iReserve = -1)
 			{
 				enType_ = EnPickupType::Weapon;
 				enWeaponType_ = enWeaponType;
 				vPosition_ = vPosition;
+				iLoadedAmmo_ = iLoaded;
+				iReserveAmmo_ = iReserve;
+			}
+
+			void SetupValpurgisRelic(const Vector3& position);
+			bool AdvanceRelicHold(const Vector3& playerPosition, bool held, float dt);
+			void ResetRelicHold() { relicHold_ = 0.0f; }
+			float GetRelicHoldRatio() const;
+
+			void RestoreWeaponAmmo(nsWeapon::Weapon& weapon) const
+			{
+				if (iLoadedAmmo_ >= 0 && iReserveAmmo_ >= 0)
+					weapon.RestoreAmmo(iLoadedAmmo_, iReserveAmmo_);
 			}
 
 			//! 物資の種類。
@@ -96,10 +110,20 @@ namespace nsApp
 
 
 		private:
+			void UpdateRelicAura(float dt);
+
+			bool bRelic_ = false;
+			float relicHold_ = 0.0f;
+			float relicTime_ = 0.0f;
+			SoundSource* pRelicSound_ = nullptr;
+			std::unique_ptr<StageLightRender> pRelicFog_;
+			std::vector<StageLightRender::Emitter> relicEmitters_;
 			ModelRender stModel_;					//! 見た目のモデル。
 			
 			EnPickupType enType_ = EnPickupType::Ammo;	//! 物資の種類。
 			nsWeapon::EnWeaponType enWeaponType_ = nsWeapon::EnWeaponType::Handgun;	//! 銃の種類(Weapon のときだけ使う)。
+			int iLoadedAmmo_ = -1;
+			int iReserveAmmo_ = -1;
 			Vector3 vModelOffset_ = Vector3::Zero;	//! モデル原点のズレを打ち消す量(銃のモデルは原点が中心に無い)。
 			Vector3 vPosition_ = Vector3::Zero;		//! 置かれている場所。
 			float fSpinAngle_ = 0.0f;				//! 目立たせるための回転角(ラジアン)。

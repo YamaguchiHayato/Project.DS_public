@@ -45,7 +45,13 @@ namespace nsApp
 				return;
 
 			/* 武器のクールタイム・リロード進行などを進める。アドレナリン中は手が速い。*/
-			pPlayer->GetWeaponInventory().Update(deltaTime, pPlayer->GetActionSpeedRate());
+			const Valpurgis& valpurgis = pPlayer->GetValpurgis();
+			const bool bDodging = valpurgis.IsDodging();
+			const bool bCanHandleWeapon = !valpurgis.SlidThisFrame() && !bDodging;
+			const bool bValpurgis = pPlayer->IsValpurgisEquipped();
+			const float fFocusedFireInterval = bValpurgis ? valpurgis.GetFocusedFireInterval() : 0.0f;
+			const float fFireSpeedRate = bValpurgis ? valpurgis.GetFireSpeedScale() : 1.0f;
+			pPlayer->GetWeaponInventory().Update(deltaTime, pPlayer->GetActionSpeedRate(), fFocusedFireInterval, fFireSpeedRate);
 
 			/* 覗き込みは Strategy に任せる。*/
 			adsStrategy_.Execute(pPlayer, deltaTime);
@@ -54,17 +60,21 @@ namespace nsApp
 			if (!pPlayer->IsHealing())
 			{
 				/* リロードは Strategy に任せる。*/
-				reloadStrategy_.Execute(pPlayer, deltaTime);
+				if (bCanHandleWeapon)
+					reloadStrategy_.Execute(pPlayer, deltaTime);
 
 				/* 発射は Strategy に任せる（武器差はデータ側）。*/
-				fireStrategy_.Execute(pPlayer, deltaTime);
+				if (!bDodging)
+					fireStrategy_.Execute(pPlayer, deltaTime);
 
-				/* 持ち替えは Strategy に任せる。*/
-				switchStrategy_.Execute(pPlayer, deltaTime);
+				/* 解放中はヴァルプルギスを構えたままにする。 */
+				if (bCanHandleWeapon && !valpurgis.IsAwakened())
+					switchStrategy_.Execute(pPlayer, deltaTime);
 			}
 
 			/* 突き飛ばしは Strategy に任せる。*/
-			shoveStrategy_.Execute(pPlayer, deltaTime);
+			if (bCanHandleWeapon)
+				shoveStrategy_.Execute(pPlayer, deltaTime);
 		}
 	}
 }

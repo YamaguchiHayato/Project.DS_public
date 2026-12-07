@@ -14,7 +14,9 @@ namespace nsApp
 				return;
 
 			/* インタラクト: 足元に落ちている物資を拾う。*/
-			if (pPlayer_->GetIntent().bUseTrigger_)
+			const Valpurgis& valpurgis = pPlayer_->GetValpurgis();
+			if (pPlayer_->GetIntent().bUseTrigger_ && !valpurgis.SlidThisFrame() &&
+				!valpurgis.IsDodging())
 				pPlayer_->PickUpItem();
 
 			/* ライトのON/OFF切り替え。*/

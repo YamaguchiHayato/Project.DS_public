@@ -3,6 +3,10 @@
 #include "Src/System/GamePause.h"
 #include "Src/System/ModelBounds.h"
 #include "Src/Data/WeaponStatusTable.h"
+#include "Src/Actor/Character/Player/Player.h"
+#include "Src/Sound/Types.h"
+#include "Src/System/RayTest/RaycastQuery.h"
+#include <algorithm>
 
 namespace
 {
@@ -42,6 +46,83 @@ namespace nsApp
 {
 	namespace nsItem
 	{
+		Pickup::~Pickup()
+		{
+			if (!bRelic_)
+				return;
+
+			g_renderingEngine->SetAtmosphere(nullptr, 0.0f);
+			if (pRelicSound_ != nullptr)
+			{
+				DeleteGO(pRelicSound_);
+			}
+		}
+
+
+		void Pickup::SetupValpurgisRelic(const Vector3& position)
+		{
+			SetupWeapon(nsWeapon::EnWeaponType::DualHandgun, position);
+			bRelic_ = true;
+		}
+
+
+		bool Pickup::AdvanceRelicHold(const Vector3& playerPosition, bool held, float dt)
+		{
+			const bool bInReach = (vPosition_ - playerPosition).Length() <= nsActor::Valpurgis::GetRelicPickupRadius();
+			const Vector3 height(0.0f, kPickupHeight, 0.0f);
+			if (!held || !bInReach || nsSystem::RaycastQuery().Trace(playerPosition + height, vPosition_ + height).bHit_)
+			{
+				ResetRelicHold();
+				return false;
+			}
+
+			relicHold_ += dt;
+			return relicHold_ >= nsActor::Valpurgis::GetRelicHoldDuration();
+		}
+
+
+		float Pickup::GetRelicHoldRatio() const
+		{
+			return std::clamp(relicHold_ / nsActor::Valpurgis::GetRelicHoldDuration(), 0.0f, 1.0f);
+		}
+
+
+		void Pickup::UpdateRelicAura(float dt)
+		{
+			auto* player = FindGO<nsActor::Player>("player");
+			const float radius = nsActor::Valpurgis::GetRelicAuraRadius();
+			const bool bAlive = player != nullptr && player->GetLifeState() == nsActor::EnLifeState::Alive;
+			const float proximity = bAlive
+				? std::clamp(1.0f - (vPosition_ - player->GetPosition()).Length() / radius, 0.0f, 1.0f) : 0.0f;
+			const float aura = proximity * proximity * (3.0f - 2.0f * proximity);
+			if (!bAlive)
+				ResetRelicHold();
+
+			if (aura > 0.0f && pRelicSound_ == nullptr)
+			{
+				pRelicSound_ = NewGO<SoundSource>(0);
+				pRelicSound_->Init(enSoundKind_ValpurgisHeartbeat);
+				pRelicSound_->Play(true);
+			}
+			if (pRelicSound_ != nullptr && pRelicSound_->IsPlaying())
+				pRelicSound_->SetVolume(aura * g_soundEngine->GetSeVolume() * 0.75f);
+
+			StageLightRender* fog = nullptr;
+			if (pRelicFog_ != nullptr && pRelicFog_->IsValid() && aura > 0.0f)
+			{
+				fog = pRelicFog_.get();
+				relicTime_ += dt;
+				auto& emitter = relicEmitters_.front();
+				emitter.params.y = 36.0f + aura * 144.0f;
+				emitter.colorA.w = aura * 0.65f;
+				fog->SetTime(relicTime_);
+				fog->SetEmitters(relicEmitters_);
+			}
+			g_renderingEngine->SetAtmosphere(fog, aura);
+			stModel_.SetRimLight(aura * 0.8f, 2.0f, Vector3(0.32f, 0.03f, 0.56f));
+		}
+
+
 		bool Pickup::Start()
 		{
 			if (enType_ == EnPickupType::Weapon)
@@ -52,6 +133,28 @@ namespace nsApp
 			/* 地面に埋まって見えなくならないよう、少し浮かせた位置へ置く。*/
 			ApplyModelTransform();
 
+			if (bRelic_)
+			{
+				pRelicFog_ = std::make_unique<StageLightRender>();
+				RenderTarget& target = g_renderingEngine->GetMainRenderTarget();
+				if (pRelicFog_->Init(1, target.GetColorBufferFormat(), target.GetDepthBufferFormat()))
+				{
+					auto& settings = pRelicFog_->GetSettings();
+					settings.drawBackdrop = false;
+					settings.drawFloor = false;
+					settings.drawWall = false;
+					settings.poolIntensity = 0.0f;
+					relicEmitters_.resize(1);
+					auto& emitter = relicEmitters_.front();
+					emitter.position = { vPosition_.x, vPosition_.y + 4.0f, vPosition_.z };
+					emitter.extent = { 220.0f, 5.0f, 220.0f };
+					emitter.duration = 100000.0f;
+					emitter.colorA = { 0.13f, 0.015f, 0.26f, 0.0f };
+					emitter.colorB = { 0.36f, 0.025f, 0.55f, 1.0f };
+					emitter.params = { StageLightRender::EFFECT_FOG, 0.0f, 28.0f, 76.0f };
+					emitter.launch = { 0.8f, 0.0f, 0.6f, 0.0f };
+				}
+			}
 			return true;
 		}
 
@@ -109,10 +212,20 @@ namespace nsApp
 		{
 			/* ポーズ中は動かさない。*/
 			if (nsSystem::IsGamePaused())
+			{
+				ResetRelicHold();
+				if (pRelicSound_ != nullptr && pRelicSound_->IsPlaying())
+					pRelicSound_->SetVolume(0.0f);
+				if (bRelic_ && nsSystem::IsCinematicActive())
+					g_renderingEngine->SetAtmosphere(nullptr, 0.0f);
 				return;
+			}
 
 			/* 落ちているのが分かるよう、その場で回し続ける。*/
-			fSpinAngle_ += kSpinSpeed * g_gameTime->GetFrameDeltaTime();
+			const float dt = g_gameTime->GetFrameDeltaTime();
+			fSpinAngle_ += kSpinSpeed * dt;
+			if (bRelic_)
+				UpdateRelicAura(dt);
 
 			/* 進めた角度をモデルへ反映する。*/
 			ApplyModelTransform();

@@ -7,6 +7,7 @@
 #include "Src/Actor/Character/Player/Transition/PlayerTransition.h"
 
 #include "IPlayerController.h"
+#include "Valpurgis.h"
 #include "WeaponInventory.h"
 #include "Src/Event/GameEvent.h"
 #include "Src/Data/PlayerStatusTable.h"
@@ -87,6 +88,14 @@ namespace nsApp
 			 * @param iDamage ダメージ量。
 			 */
 			virtual void ApplyDamage(int iDamage) override;
+			void ApplyHazardDamage(int iDamage) override;
+			bool IsDodgingAttackInRange(const Vector3& origin, float radius) const override
+			{
+				return IsValpurgisEquipped() && stValpurgis_.WasInDodgeRange(origin, radius);
+			}
+			bool IsValpurgisEquipped() const;
+			Valpurgis& GetValpurgis() { return stValpurgis_; }
+			const Valpurgis& GetValpurgis() const { return stValpurgis_; }
 
 
 			/* セッター。*/
@@ -864,7 +873,7 @@ namespace nsApp
 			 */
 			bool IsLimping() const
 			{
-				return !IsAdrenalineActive() && (GetTotalHP() < stPlayerStatus_.stHealthRule_.iLimpHP_);
+				return !IsValpurgisEquipped() && !IsAdrenalineActive() && (GetTotalHP() < stPlayerStatus_.stHealthRule_.iLimpHP_);
 			}
 	
 			/**
@@ -1181,7 +1190,7 @@ namespace nsApp
 			 */
 			inline void FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, int iMaxCount, std::vector<HitEnemy>& vecOutHits)
 			{
-				systems_.GetCalc().FindHitEnemies(vRayStart, vRayDirection, iMaxCount, vecOutHits);
+				systems_.GetCalc().FindHitEnemies(vRayStart, vRayDirection, GetPlayerStatus().fWeaponRange_, iMaxCount, vecOutHits);
 			}
 	
 			/**
@@ -1285,10 +1294,8 @@ namespace nsApp
 			 * @param pPickup 入れ替える武器のピックアップ。
 			 * @return 入れ替えに成功したら true。入れ替えに失敗した場合は false。
 			 */
-			inline bool SwapWeaponWithPickup(nsItem::Pickup* pPickup)
-			{
-				return systems_.GetItem().SwapWeaponWithPickup(pPickup);
-			}
+			void GiveValpurgis(bool bDebug = false);
+			void NotifyValpurgisAcquired();
 	
 			/**
 			 * @brief ライトの点灯状態を切り替える。点灯中はバッテリーを消費する。
@@ -1384,6 +1391,10 @@ namespace nsApp
 			bool bIsCrouching_ = false;				//! しゃがんでいるか。
 			float fLowerRate_ = 0.0f;				//! 銃を下げている度合い(0=構え, 1=完全に下げる)。走る・回復すると1へ近づく。
 			float fEyeHeight_ = 0.0f;				//! いまの目の高さ(立ち/ダウンの目標へ滑らかに寄せる)。
+			void ApplyDamageInternal(int iDamage, bool bCanJustDodge);
+			void UpdateValpurgisDebug();
+			Valpurgis stValpurgis_;
+			float fDifficultyDamageScale_ = 1.0f;
 			nsData::PlayerStatus stPlayerStatus_;	//! 調整用のステータス(player.jsonから読み込む)。
 			bool bIsMoving_ = false;					//! 移動中か。
 			bool bIsSprinting_ = false;				//! スプリント中か。

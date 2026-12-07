@@ -28,7 +28,7 @@ namespace nsApp
 			 * @brief 実入力を1フレーム分ポーリングし、PlayerIntent へ写す。
 			 * @param stOut 充填先の PlayerIntent。
 			 */
-			void PollIntent(PlayerIntent& stOut) override;
+			void PollIntent(PlayerIntent& stOut, bool bAllowAds, bool bAllowCrouch) override;
 
 
 		private:
@@ -61,7 +61,7 @@ namespace nsApp
 			 * @param stOut 充填先。
 			 * @param control 操作設定（トグル／ホールド）。
 			 */
-			void FillStance(PlayerIntent& stOut, const nsData::ControlSetting& control);
+			void FillStance(PlayerIntent& stOut, const nsData::ControlSetting& control, bool bAllowAds, bool bAllowCrouch);
 
 			/**
 			 * @brief 押している間／切り替えを1か所で解決する。

@@ -76,6 +76,9 @@ namespace nsApp
 			case nsInput::EnAction::Crouch:			return L"しゃがみ";
 			case nsInput::EnAction::Interact:		return L"調べる";
 			case nsInput::EnAction::Reload:			return L"リロード";
+			case nsInput::EnAction::Slide:			return L"スライド";
+			case nsInput::EnAction::JustDodge:		return L"ジャスト回避";
+			case nsInput::EnAction::Awakening:		return L"解放";
 			default:								return L"なし";
 			}
 		}

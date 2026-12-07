@@ -36,6 +36,8 @@ namespace nsApp
 				{ EnAction::Crouch,			"crouch" },
 				{ EnAction::Interact,		"interact" },
 				{ EnAction::Reload,			"reload" },
+				{ EnAction::Slide,			"slide" },
+				{ EnAction::JustDodge,		"justGuard" },	//! フェーズ1で保存した割り当てを引き継ぐ。
 			};
 			constexpr int ACTION_NAME_COUNT = static_cast<int>(sizeof(ACTION_NAMES) / sizeof(ACTION_NAMES[0]));
 

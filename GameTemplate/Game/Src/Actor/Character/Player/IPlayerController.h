@@ -26,7 +26,7 @@ namespace nsApp
 			 * @brief このフレームの操作意図を取得する。
 			 * @param stOut 充填先の PlayerIntent(呼び出し側が用意する)。
 			 */
-			virtual void PollIntent(PlayerIntent& stOut) = 0;
+			virtual void PollIntent(PlayerIntent& stOut, bool bAllowAds, bool bAllowCrouch) = 0;
 		};
 	}
 }

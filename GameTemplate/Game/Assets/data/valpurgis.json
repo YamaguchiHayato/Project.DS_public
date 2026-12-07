@@ -1,0 +1,84 @@
+{
+  "moveSpeedScale": 1.2,
+  "slide": {
+    "maxCharges": 4,
+    "durationSec": 0.25,
+    "distanceCm": 400.0,
+    "rechargeSec": 1.5,
+    "hpCostRate": 0.04,
+    "exitSpeedKeepRate": 0.6,
+    "boostDecaySec": 0.4,
+    "endLagSec": 0.3,
+    "inputBufferSec": 0.08,
+    "postSlideFocusDurationSec": 1.2,
+    "postSlideFireIntervalSec": 0.08,
+    "postSlideSpreadScale": 0.28,
+    "postSlideRecoilScale": 0.30
+  },
+  "justDodge": {
+    "windowSec": 0.2,
+    "distanceCm": 180.0,
+    "healRate": 0.05,
+    "cooldownSec": 0.5,
+    "miasmaPauseSec": 2.0
+  },
+  "combat": {
+    "commonKillCharges": 0.5,
+    "killRechargeCooldownSec": 1.0,
+    "killMiasmaPauseSec": 1.0,
+    "rearDamageBonus": 0.2,
+    "rearDot": -0.5,
+    "hitStopSec": 0.04
+  },
+  "effects": {
+    "slideFovDegrees": 10.0,
+    "fovBlendRate": 16.0,
+    "killKnockbackCm": 60.0,
+    "awakenedKillKnockbackCm": 145.0,
+    "awakenedKillFovDegrees": 2.2
+  },
+  "awakening": {
+    "enabled": true,
+    "gaugeOnHit": 0.01,
+    "gaugeOnKill": 0.10,
+    "gaugeOnJustDodge": 0.15,
+    "gaugeDecayPerSec": 0.05,
+    "gaugeDecayDelaySec": 1.0,
+    "durationSec": 8.0,
+    "moveSpeedScale": 1.4,
+    "damageScale": 2.0,
+    "fireSpeedScale": 1.8,
+    "maxTargetsPerShot": 4,
+    "extraTimeOnKillSec": 0.85,
+    "extraTimeOnJustDodgeSec": 2.0,
+    "ammoOnKill": 2,
+    "ammoOnJustDodge": 4,
+    "lifestealRate": 0.20,
+    "fovDegrees": 14.0
+  },
+  "spawn": {
+    "x": -2400.0,
+    "y": -120.0,
+    "z": -13200.0,
+    "auraRadiusCm": 1200.0,
+    "pickupRadiusCm": 200.0,
+    "holdSec": 1.5
+  },
+  "miasma": {
+    "baseRatePerSec": 0.02,
+    "rampStartSec": 5.0,
+    "rampPerSec": 0.01,
+    "maxRatePerSec": 0.08,
+    "hpFloor": 1,
+    "graceAfterPickupSec": 30.0,
+    "overlayAlpha": 0.14
+  },
+  "lifesteal": {
+    "rate": 0.1,
+    "lowHpThreshold": 0.2,
+    "lowHpMultiplier": 1.5,
+    "perHitCap": 10.0,
+    "perEnemyCap": 15.0,
+    "perEnemyWindowSec": 1.0
+  }
+}

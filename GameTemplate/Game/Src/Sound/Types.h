@@ -58,6 +58,13 @@ enum enSoundKind
 	enSoundKind_Reset,						//設定初期化
 	enSoundKind_Notify,						//付け替え成功など
 
+	enSoundKind_ValpurgisWhoosh,
+	enSoundKind_ValpurgisHeartbeat,
+	enSoundKind_ValpurgisKill,
+	enSoundKind_ValpurgisAwakeningReady,
+	enSoundKind_ValpurgisAwakeningStart,
+	enSoundKind_ValpurgisFire,
+
 	enSoundKind_SE_Max,
 
 	enSoundKind_BGM = enSoundKind_SE_Max,
@@ -132,5 +139,11 @@ static SoundInformation soundInformation[enSoundKind_SE_Max] =
 	SoundInformation("Assets/Sounds/System/close.wav"),		// ClosePause
 	SoundInformation("Assets/Sounds/System/toggle.wav"),	// Reset
 	SoundInformation("Assets/Sounds/System/notify.wav"),	// Notify
+	SoundInformation("Assets/Sounds/Valpurgis/Whoosh.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/Heartbeat.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/Kill.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/AwakeningReady.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/AwakeningStart.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/Fire.wav"),
 };
 

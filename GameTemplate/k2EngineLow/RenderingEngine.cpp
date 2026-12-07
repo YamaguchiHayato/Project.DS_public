@@ -131,6 +131,7 @@ void nsK2EngineLow::RenderingEngine::Init2DSprite()
 	//レンダリングターゲットのフォーマット。
 	spriteInitData.m_colorBufferFormat[0] = m_2DRenderTarget.GetColorBufferFormat();
 
+	spriteInitData.m_psEntryPoinFunc = "PSWorldComposite";
 	m_mainSprite.Init(spriteInitData);
 }
 
@@ -247,8 +248,11 @@ void nsK2EngineLow::RenderingEngine::Execute(RenderContext& rc)
 
 	// === ステージ照明（背景・床・ビーム） === PMXの直後・ブルーム前に描くと光がブルームでにじむ
 	if (m_stageLight) {
-		StageLightDraw(rc);
+		StageLightDraw(rc, *m_stageLight);
 	}
+
+	if (m_atmosphereFog)
+		StageLightDraw(rc, *m_atmosphereFog);
 
 	// === ペンライト（観客）描画 === PMXの直後・ブルーム前に描くと発光がブルームに乗る
 	if (m_penlight) {
@@ -354,6 +358,7 @@ void nsK2EngineLow::RenderingEngine::SpriteFontDraw(RenderContext& rc)
 	//ターゲットのクリア。
 	rc.ClearRenderTargetView(m_2DRenderTarget);
 
+	m_mainSprite.SetMulColor({ m_sceneBrightness, m_sceneBrightness, m_sceneBrightness, m_atmosphereIntensity });
 	m_mainSprite.Draw(rc);
 
 	//スプライトと文字の描画。
@@ -472,7 +477,7 @@ void nsK2EngineLow::RenderingEngine::PMXModelDraw(RenderContext& rc)
 	rc.WaitUntilFinishDrawingToRenderTargets(2, rts);
 }
 
-void nsK2EngineLow::RenderingEngine::StageLightDraw(RenderContext& rc)
+void nsK2EngineLow::RenderingEngine::StageLightDraw(RenderContext& rc, StageLightRender& stageLight)
 {
 	// PMX と同じく、メインRT（色）と速度RTへ、メインRTの深度を共有して描く
 	RenderTarget* rts[2] = {
@@ -488,7 +493,7 @@ void nsK2EngineLow::RenderingEngine::StageLightDraw(RenderContext& rc)
 	viewport.MaxDepth = D3D12_MAX_DEPTH;
 	rc.SetViewportAndScissor(viewport);
 
-	m_stageLight->Draw(rc);
+	stageLight.Draw(rc);
 
 	rc.WaitUntilFinishDrawingToRenderTargets(2, rts);
 }

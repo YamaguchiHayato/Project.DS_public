@@ -1,7 +1,9 @@
 #pragma once
 #include "Src/Actor/Character/ICharacter.h"
+#include "Src/Actor/Character/Common/CharacterMovement.h"
 #include "Src/Actor/Character/Enemy/Transition/EnEnemyState.h"
 #include "Src/StateMachine/StateMachine.h"
+#include <algorithm>
 
 namespace nsApp
 {
@@ -10,7 +12,7 @@ namespace nsApp
 		/**
 		 * @file   IEnemy.h
 		 * @brief  敵が State / Transition に見せる共通の口。
-		 * @details 具体種の差はここに出さない。メンバデータは持たない。
+		 * @details 具体種の差はここに出さない。
 		 * @author Yamaguchi Hayato
 		 * @date   2026/08/26
 		 */
@@ -216,6 +218,87 @@ namespace nsApp
 			 * @param vPosition 設定する位置。
 			 */
 			virtual void SetPosition(const Vector3& vPosition) = 0;
+			virtual Vector3 GetFacingDirection() const = 0;
+			virtual bool IsSpecialEnemy() const { return false; }
+
+			void StartHitStop(float duration) { hitStop_ = (std::max)(hitStop_, duration); }
+
+			void StartDeathKnockback(const Vector3& shotDirection, float distance)
+			{
+				hitStop_ = 0.0f;
+				Vector3 direction{ shotDirection.x, 0.0f, shotDirection.z };
+				if (distance <= 0.0f || direction.Length() <= 0.0001f)
+					return;
+
+				direction.Normalize();
+				deathKnockbackOffset_ = direction * distance;
+				deathKnockbackRemaining_ = DEATH_KNOCKBACK_DURATION;
+			}
+
+			//! この個体から一定時間内に吸収できるHPを制限する。
+			float LimitLifeSteal(float amount, float cap, double now, float window)
+			{
+				if (now >= lifeStealWindowEnd_)
+				{
+					lifeStealWindowEnd_ = now + window;
+					lifeStealUsed_ = 0.0f;
+				}
+				const float allowed = std::clamp(cap - lifeStealUsed_, 0.0f, amount);
+				lifeStealUsed_ += allowed;
+				return allowed;
+			}
+
+		protected:
+			bool HasDeathKnockback() const { return deathKnockbackOffset_.Length() > 0.0f; }
+
+			Quaternion GetDeathKnockbackTilt() const
+			{
+				Vector3 axis{ deathKnockbackOffset_.z, 0.0f, -deathKnockbackOffset_.x };
+				axis.Normalize();
+				const float remaining = deathKnockbackRemaining_ / DEATH_KNOCKBACK_DURATION;
+				Quaternion tilt;
+				tilt.SetRotation(axis, DirectX::XMConvertToRadians(78.0f) * (1.0f - remaining * remaining));
+				return tilt;
+			}
+
+			void UpdateDeathKnockback(CharacterMovement& movement, Vector3& position, float dt)
+			{
+				const float step = (std::min)(dt, deathKnockbackRemaining_);
+				if (step <= 0.0f)
+					return;
+
+				/* 減速中の平均速度で、フレーム間隔によらず同じ距離まで移動する。*/
+				const float remaining = deathKnockbackRemaining_ - step;
+				const float speedScale = (deathKnockbackRemaining_ + remaining) /
+					(DEATH_KNOCKBACK_DURATION * DEATH_KNOCKBACK_DURATION);
+				position = movement.Execute(deathKnockbackOffset_ * speedScale, step);
+				deathKnockbackRemaining_ = remaining;
+			}
+
+			bool IsHitStopped(float dt)
+			{
+				if (hitStop_ <= 0.0f)
+					return false;
+				hitStop_ -= dt;
+				return true;
+			}
+
+			void ResetCombatState()
+			{
+				lifeStealWindowEnd_ = 0.0;
+				lifeStealUsed_ = 0.0f;
+				hitStop_ = 0.0f;
+				deathKnockbackOffset_ = Vector3::Zero;
+				deathKnockbackRemaining_ = 0.0f;
+			}
+
+		private:
+			static constexpr float DEATH_KNOCKBACK_DURATION = 0.20f;
+			float hitStop_ = 0.0f;
+			Vector3 deathKnockbackOffset_ = Vector3::Zero;
+			float deathKnockbackRemaining_ = 0.0f;
+			double lifeStealWindowEnd_ = 0.0;
+			float lifeStealUsed_ = 0.0f;
 		};
 	}
 }

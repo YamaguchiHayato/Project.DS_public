@@ -103,6 +103,9 @@ namespace
 	/* 体力ルールの小数の項目。*/
 	const ReadEntry<nsApp::nsData::HealthRuleStatus, float> HEALTH_FLOAT_TABLE[] =
 	{
+		{ "easyDamageScale", &nsApp::nsData::HealthRuleStatus::fEasyDamageScale_ },
+		{ "hardDamageScale", &nsApp::nsData::HealthRuleStatus::fHardDamageScale_ },
+		{ "nightmareDamageScale", &nsApp::nsData::HealthRuleStatus::fNightmareDamageScale_ },
 		{ "tempHPDecayRate",		&nsApp::nsData::HealthRuleStatus::fTempHPDecayRate_ },
 		{ "medkitUseTime",			&nsApp::nsData::HealthRuleStatus::fMedkitUseTime_ },
 		{ "medkitHealRate",			&nsApp::nsData::HealthRuleStatus::fMedkitHealRate_ },

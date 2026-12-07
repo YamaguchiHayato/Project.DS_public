@@ -19,7 +19,7 @@ namespace nsApp
 			AK47,			//! AK-47(Tier2。1発が重く反動が大きい)。
 			CombatRifle,	//! コンバットライフル(Tier2。3点バースト)。
 			HuntingRifle,	//! ハンティングライフル(Tier2。単発高威力。何体でも貫通)。
-			DualHandgun,	//! 二丁拳銃(サブ。ハンドガンを2丁揃えると変化する。落ちていることは無い)。
+			DualHandgun,	//! 双魔銃《ヴァルプルギス》(メイン。右から左への2点バースト)。
 			/*
 			 * ↑ここに武器を追加したら、
 			 * ・Assets/data/weapon.json に同じ名前で1件追加する。
@@ -183,7 +183,7 @@ namespace nsApp
 			 * @param fDeltaTime       1フレームの経過時間(秒)。
 			 * @param fActionSpeedRate リロードと構えの速さの倍率(アドレナリン中は1より大きくなる。発射間隔には掛けない)。
 			 */
-			void Update(float fDeltaTime, float fActionSpeedRate = 1.0f);
+			void Update(float fDeltaTime, float fActionSpeedRate = 1.0f, float fFocusedFireInterval = 0.0f, float fFireSpeedRate = 1.0f);
 
 			/**
 			 * @brief 発射を試みる。
@@ -313,6 +313,12 @@ namespace nsApp
 			//! 現在の予備弾数(無限の武器では常に上限を返す)。
 			inline int GetReserveAmmo() const { return IsInfiniteReserve() ? stStatus_.iMaxReserveAmmo_ : iReserveAmmo_; }
 
+			//! 落とした武器を拾い直すときに弾数を戻す。
+			void RestoreAmmo(int iLoaded, int iReserve);
+
+			//! マガジンに上限まで直接補充する。予備弾は消費しない。
+			void AddLoadedAmmo(int iAmount);
+
 			/**
 			 * @brief 予備弾を補給する(上限を超えないよう切り詰める)。
 			 * @param iAmount 補給する数。
@@ -370,6 +376,9 @@ namespace nsApp
 			//! 点射の残りが撃たれるのを待っているか(持ち主はこれが true の間、引き金を引いていなくても Fire を呼ぶ)。
 			inline bool IsBurstPending() const { return iBurstRemain_ > 0; }
 
+			//! 次の射撃に必要な弾が装填されているか。
+			bool HasAmmoToFire() const;
+
 			//! 二丁持ちか。見た目を2丁にするか、銃口を左右へ振り分けるかの判断に使う。
 			inline bool IsDualWield() const { return stStatus_.bIsDualWield_; }
 
@@ -378,10 +387,10 @@ namespace nsApp
 
 			/**
 			 * @brief 次の1発がどちらの銃口から出るか。
-			 *        二丁持ちは撃つたびに入れ替わる。1丁の銃は常に右。
+			 *        二丁持ちの点射は右から始まる。1丁の銃は常に右。
 			 * @return 左の銃口から出るなら true。
 			 */
-			inline bool IsNextMuzzleLeft() const { return bIsNextMuzzleLeft_; }
+			bool IsNextMuzzleLeft() const;
 
 			//! 1発で飛ぶ弾の数(散弾)。普通の銃は1。
 			inline int GetPelletCount() const { return (stStatus_.iPelletCount_ > 1) ? stStatus_.iPelletCount_ : 1; }
@@ -456,6 +465,7 @@ namespace nsApp
 			float			fReloadTimer_ = 0.0f;				//! リロードの残り時間(秒)。
 			bool			bIsReloading_ = false;				//! リロード中かどうか。
 			int				iBurstRemain_ = 0;					//! 点射で残っている発数。0なら点射の途中ではない。
+			float			fFocusedFireInterval_ = 0.0f;		//! 集中射撃中の発射間隔。0 のときは通常射撃。
 			int				iRecoilIndex_ = 0;					//! リコイルパターンの現在位置(撃つたびに進む)。
 			float			fDeployTimer_ = 0.0f;				//! 構え終わるまでの残り時間(秒)。
 			float			fRecoilResetTimer_ = 0.0f;			//! 撃つのをやめてからの経過時間(秒)。一定時間でパターンが最初へ戻る。

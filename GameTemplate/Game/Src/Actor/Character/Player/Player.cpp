@@ -133,6 +133,16 @@ namespace nsApp
 			/* モデルとアニメーションを読み込む。*/
 			systems_.Init(this, stPlayerStatus_, vPosition_);
 
+			/* プレイ開始時の難易度を、その周回の被ダメージに反映する。 */
+			const auto& health = stPlayerStatus_.stHealthRule_;
+			switch (nsData::GraphicsSetting::Get().GetDifficulty())
+			{
+			case nsData::Difficulty::Easy: fDifficultyDamageScale_ = health.fEasyDamageScale_; break;
+			case nsData::Difficulty::Hard: fDifficultyDamageScale_ = health.fHardDamageScale_; break;
+			case nsData::Difficulty::Nightmare: fDifficultyDamageScale_ = health.fNightmareDamageScale_; break;
+			default: break;
+			}
+
 			/* HPと所持アイテム数をステータス表から設定する。*/
 			stCharacterStatus_.stHp_.iCurrentHP_ = stPlayerStatus_.iMaxHP_;
 			stCharacterStatus_.stHp_.iMaxHP_ = stPlayerStatus_.iMaxHP_;
@@ -166,7 +176,13 @@ namespace nsApp
 			const float fDeltaTime = g_gameTime->GetFrameDeltaTime();
 
 			/* 1.操作意図を取得する(ローカル入力 or ネット受信をコントローラが吸収する)。*/
-			pController_->PollIntent(stIntent_);
+			const bool bValpurgisEquipped = IsValpurgisEquipped();
+			if (bValpurgisEquipped && stValpurgis_.IsAwakeningReady() && enLifeState_ == EnLifeState::Alive &&
+				!IsHealing() && !nsSystem::IsGamePaused())
+			{
+				nsInput::InputMapper::GetInputManager().ConsumePadChord(nsInput::EnAction::Awakening);
+			}
+			pController_->PollIntent(stIntent_, !bValpurgisEquipped, !stValpurgis_.IsSliding() && !stValpurgis_.SlidThisFrame());
 			/* ポーズ処理。*/
 			if (stIntent_.bPauseTrigger_)
 			{
@@ -187,22 +203,17 @@ namespace nsApp
 				return;
 			}
 
-			/*
-			 * 同じ銃を2丁そろえて二丁持ちになったら、変身のような演出を始める
-			 * (銃の光は PlayerView、画面を沈める幕は InGameHud が、下の GetDual* を読んで描く)。
-			 * 効果音などを付けられるよう、出来事としても発行する。
-			 */
-			if (stWeaponInventory_.PopDualMerged())
-			{
-				fDualTransformTime_ = 0.0f;
-				PublishGameEvent(nsEvent::EnGameEvent::WeaponDualWielded, GetEyePosition());
-			}
-			else if (fDualTransformTime_ >= 0.0f)
+			if (enLifeState_ == EnLifeState::Alive)
+				UpdateValpurgisDebug();
+			if (fDualTransformTime_ >= 0.0f)
 			{
 				fDualTransformTime_ += fDeltaTime;
 				if (fDualTransformTime_ > kDualEnd)
 					fDualTransformTime_ = -1.0f;
 			}
+
+			if (IsValpurgisEquipped())
+				fAdsRate_ = 0.0f;
 
 			/* 2.視点を回す。倒れていても首は回せる(ダウン中にピストルで狙うため)。*/
 			systems_.GetUpdate().UpdateLook(stIntent_);
@@ -221,13 +232,20 @@ namespace nsApp
 			{
 			case EnLifeState::Alive:
 				/* 生きているので、移動・射撃・アイテム使用などができる。*/
+				stValpurgis_.Update(*this, fDeltaTime);
 				systems_.GetUpdate().UpdateMove(fDeltaTime, stIntent_);
 				systems_.GetUpdate().UpdateViewSway(fDeltaTime, stIntent_);
 
 				/* 移動の結果から揺れを作る。射撃の起点(目の位置)にも効くので武器より先に更新する。*/
 				PlayerAttackState::TickWeapon(this, fDeltaTime);
 				UpdateItems(fDeltaTime);
+				systems_.GetItem().UpdateValpurgisPickup(fDeltaTime);
 				UpdateAction();
+				/* フレームの途中の持ち替え・取得にも、ADSと専用の行動状態を合わせる。*/
+				if (IsValpurgisEquipped())
+					fAdsRate_ = 0.0f;
+				else
+					stValpurgis_.CancelActions();
 				break;
 
 			case EnLifeState::Down:
@@ -334,14 +352,28 @@ namespace nsApp
 			if (iDamage < 1)
 				iDamage = 1;
 
-			/* ダメージを与える。*/
+			const bool bValpurgis = enLifeState_ == EnLifeState::Alive && IsValpurgisEquipped();
+			if (bValpurgis)
+				iDamage = stValpurgis_.ApplyDamageBonus(*pEnemy, GetEyePosition(), iDamage);
+
+			const int iHpBefore = pEnemy->GetCurrentHP();
 			pEnemy->ApplyDamage(iDamage);
+			const int iDealt = iHpBefore - pEnemy->GetCurrentHP();
+			const bool bKilled = iHpBefore > 0 && pEnemy->IsDead();
+			if (bValpurgis && iDealt > 0)
+			{
+				stValpurgis_.OnHit(*this, *pEnemy, iDealt);
+				if (bKilled)
+					stValpurgis_.OnKill(*this, *pEnemy, vHitPoint, vShotDir);
+				else
+					pEnemy->StartHitStop(stValpurgis_.GetHitStopDuration());
+			}
 			PublishGameEvent(nsEvent::EnGameEvent::BulletHit, vHitPoint, vShotDir, iDamage, bHeadShot);
 
 			if (!nsData::GraphicsSetting::Get().GetVideo().IsON(nsData::VideoItem::BloodEffect))
 				pEnemy->NotifyHitFlash();
 
-			if (!pEnemy->IsDead())
+			if (!bKilled)
 				return;
 
 			Vector3 vKillPos = pEnemy->GetPosition();
@@ -352,6 +384,7 @@ namespace nsApp
 
 		void Player::EnterDown()
 		{
+			stValpurgis_.CancelActions(true);
 			/*
 			 * 恒久HPは1に留める。0にすると敵が「倒した」と見なして攻撃をやめてしまい、
 			 * 倒れているところを殴られ続ける本家の緊張感が出ないため。
@@ -377,6 +410,7 @@ namespace nsApp
 
 		void Player::EnterDead()
 		{
+			stValpurgis_.CancelActions(true);
 			stCharacterStatus_.stHp_.iCurrentHP_ = 0;
 			fTempHP_ = 0.0f;
 			fBleedOutTimer_ = 0.0f;
@@ -422,9 +456,27 @@ namespace nsApp
 
 		void Player::ApplyDamage(int iDamage)
 		{
+			ApplyDamageInternal(iDamage, true);
+		}
+
+
+		void Player::ApplyHazardDamage(int iDamage)
+		{
+			ApplyDamageInternal(iDamage, false);
+		}
+
+
+		void Player::ApplyDamageInternal(int iDamage, bool bCanJustDodge)
+		{
 			/* 死んでいれば何も起きない。0以下のダメージも無視する。*/
 			if (enLifeState_ == EnLifeState::Dead || iDamage <= 0)
 				return;
+
+			if (bCanJustDodge && enLifeState_ == EnLifeState::Alive && stValpurgis_.TryDodge(*this))
+				return;
+
+			const float damageScale = std::isfinite(fDifficultyDamageScale_) ? std::clamp(fDifficultyDamageScale_, 0.01f, 10.0f) : 1.0f;
+			iDamage = (std::max)(1, static_cast<int>(std::lround(iDamage * damageScale)));
 
 			/* 攻撃を受けたことを通知する(画面の赤い幕など)。一時体力で受け止めた場合も痛みは伝える。*/
 			PublishGameEvent(nsEvent::EnGameEvent::PlayerDamaged, vPosition_, Vector3::Zero, iDamage);
@@ -485,6 +537,9 @@ namespace nsApp
 		{
 			const nsData::HealthRuleStatus& stRule = stPlayerStatus_.stHealthRule_;
 
+			if (IsValpurgisEquipped())
+				return stValpurgis_.GetMoveSpeedScale() * (IsAdrenalineActive() ? stRule.fAdrenalineSpeedRate_ : 1.0f);
+
 			/* アドレナリンが効いていれば痛みを忘れて速く動ける。*/
 			if (IsAdrenalineActive())
 				return stRule.fAdrenalineSpeedRate_;
@@ -498,6 +553,55 @@ namespace nsApp
 				return stRule.fLimpSpeedRate_;
 
 			return 1.0f;
+		}
+
+
+		bool Player::IsValpurgisEquipped() const
+		{
+			const nsWeapon::Weapon* weapon = stWeaponInventory_.GetWeapon(stWeaponInventory_.GetCurrentSlot());
+			return weapon != nullptr && weapon->GetType() == nsWeapon::EnWeaponType::DualHandgun;
+		}
+
+
+		void Player::UpdateValpurgisDebug()
+		{
+			const auto& mapper = nsInput::InputMapper::GetInputManager();
+#ifdef ENABLE_DEBUG_COMMANDS
+			if (mapper.IsActionActive(nsInput::EnAction::DebugReloadValpurgis))
+				DebugPrintW(L"[Valpurgis] JSON: %ls\n", Valpurgis::ReloadSettings() ? L"reloaded" : L"load failed");
+
+			if (mapper.IsActionActive(nsInput::EnAction::DebugToggleMiasma))
+				stValpurgis_.ToggleMiasma();
+#endif
+
+			if (!mapper.IsActionActive(nsInput::EnAction::DebugGiveValpurgis))
+				return;
+
+			GiveValpurgis(true);
+		}
+
+
+		void Player::GiveValpurgis(bool bDebug)
+		{
+			const nsWeapon::Weapon* main = stWeaponInventory_.GetWeapon(nsWeapon::EnWeaponSlot::Main);
+			if (main != nullptr && main->GetType() == nsWeapon::EnWeaponType::DualHandgun)
+				return;
+
+			auto* pickup = NewGO<nsItem::Pickup>(0, "pickup");
+			pickup->SetupWeapon(nsWeapon::EnWeaponType::DualHandgun, vPosition_);
+			systems_.GetItem().SwapWeaponWithPickup(pickup, bDebug);
+			DeleteGO(pickup);
+		}
+
+
+		void Player::NotifyValpurgisAcquired()
+		{
+			if (!stValpurgis_.Acquire())
+				return;
+
+			fAdsRate_ = 0.0f;
+			fDualTransformTime_ = 0.0f;
+			PublishGameEvent(nsEvent::EnGameEvent::WeaponDualWielded, GetEyePosition());
 		}
 
 

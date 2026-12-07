@@ -93,8 +93,8 @@ namespace nsApp
 			if (bPoolInactive_)
 				return;
 
-			/* ポーズ中は動かさない。*/
-			if (nsSystem::IsGamePaused())
+			/* ポーズ中や、弾が命中して一瞬止まっている間は動かさない。*/
+			if (nsSystem::IsGamePaused() || IsHitStopped(g_gameTime->GetFrameDeltaTime()))
 				return;
 
 			/* 死亡以外は攻撃タイマーを進める。*/
@@ -168,7 +168,9 @@ namespace nsApp
 		bool CommonEnemy::IsTargetInAttackRange()
 		{
 			/* 攻撃距離以内ならtrue。*/
-			return GetDistanceToTarget() <= stStatus_.fAttackRange_;
+			return GetDistanceToTarget() <= stStatus_.fAttackRange_ ||
+				(pTarget_ != nullptr && stTransition_.GetCurrentState() == EnEnemyState::Attack &&
+					pTarget_->IsDodgingAttackInRange(vPosition_, stStatus_.fAttackRange_));
 		}
 
 
@@ -285,7 +287,7 @@ namespace nsApp
 		{
 			/* 位置と向きをモデルへ反映する。*/
 			stModel_.SetPosition(vPosition_);
-			stModel_.SettRotation(qLook_);
+			stModel_.SettRotation(HasDeathKnockback() ? GetDeathKnockbackTilt() * qLook_ : qLook_);
 			stModel_.Update();
 		}
 
@@ -336,10 +338,10 @@ namespace nsApp
 			bDeathEffectPlayed_ = false;
 			stModel_.SetAlpha(1.0f);
 
-			/* 死亡時の演出用のアニメーションを再生する。*/
-			const int iRun = stAnimation_.GetBasicAnimationIndex(ANIM_LIST::Run);
-			iPlayingAnimation_ = iRun;
-			stModel_.PlayAnimation(iRun, 0.0f); // 補完はなし。
+			/* 吹き飛ぶときは待機ポーズを使い、モデル全体を着弾方向へ倒す。*/
+			const ANIM_LIST animation = HasDeathKnockback() ? ANIM_LIST::Idle : ANIM_LIST::Run;
+			iPlayingAnimation_ = stAnimation_.GetBasicAnimationIndex(animation);
+			stModel_.PlayAnimation(iPlayingAnimation_, 0.0f);
 		}
 
 
@@ -458,7 +460,9 @@ namespace nsApp
 				return;
 			
 			/* 経過時間を更新する。*/
-			fDeathFadeTimer_ += g_gameTime->GetFrameDeltaTime();
+			const float dt = g_gameTime->GetFrameDeltaTime();
+			UpdateDeathKnockback(stMovement_, vPosition_, dt);
+			fDeathFadeTimer_ += dt;
 
 			/* 1 → 0 へ線形補完する。*/
 			fModelAlpha_ = CalcDeathFadeAlpha(fDeathFadeTimer_);
@@ -522,6 +526,7 @@ namespace nsApp
 
 			/* HP を満タンに戻す。*/
 			stCharacterStatus_.stHp_.iCurrentHP_ = stCharacterStatus_.stHp_.iMaxHP_;
+			ResetCombatState();
 
 			/* 表示と死亡演出用の値を復帰させる。*/
 			fModelAlpha_ = 1.0f;

@@ -107,6 +107,11 @@ namespace nsK2EngineLow {
 		// === ステージ照明（背景・床・ビーム）描画登録 ===
 		// PMX描画の直後・ペンライトの前・ブルーム前に描画される（光がブルームでにじむ）。nullptrで無効。
 		void SetStageLightObject(StageLightRender* p) { m_stageLight = p; }
+		void SetAtmosphere(StageLightRender* fog, float intensity)
+		{
+			m_atmosphereFog = fog;
+			m_atmosphereIntensity = intensity;
+		}
 
 		// メインレンダリングターゲットを取得（PSO作成などに使用）
 		RenderTarget& GetMainRenderTarget() {
@@ -127,7 +132,7 @@ namespace nsK2EngineLow {
 		// 3D画面の明るさを設定する。UIと文字には掛からない。
 		void SetSceneBrightness(float brightness)
 		{
-			m_mainSprite.SetMulColor({ brightness, brightness, brightness, 1.0f });
+			m_sceneBrightness = brightness;
 		}
 
 	private:
@@ -144,7 +149,7 @@ namespace nsK2EngineLow {
 		// PMX描画処理
 		void PMXModelDraw(RenderContext& rc);
 		// ステージ照明の描画処理（メインRTと速度RTへ描く）
-		void StageLightDraw(RenderContext& rc);
+		void StageLightDraw(RenderContext& rc, StageLightRender& stageLight);
 		
 		Light m_light;
 		LightingManager m_lightingManager;
@@ -154,6 +159,9 @@ namespace nsK2EngineLow {
 		RenderTarget m_mainRenderingTarget;
 		RenderTarget m_2DRenderTarget;
 		Sprite m_mainSprite;
+		StageLightRender* m_atmosphereFog = nullptr;
+		float m_atmosphereIntensity = 0.0f;
+		float m_sceneBrightness = 1.0f;
 		Sprite m_2DSprite;
 		Sprite m_copyToframeBufferSprite;
 			

@@ -139,7 +139,7 @@ namespace nsApp
 				return;
 
 			/* プレイヤーだけ渡しているので、ここは対象へ直接ダメージ。*/
-			victim_->ApplyDamage(TICK_DAMAGE);
+			victim_->ApplyHazardDamage(TICK_DAMAGE);
 		}
 
 

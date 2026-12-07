@@ -65,7 +65,8 @@ namespace nsApp
 			 * @brief 落ちている銃と手持ちを入れ替える。
 			 * @details 移設元: Player::SwapWeaponWithPickup。
 			 */
-			bool SwapWeaponWithPickup(nsItem::Pickup* pPickup);
+			bool SwapWeaponWithPickup(nsItem::Pickup* pPickup, bool bDebug = false);
+			void UpdateValpurgisPickup(float dt);
 
 
 		private:

@@ -19,6 +19,12 @@ namespace
 		{ static_cast<uint8_t>(nsApp::nsEvent::EnGameEvent::BulletHit),
 			{ nsApp::nsEffect::EnEffectID::Hit, 10.0f, 0.5f, true } },
 
+		/* ヴァルプルギスのとどめは、着弾点で短く火花を散らす。*/
+		{ static_cast<uint8_t>(nsApp::nsEvent::EnGameEvent::ValpurgisKilled),
+			{ nsApp::nsEffect::EnEffectID::Explosion, 6.0f, 0.20f, false } },
+		{ static_cast<uint8_t>(nsApp::nsEvent::EnGameEvent::ValpurgisAwakenedKill),
+			{ nsApp::nsEffect::EnEffectID::Explosion, 10.0f, 0.25f, false } },
+
 		/* 爆発: 爆心地に出す。*/
 		{ static_cast<uint8_t>(nsApp::nsEvent::EnGameEvent::BombExploded),
 			{ nsApp::nsEffect::EnEffectID::Explosion, 25.0f, 2.0f, false } },

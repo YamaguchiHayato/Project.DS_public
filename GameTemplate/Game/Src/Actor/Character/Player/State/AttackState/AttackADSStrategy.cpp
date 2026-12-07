@@ -29,7 +29,10 @@ namespace nsApp
 				workBlendRate_ = 1.0f;
 
 			/* 走っている間は構えられない。*/
-			pPlayer->AddAdsRate((((stIntent.bAdsPress_ && !pPlayer->IsSprinting()) ? 1.0f : 0.0f) - pPlayer->GetAdsRate()) * workBlendRate_);
+			if (pPlayer->IsValpurgisEquipped())
+				pPlayer->AddAdsRate(-pPlayer->GetAdsRate());
+			else
+				pPlayer->AddAdsRate((((stIntent.bAdsPress_ && !pPlayer->IsSprinting()) ? 1.0f : 0.0f) - pPlayer->GetAdsRate()) * workBlendRate_);
 
 			/* --- ApproachLower: スプリント／回復中は銃を下げる --- */
 			workBlendRate_ = fDeltaTime * SPRINT_LOWER_RATE;
