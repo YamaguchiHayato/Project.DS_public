@@ -1,16 +1,10 @@
 #pragma once
-/**
- * @file   TitleUI.h
- * @brief  タイトル画面の2D表示。背景の画像・メニュー・クレジット・バージョンを描く。
- * @author Izumida Kiryu
- * @date   2026/10/29
- * @note   立たせるモデルなどの3D表示は TitleStage が受け持つ。こちらは2D表示と項目選びだけを受け持つ。
- */
 
 #include "stdint.h"
 #include "Src/UI/BackgroundSprite.h"
 #include "Src/Input/InputGuideText.h"
 #include "Src/Input/MenuRawInput.h"
+#include "Src/Debug/TitleSmokeTestRunner.h"
 
 namespace nsApp
 {
@@ -28,19 +22,20 @@ namespace nsApp
 			OpenGitHub,	//! リポジトリのページをブラウザで開く。
 			ExitGame,	//! ゲームを終える。
 			PlayDemo,	//! 動画を流す。メニューで選ぶものではなく、しばらく操作が無かったときに決まる。
-			OpenMenu,	//! メニューシーンへ移る。
 		};
 
 
 		/**
 		 * @file   TitleUI.h
-		 * @brief  タイトル画面の2D表示。
+		 * @brief  タイトル画面の2D表示。背景の画像・メニュー・クレジット・バージョンを描く。
 		 * @details 最初は「タイトル画像 + PRESS ANY KEY」だけを出し、何か押されたらメニューへ移る。
 		 *          しばらく何も押されなければ、動画を流す行き先(PlayDemo)を決める。
 		 *          どこへ行くかは決めず、決まった行き先を TitleScene に取りに来てもらう。
+		 *          立たせるモデルなどの3D表示は TitleStage が受け持つ。こちらは2D表示と項目選びだけを受け持つ。
 		 * @author Izumida Kiryu
-		 * @date   2026/10/29: 新規作成日。
+		 * @date   2026/10/29
 		 * @date   2026/12/02: キー値のとり方を変更。
+		 * @date   2026/12/09: 毎フレーム無駄更新の削減、スモークテスト分離、OpenMenu 削除。
 		 */
 		class TitleUI : public IGameObject
 		{
@@ -54,7 +49,7 @@ namespace nsApp
 			/* ライフサイクル。*/
 			/**
 			 * @brief 初期化処理。
-			 * @return 初期化に成功したらtrue。
+			 * @return 初期化に成功したら true。
 			 */
 			bool Start() override;
 
@@ -141,6 +136,15 @@ namespace nsApp
 				return iSelectedIndex_;
 			}
 
+			/**
+			 * @brief PRESS ANY KEY 直後の入力猶予が終わったか。
+			 * @return 猶予経過済みなら true。
+			 */
+			inline bool IsInputGuardElapsed() const
+			{
+				return fInputGuardTimer_ >= fInputGuardTime_;
+			}
+
 
 		public:
 			static constexpr int iMenuCount_ = 4;	//! メニューの行数。表示する文字の数と合わせること。
@@ -148,9 +152,10 @@ namespace nsApp
 
 		private:
 			/**
-			 * @brief -menuSmokeTest 時の自動操作と合否判定。
+			 * @brief キーボード／パッド／スティックのいずれかが押されているか。
+			 * @return 押されていれば true。
 			 */
-			void UpdateMenuSmokeTest();
+			bool IsAnyInputPressed() const;
 
 			/**
 			 * @brief PRESS ANY KEY の点滅を進める。
@@ -165,7 +170,7 @@ namespace nsApp
 			void UpdateIdle(bool bIsAnyKeyPress, float fDeltaTime);
 
 			/**
-			 * @brief 何か押されたらメニュー表示へ移し、OpenMenu を決める。
+			 * @brief 何か押されたらメニュー表示へ移る。
 			 * @param bIsAnyKeyPress 今フレームで何か押されているか。
 			 */
 			void UpdateAnyKeyPhase(bool bIsAnyKeyPress);
@@ -194,6 +199,8 @@ namespace nsApp
 
 
 		private:
+			static constexpr float fInputGuardTime_ = 0.2f;	//! PRESS ANY KEY 直後に入力を受けない時間(秒)。
+
 			nsInput::InputGuideText pressAnyGuide_;	//! PRESS ANY KEY / BUTTON の切替。
 			BackgroundSprite stBackgroundSprite_;	//! 画面いっぱいに敷く背景の画像。モデルより奥に描く。
 			FontRender stPressAnyKeyFont_;			//! PRESS ANY KEY の点滅表示。
@@ -212,7 +219,8 @@ namespace nsApp
 			bool bIsVisible_ = true;				//! 表示するか。動画を流している間は隠す。
 			bool bIsAnyKeyTrigger_ = false;			//! このフレームで何かキーを押した瞬間だったか。
 			bool bWasAnyKeyPress_ = false;			//! 前フレームで何か押されていたか。
-			bool bOpenAsMenu_ = false;			    //! 最初からメニュー段階で開くか。
+			bool bOpenAsMenu_ = false;				//! 最初からメニュー段階で開くか。
+			const wchar_t* pLastPressGuideText_ = nullptr;	//! 直前に出した PRESS 案内文言（変わったときだけ再計測）。
 
 			/* PollSimpleMenuEdges 用。キーとパッドの was を分ける（合体するとパッド押しっぱなしでKBも死ぬ）。*/
 			bool wasKeyUp_ = false;
@@ -224,9 +232,7 @@ namespace nsApp
 			bool wasPadA_ = false;
 			bool wasPadB_ = false;
 
-			/* -menuSmokeTest 用。*/
-			int iSmokeStep_ = 0;
-			int iSmokeWait_ = 0;
+			nsDebug::TitleSmokeTestRunner smokeTestRunner_;	//! -menuSmokeTest 用。通常起動では Update を呼ばない。
 		};
 	}
 }

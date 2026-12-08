@@ -2,7 +2,15 @@
 #include "ShaderPreloadScene.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/UI/Logo/ShaderPreloadUI.h"
-#include "Src/UI/Title/TitleStage.h"
+#include "Src/UI/Title/TitleShared.h"
+
+namespace
+{
+	/** @brief シェーダー事前コンパイル UI の優先度。*/
+	constexpr int GO_PRIORITY_PRELOAD_UI = 0;
+	/** @brief シェーダー事前コンパイル UI の名前。*/
+	constexpr const char* GO_NAME_PRELOAD_UI = "shaderPreloadUI";
+}
 
 namespace nsApp
 {
@@ -21,12 +29,11 @@ namespace nsApp
 
 		bool ShaderPreloadScene::Start()
 		{
-			pPreloadUI_ = NewGO<nsUI::ShaderPreloadUI>(0, "shaderPreloadUI");
+			/* 事前コンパイル案内 UI を出す。*/
+			pPreloadUI_ = NewGO<nsUI::ShaderPreloadUI>(GO_PRIORITY_PRELOAD_UI, GO_NAME_PRELOAD_UI);
 
-			/* メニュー用立ち絵を、シェーダー待ちの裏で読み始める。*/
-			nsUI::TitleStage* pStage = FindGO<nsUI::TitleStage>("titleStage");
-			if (pStage == nullptr)
-				pStage = NewGO<nsUI::TitleStage>(1, "titleStage");
+			/* メニュー用立ち絵を、シェーダー待ちの裏で読み始める。ここではまだ出さない。*/
+			nsUI::TitleStage* pStage = nsUI::nsTitleShared::FindOrCreateTitleStage();
 			pStage->SetVisible(false);
 
 			return true;

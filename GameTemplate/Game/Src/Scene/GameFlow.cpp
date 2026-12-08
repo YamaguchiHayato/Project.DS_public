@@ -57,100 +57,40 @@ namespace nsApp
 		void GameFlow::RegisterSceneFactory()
 		{
 			/* 起動時シェーダー事前コンパイル。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::ShaderPreload, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					ShaderPreloadScene* pScene = NewGO<ShaderPreloadScene>(0, "shaderPreloadScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			RegisterScene<ShaderPreloadScene>(EnSceneID::ShaderPreload, EnDebugSceneID::None, "shaderPreloadScene");
 
 			/* 起動ロゴ。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::Logo, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					BootLogoScene* pScene = NewGO<BootLogoScene>(0, "bootLogoScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			RegisterScene<BootLogoScene>(EnSceneID::Logo, EnDebugSceneID::None, "bootLogoScene");
 
-			/* タイトルシーン。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::Title, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					TitleScene* pScene = NewGO<TitleScene>(0, "titleScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* タイトル（PRESS ANY KEY から）。*/
+			RegisterScene<TitleScene>(EnSceneID::Title, EnDebugSceneID::None, "titleScene");
 
-			/* メニューシーン。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::Menu, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					MenuScene* pScene = NewGO<MenuScene>(0, "menuScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* メニュー（Option 戻りなど）。MenuScene を維持する。*/
+			RegisterScene<MenuScene>(EnSceneID::Menu, EnDebugSceneID::None, "menuScene");
 
-			/* ローディングシーン。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::Loading, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					LoadingScene* pScene = NewGO<LoadingScene>(0, "loadingScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* ローディング。*/
+			RegisterScene<LoadingScene>(EnSceneID::Loading, EnDebugSceneID::None, "loadingScene");
 
-			/* オプションシーン。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::Option, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					OptionScene* pScene = NewGO<OptionScene>(0, "optionScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* オプション。*/
+			RegisterScene<OptionScene>(EnSceneID::Option, EnDebugSceneID::None, "optionScene");
 
-			/* InGame / Debug はクラス作成後に登録する。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::InGame, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					InGameScene* pScene = NewGO<InGameScene>(0, "inGameScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* 本編。*/
+			RegisterScene<InGameScene>(EnSceneID::InGame, EnDebugSceneID::None, "inGameScene");
 
-			/* リザルトシーン(勝敗表示→タイトル)。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::Result, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					ResultScene* pScene = NewGO<ResultScene>(0, "resultScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* リザルト。*/
+			RegisterScene<ResultScene>(EnSceneID::Result, EnDebugSceneID::None, "resultScene");
 
-			/* ウイニングライブ(リザルトから進む)。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::WinningLive, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					WinningLiveScene* pScene = NewGO<WinningLiveScene>(0, "winningLiveScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* ウイニングライブ。*/
+			RegisterScene<WinningLiveScene>(EnSceneID::WinningLive, EnDebugSceneID::None, "winningLiveScene");
 
-			/* Debug配下のシーン(敵単体)。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::Debug, EnDebugSceneID::EnemySolo)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					DebugEnemyScene* pScene = NewGO<DebugEnemyScene>(0, "debugEnemyScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* Debug 選択。*/
+			RegisterScene<DebugSelectScene>(EnSceneID::Debug, EnDebugSceneID::None, "debugSelectScene");
 
-			/* Debug選択シーン。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::Debug, EnDebugSceneID::None)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					DebugSelectScene* pScene = NewGO<DebugSelectScene>(0, "debugSelectScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* Debug 敵単体。*/
+			RegisterScene<DebugEnemyScene>(EnSceneID::Debug, EnDebugSceneID::EnemySolo, "debugEnemyScene");
 
-			/* 射撃場デバッグシーン。*/
-			mapSceneFactory_[MakeSceneKey(EnSceneID::Debug, EnDebugSceneID::ShootingRange)] = [](GameFlow* pGameFlow) -> IScene*
-				{
-					DebugShootingRangeScene* pScene = NewGO<DebugShootingRangeScene>(0, "debugShootingRangeScene");
-					pScene->SetGameFlow(pGameFlow);
-					return pScene;
-				};
+			/* Debug 射撃場。*/
+			RegisterScene<DebugShootingRangeScene>(EnSceneID::Debug, EnDebugSceneID::ShootingRange, "debugShootingRangeScene");
 		}
 
 

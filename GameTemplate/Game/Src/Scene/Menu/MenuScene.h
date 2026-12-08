@@ -1,59 +1,35 @@
 #pragma once
-#include "Src/Scene/IScene.h"
-#include "Src/UI/Title/TitleUI.h"
-#include "Src/UI/Title/ScreenShatterUI.h"
+#include "Src/Scene/Menu/TitleMenuSceneBase.h"
 
 namespace nsApp
 {
-	namespace nsUI
-	{
-		class TitleStage;
-	}
-
 	namespace nsScene
 	{
 		/**
 		 * @file   MenuScene.h
 		 * @brief  メニューシーン。START / OPTION / GITHUB / END を扱う。
-		 * @details START 決定後は ScreenShatterUI を再生し、完了後に Loading へ進む。
+		 * @details Option 戻りなど EnSceneID::Menu の受け口。共通処理は TitleMenuSceneBase へ寄せ、
+		 *          ここでは UI の引き継ぎ／新規生成と立ち絵表示だけを行う。
 		 * @author Yamaguchi Hayato
 		 * @date   2026/11/03: 新規作成日。
 		 * @date   2026/11/03: スタート後の演出を再生する窓口を追加。
 		 * @date   2026/12/05: マジックナンバー定数化、安全破棄とゲーム開始処理の関数切り出し。
+		 * @date   2026/12/09: TitleMenuSceneBase 継承へ変更し、初期化だけにスリム化。
 		 */
-		class MenuScene : public IScene
+		class MenuScene : public TitleMenuSceneBase
 		{
 		public:
 			/* コンストラクタとデストラクタ。*/
 			MenuScene() = default;
-			virtual ~MenuScene();
+			virtual ~MenuScene() = default;
 
 
-		public:
-			/* ライフサイクル。*/
-			bool Start() override;
-			void Update() override;
-			void Render(RenderContext& rc) override;
-
-
-		private:
+		protected:
 			/**
-			 * @brief メニューで決まった行き先を実行する。
-			 * @param enCommand 決まった行き先。
+			 * @brief メニュー UI の引き継ぎ／新規生成と、立ち絵の表示。
+			 * @details TitleScene から渡された TitleUI を優先し、無いとき（Option 戻りなど）だけ新規生成する。
 			 */
-			void ApplyMenuCommand(nsUI::EnTitleCommand enCommand);
-
-			/**
-			 * @brief START 選択時の画面割れ演出と、裏での先行アセット読み込みを開始する。
-			 */
-			void BeginStartSequence();
-
-
-		private:
-			nsUI::TitleUI* pMenuUI_ = nullptr;			//!< メニューUI。
-			nsUI::TitleStage* pTitleStage_ = nullptr;	//!< 背景モデル。
-			nsUI::ScreenShatterUI screenShatter_;		//!< START後の銃撃＆画面割れ。
-			bool waitingShatter_ = false;				//!< 演出待ち中か。
+			void OnInitScene() override;
 		};
 	}
 }

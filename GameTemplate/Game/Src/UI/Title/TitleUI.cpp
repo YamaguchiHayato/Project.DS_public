@@ -5,8 +5,8 @@
 #include "Src/Input/MenuRawInput.h"
 #include "Src/Sound/SoundManager.h"
 #include "Src/Debug/MenuSmokeTest.h"
+#include "Src/UI/Title/TitleShared.h"
 #include "Src/UI/Title/TitleStage.h"
-#include "system/system.h"
 
 
 namespace
@@ -56,7 +56,6 @@ namespace
 	const float fVersionRight_ = 890.0f;						//! バージョンの文字の右端。
 	const float fCornerFontScale_ = 0.7f;						//! 下に出す小さい文字の大きさ。
 
-	const float fInputGuardTime_ = 0.2f;						//! PRESS ANY KEY 直後に入力を受けない時間(秒)。
 	const float fIdleTimeToDemo_ = 30.0f;						//! 何も押されないままこの時間(秒)が過ぎたら、動画を流す。
 
 	/*
@@ -131,8 +130,9 @@ namespace nsApp
 			/* PRESS ANY KEY を用意する。濃さは毎フレーム入れ直すので、ここでは位置と大きさだけ決める。*/
 			stPressAnyKeyFont_.SetScale(fPressAnyKeyScale_);
 			stPressAnyKeyFont_.SetColor(vWhiteColor_);
-			pressAnyGuide_.SetTexts(PRESS_KEYBOARD,PRESS_BUTTON);
-			stPressAnyKeyFont_.SetText(pressAnyGuide_.GetText());
+			pressAnyGuide_.SetTexts(PRESS_KEYBOARD, PRESS_BUTTON);
+			pLastPressGuideText_ = pressAnyGuide_.GetText();
+			stPressAnyKeyFont_.SetText(pLastPressGuideText_);
 			SetCenterPosition(stPressAnyKeyFont_, fPressAnyKeyCenterX_, fPressAnyKeyPositionY_);
 
 			/* メニューの各行を、左端をそろえて上から行間ぶんずつ下げて並べる。*/
@@ -163,10 +163,7 @@ namespace nsApp
 			stVersionFont_.SetText(sVersionText_);
 			SetRightPosition(stVersionFont_, fVersionRight_, fVersionPositionY_);
 
-			/*
-			 * 動画を飛ばした決定キーが、まだ押されたままのことがある。
-			 * そのまま「押した瞬間」と見てしまわないよう、今の状態を押されていた側として控える。
-			 */
+			/* 動画スキップ直後の押しっぱなしを「押した瞬間」と見ないよう今の状態を控える。*/
 			bWasAnyKeyPress_ = nsSystem::IsAnyKeyPress();
 			RefreshMenuColor();
 			UpdateMenuCursor();
@@ -187,31 +184,15 @@ namespace nsApp
 			fBlinkTimer_ += fDeltaTime;
 			UpdateBlink();
 
-			/* パッド左スティックをメニュー方向へ。*/
-			bool stickUp = false;
-			bool stickDown = false;
-			bool stickLeft = false;
-			bool stickRight = false;
-			nsUI::nsMenuRawInput::ReadPadStickMenu(stickUp, stickDown, stickLeft, stickRight);
-
 			/* キーボード or パッドのどちらかが押されていれば「何か押された」。*/
-			const bool keyAny = nsSystem::IsAnyKeyPress();
-			const bool padAny = (g_pad[0] != nullptr) && g_pad[0]->IsPressAnyKey();
-			const bool stickAny = stickUp || stickDown || stickLeft || stickRight;
-			const bool bIsAnyKeyPress = keyAny || padAny || stickAny;
+			const bool bIsAnyKeyPress = IsAnyInputPressed();
 
 			/* 押した瞬間かどうかは、入力を受けない間も調べておく。動画を飛ばす判定に TitleScene が使う。*/
 			bIsAnyKeyTrigger_ = bIsAnyKeyPress && !bWasAnyKeyPress_;
 
-			/*
-			 * PauseUI と同じ PollSimple。キー／パッドの was を分ける。
-			 * PRESS ANY KEY 中も毎フレーム呼び、入場前から was を追従させる。
-			 */
+			/* PauseUI と同じ PollSimple。キー／パッドの was を分け、PRESS ANY KEY 中も追従させる。*/
 			nsUI::MenuEdge edges;
-			nsUI::nsMenuRawInput::PollSimpleMenuEdges(
-				wasKeyUp_, wasKeyDown_, wasKeyEnter_, wasKeyEsc_,
-				wasPadUp_, wasPadDown_, wasPadA_, wasPadB_,
-				edges);
+			nsUI::nsMenuRawInput::PollSimpleMenuEdges(wasKeyUp_, wasKeyDown_, wasKeyEnter_, wasKeyEsc_, wasPadUp_, wasPadDown_, wasPadA_, wasPadB_, edges);
 
 			if (!bIsInputActive_)
 			{
@@ -225,12 +206,7 @@ namespace nsApp
 			{
 				UpdateAnyKeyPhase(bIsAnyKeyPress);
 
-				/*
-				 * 入場と同フレームの上下も拾う。
-				 * Poll 済みのエッジを捨てると、開きキーと同時／直後の S が was に吸われて
-				 * 「離して押し直すまで動けない」遅延になる。
-				 * 決定だけは開きキーと重なりやすいので入場フレームでは無視する。
-				 */
+				/* 入場と同フレームの上下も拾う。決定だけは開きキーと重なりやすいので入場フレームでは無視する。*/
 				if (bIsMenuPhase_)
 				{
 					MenuEdge moveOnly = edges;
@@ -240,12 +216,7 @@ namespace nsApp
 				}
 			}
 
-			/* 入力を受けない間も出し続けるので、メニューの見た目は段階を見て毎フレーム作り直す。*/
-			if (bIsMenuPhase_)
-			{
-				RefreshMenuColor();
-				UpdateMenuCursor();
-			}
+			/* メニューの色・帯は選択が変わったときだけ更新する（ApplyMenuEdges / EnterMenuPhase / Start）。*/
 
 			/* 操作の無い時間を数え、長く放っておかれたら動画を流す。*/
 			UpdateIdle(bIsAnyKeyPress, fDeltaTime);
@@ -255,7 +226,7 @@ namespace nsApp
 
 			/* 実入力経路の自動検証（合否は menu_smoke_result.txt）。*/
 			if (nsDebug::IsMenuSmokeTest())
-				UpdateMenuSmokeTest();
+				smokeTestRunner_.Update(*this);
 		}
 
 
@@ -318,14 +289,25 @@ namespace nsApp
 			stBackgroundSprite_.SetMulColor(vBackgroundTitleColor_);
 
 			/* 入力を受け付けるかどうかは、呼び出し側の判断に任せる。*/
+			bWasAnyKeyPress_ = IsAnyInputPressed();
+			fInputGuardTimer_ = 0.0f;
+		}
+
+
+		bool TitleUI::IsAnyInputPressed() const
+		{
+			/* パッド左スティックをメニュー方向へ読む。*/
 			bool stickUp = false;
 			bool stickDown = false;
 			bool stickLeft = false;
 			bool stickRight = false;
 			nsUI::nsMenuRawInput::ReadPadStickMenu(stickUp, stickDown, stickLeft, stickRight);
+
+			/* キーボード or パッド or スティックのいずれかが押されていれば true。*/
+			const bool keyAny = nsSystem::IsAnyKeyPress();
 			const bool padAny = (g_pad[0] != nullptr) && g_pad[0]->IsPressAnyKey();
-			bWasAnyKeyPress_ = nsSystem::IsAnyKeyPress() || padAny || stickUp || stickDown || stickLeft || stickRight;
-			fInputGuardTimer_ = 0.0f;
+			const bool stickAny = stickUp || stickDown || stickLeft || stickRight;
+			return keyAny || padAny || stickAny;
 		}
 
 
@@ -335,10 +317,7 @@ namespace nsApp
 			if (bIsMenuPhase_)
 				return;
 
-			/*
-			 * 設定画面を開いている間や動画を流している間は数えない。
-			 * 何か押されている間も、操作中なので数え直す。
-			 */
+			/* 入力停止中・何か押されている間は数え直す。*/
 			if (!bIsInputActive_ || bIsAnyKeyPress)
 			{
 				fIdleTimer_ = 0.0f;
@@ -362,146 +341,25 @@ namespace nsApp
 			if (bIsMenuPhase_)
 				return;
 
-			/*
-			 * sin波(-1〜1)を0〜1へ均してから、濃さの幅へ広げる。
-			 * FontRender は描画のたびに色へアルファを掛けるので、濃さは毎フレーム入れ直す。
-			 */
+			/* sin波を0〜1へ均して濃さを毎フレーム入れ直す。*/
 			const float fPulse = sinf(fBlinkTimer_ * Math::PI2 / fBlinkCycle_) * fPulseCenter_ + fPulseCenter_;
 			const float fAlpha = fBlinkMinAlpha_ + (fBlinkMaxAlpha_ - fBlinkMinAlpha_) * fPulse;
 			stPressAnyKeyFont_.SetColor({ vWhiteColor_.x, vWhiteColor_.y, vWhiteColor_.z, fAlpha });
-			stPressAnyKeyFont_.SetText(pressAnyGuide_.GetText());
-			SetCenterPosition(stPressAnyKeyFont_, fPressAnyKeyCenterX_, fPressAnyKeyPositionY_);
-		}
 
-
-		void TitleUI::UpdateMenuSmokeTest()
-		{
-			/*
-			 * 本番相当の検証:
-			 * 1) TitleStage ロード完了を待つ
-			 * 2) メニュー入場
-			 * 3) モデルが表示されていること
-			 * 4) 入場直後に S でカーソルが動くこと
-			 */
-			auto fail = [&](const char* reason)
+			/* 文言が変わったフレームだけ SetText と中央揃え（MeasureText）をやり直す。*/
+			const wchar_t* pCurrentText = pressAnyGuide_.GetText();
+			if (pCurrentText != pLastPressGuideText_)
 			{
-				char buf[256];
-				sprintf_s(buf, "FAIL index=%d step=%d %s", iSelectedIndex_, iSmokeStep_, reason);
-				nsDebug::AppendMenuSmokeLog(buf);
-				g_gameLoop.m_isLoop = false;
-				iSmokeStep_ = -1;
-			};
-
-			if (iSmokeStep_ < 0)
-				return;
-
-			if (iSmokeWait_ > 0)
-			{
-				iSmokeWait_--;
-				return;
-			}
-
-			nsUI::TitleStage* pStage = FindGO<nsUI::TitleStage>("titleStage");
-
-			switch (iSmokeStep_)
-			{
-			case 0:
-				/* 立ち絵ロード＋カメラ事前設定が終わるまで待つ。*/
-				if (pStage == nullptr || !pStage->IsLoaded())
-				{
-					iSmokeWait_ = 2;
-					return;
-				}
-				nsDebug::AppendMenuSmokeLog("stage_loaded");
-				if (fInputGuardTimer_ < 0.2f && !bIsMenuPhase_)
-					return;
-				SetForegroundWindow(g_hWnd);
-				keybd_event(VK_SPACE, 0, 0, 0);
-				iSmokeStep_ = 1;
-				iSmokeWait_ = 1;
-				nsDebug::AppendMenuSmokeLog("space_down");
-				break;
-
-			case 1:
-				/*
-				 * 開きキー(Space)を離さず、入場と同時に S を押す。
-				 * 「離してから動く」経路だけの検証は不合格扱い。
-				 */
-				if (!bIsMenuPhase_)
-				{
-					fail("menu_not_entered");
-					return;
-				}
-				nsDebug::AppendMenuSmokeLog("menu_entered");
-				if (pStage == nullptr || !pStage->IsShowing())
-				{
-					fail("model_not_showing");
-					return;
-				}
-				nsDebug::AppendMenuSmokeLog("model_showing");
-				keybd_event('S', 0, 0, 0);
-				iSmokeStep_ = 2;
-				iSmokeWait_ = 0;
-				nsDebug::AppendMenuSmokeLog("s_down_while_space_held");
-				break;
-
-			case 2:
-				keybd_event('S', 0, KEYEVENTF_KEYUP, 0);
-				keybd_event(VK_SPACE, 0, KEYEVENTF_KEYUP, 0);
-				iSmokeStep_ = 3;
-				iSmokeWait_ = 0;
-				nsDebug::AppendMenuSmokeLog("keys_up");
-				break;
-
-			case 3:
-				if (iSelectedIndex_ != 1)
-				{
-					fail("expected_index_1_with_space_held");
-					return;
-				}
-				nsDebug::AppendMenuSmokeLog("index_1_ok");
-				keybd_event('S', 0, 0, 0);
-				iSmokeStep_ = 4;
-				iSmokeWait_ = 0;
-				nsDebug::AppendMenuSmokeLog("s_down_2");
-				break;
-
-			case 4:
-				keybd_event('S', 0, KEYEVENTF_KEYUP, 0);
-				iSmokeStep_ = 5;
-				iSmokeWait_ = 0;
-				nsDebug::AppendMenuSmokeLog("s_up_2");
-				break;
-
-			case 5:
-				if (iSelectedIndex_ != 2)
-				{
-					fail("expected_index_2_immediate");
-					return;
-				}
-				if (pStage == nullptr || !pStage->IsShowing())
-				{
-					fail("model_lost_after_move");
-					return;
-				}
-				nsDebug::AppendMenuSmokeLog("index_2_ok");
-				nsDebug::AppendMenuSmokeLog("PASS");
-				g_gameLoop.m_isLoop = false;
-				iSmokeStep_ = -1;
-				break;
-
-			default:
-				break;
+				pLastPressGuideText_ = pCurrentText;
+				stPressAnyKeyFont_.SetText(pCurrentText);
+				SetCenterPosition(stPressAnyKeyFont_, fPressAnyKeyCenterX_, fPressAnyKeyPositionY_);
 			}
 		}
 
 
 		void TitleUI::UpdateAnyKeyPhase(bool bIsAnyKeyPress)
 		{
-			/*
-			 * 押したフレームでメニュー表示＋入力開始まで完了させる。
-			 * MenuScene への切替はしない（切替待ちが入ると「画面が出てから動けるまで」遅延する）。
-			 */
+			/* 押したフレームでメニュー表示＋入力開始まで完了させる。MenuScene への切替はしない。*/
 			if (bIsAnyKeyPress && !bWasAnyKeyPress_)
 			{
 				PlaySystemSE(enSoundKind_OpenMenu);
@@ -512,6 +370,8 @@ namespace nsApp
 
 		void TitleUI::ApplyMenuEdges(const MenuEdge& edges)
 		{
+			const int iPrevIndex = iSelectedIndex_;
+
 			if (edges.up && iSelectedIndex_ > 0)
 			{
 				iSelectedIndex_--;
@@ -529,6 +389,13 @@ namespace nsApp
 				PlaySystemSE(enSoundKind_Decision);
 				enDecidedCommand_ = aMenuCommand_[iSelectedIndex_];
 			}
+
+			/* 選択行が変わったときだけ色と帯を更新する。*/
+			if (iSelectedIndex_ != iPrevIndex)
+			{
+				RefreshMenuColor();
+				UpdateMenuCursor();
+			}
 		}
 
 
@@ -541,18 +408,12 @@ namespace nsApp
 			/* メニューの文字とモデルが浮くよう、背景を少し暗くする。*/
 			stBackgroundSprite_.SetMulColor(vBackgroundMenuColor_);
 
-			/*
-			 * コマンドと同じタイミングで立ち絵を出す。
-			 * シーン側の遅延 SetVisible に任せると、入場直後だけモデルが消えて見える。
-			 */
-			nsUI::TitleStage* pStage = FindGO<nsUI::TitleStage>("titleStage");
+			/* コマンドと同じタイミングで立ち絵を出す。遅延 SetVisible だと入場直後だけモデルが消えて見える。*/
+			nsUI::TitleStage* pStage = FindGO<nsUI::TitleStage>(nsUI::nsTitleShared::GO_NAME_TITLE_STAGE);
 			if (pStage != nullptr)
 				pStage->SetVisible(true);
 
-			/*
-			 * PollSimple の was は入場前から毎フレーム追従済み。
-			 * 開きキーの食い込みはキー／パッド別 was で自然に落ちる。
-			 */
+			/* PollSimple の was は入場前から毎フレーム追従済み。開きキーの食い込みは別 was で落ちる。*/
 			fInputGuardTimer_ = fInputGuardTime_;
 
 			RefreshMenuColor();
@@ -570,10 +431,7 @@ namespace nsApp
 
 		void TitleUI::UpdateMenuCursor()
 		{
-			/*
-			 * 帯を、選んでいる行の文字の高さの中心に合わせる。
-			 * 文字の位置は左上なので、実寸の半分だけ下げた所が中心になる。
-			 */
+			/* 帯を選んでいる行の文字高さの中心に合わせる。*/
 			const float fRowPositionY = fMenuTopPositionY_ - fMenuLineHeight_ * iSelectedIndex_;
 			stMenuBarSprite_.SetPosition({ fMenuBarLeft_, fRowPositionY - fMenuTextHeight_ * 0.5f, 0.0f });
 			stMenuBarSprite_.Update();
