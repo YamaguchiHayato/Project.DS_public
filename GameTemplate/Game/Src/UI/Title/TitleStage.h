@@ -1,24 +1,29 @@
 #pragma once
-/**
- * @file   TitleStage.h
- * @brief  メニュー画面に立たせるモデルと、そのためのカメラを用意する。
- * @author Izumida Kiryu
- * @date   2026/10/29
- * @note   メニューの文字などの2D表示は TitleUI が受け持つ。こちらは3D表示だけを受け持つ。
- *         モデルは PMX。tkm の ModelRender と違い、描画はエンジンの PMX 専用パスが行うので、
- *         このクラスの Render では描かない。出し入れは描画エンジンへの登録と解除で行う。
- *         カメラはシーンをまたいで共用なので、来たときの値を控えて、抜けるときに戻す。
- *         ライトは触らない。PMX は SceneLight を見ず、自前のシェーディングで描くため。
- *         手に持たせる拳銃は tkm なので、こちらは通常の ModelRender として Render で描く。
- *         置き場所は、描画エンジンが求めた右手のボーンの位置から毎フレーム組み立てる。
- *         左手は、モーションの姿勢を PMXPose へ写したうえで、銃を包む場所へ IK で寄せる。
- *         モーションは別の体型のモデルで作られているので、そのままだと左手が銃から外れるため。
- */
+#include <atomic>
+#include <thread>
+#include <cstdint>
 
 namespace nsApp
 {
 	namespace nsUI
 	{
+		/**
+		 * @file   TitleStage.h
+		 * @brief  メニュー画面に立たせるモデルと、そのためのカメラを用意する。
+		 * @author Izumida Kiryu
+		 * @date   2026/10/29
+		 * @date   2026/12/08: ファイルの読み込みを裏スレッドにまわす。
+		 * @date   2026/12/09: ロード状態を EnLoadPhase に統合。静止後の PlaceGun を1回だけに。
+		 * @note   メニューの文字などの2D表示は TitleUI が受け持つ。こちらは3D表示だけを受け持つ。
+		 *         モデルは PMX。tkm の ModelRender と違い、描画はエンジンの PMX 専用パスが行うので、
+		 *         このクラスの Render では描かない。出し入れは描画エンジンへの登録と解除で行う。
+		 *         カメラはシーンをまたいで共用なので、来たときの値を控えて、抜けるときに戻す。
+		 *         ライトは触らない。PMX は SceneLight を見ず、自前のシェーディングで描くため。
+		 *         手に持たせる拳銃は tkm なので、こちらは通常の ModelRender として Render で描く。
+		 *         置き場所は、描画エンジンが求めた右手のボーンの位置から組み立てる（姿勢固定後は1回）。
+		 *         左手は、モーションの姿勢を PMXPose へ写したうえで、銃を包む場所へ IK で寄せる。
+		 *         モーションは別の体型のモデルで作られているので、そのままだと左手が銃から外れるため。
+		 */
 		class TitleStage : public IGameObject
 		{
 		public:
@@ -28,10 +33,9 @@ namespace nsApp
 
 
 		public:
-			/* ライフサイクル。*/
 			/**
 			 * @brief 初期化処理。
-			 * @return 初期化に成功したらtrue。
+			 * @return 初期化に成功したら true。
 			 */
 			bool Start() override;
 
@@ -53,30 +57,44 @@ namespace nsApp
 			 * @brief モデルを見せるかどうかを切り替える。
 			 * @param bIsVisible 見せるなら true。
 			 * @details 読み込みの前に呼ばれてもよい。実際の出し入れは Update で合わせる。
+			 *          非表示にしても bIsGunPlaced_ は消さない（再表示時に即描画するため）。
 			 */
-			inline void SetVisible(bool bIsVisible)
-			{
-				/* 出すかどうかを控えるだけにする。描画エンジンへの登録は Update で行う。*/
-				bIsVisible_ = bIsVisible;
-			}
+			void SetVisible(bool bIsVisible);
 
 			/**
 			 * @brief モデルを読み込めたかどうかを返す。
-			 * @return 読み込めていたら true。
+			 * @return 姿勢固定済み（LoadingGun 以降）なら true。
+			 * @details 既存では FinishLoadModel 直後に true になっていた。起動待ちやスモークのタイミングを変えない。
 			 */
 			inline bool IsLoaded() const
 			{
-				/* 読み込みの結果を返す。*/
-				return bIsLoaded_;
+				return (enLoadPhase_ == EnLoadPhase::LoadingGun) || (enLoadPhase_ == EnLoadPhase::Ready);
+			}
+
+			/**
+			 * @brief メニュー用にモデルが見えているか（登録済み）を返す。
+			 * @return 見えていれば true。
+			 */
+			inline bool IsShowing() const
+			{
+				return bIsVisible_ && bIsRegistered_ && IsLoaded();
 			}
 
 
 		private:
 			/**
-			 * @brief PMXとモーションを読み込む。
-			 * @return 読み込めたら true。
+			 * @enum  EnLoadPhase
+			 * @brief PMXモデル・テクスチャ・拳銃の段階読み込み状態。
 			 */
-			bool LoadModel();
+			enum class EnLoadPhase : uint8_t
+			{
+				PendingStart,		//! Start直後。次フレームの Update で裏スレッド読込を始める。
+				LoadingDisk,		//! 裏スレッドで PMX ファイルを読み込み中。
+				LoadingTextures,	//! メインスレッドでテクスチャをフレーム予算内で読み込み中。
+				LoadingGun,			//! モデル姿勢固定済み。次フレームで拳銃と左手IKを構築する。
+				Ready,				//! 全ロード完了（姿勢固定・拳銃構築・カメラ準備可能）。
+				Failed,				//! 読み込み失敗。以降は何もしない。
+			};
 
 			/**
 			 * @brief モデルが画面の右側に来るようにカメラを置く。
@@ -88,11 +106,6 @@ namespace nsApp
 			 * @param bIsRegister 登録するなら true。
 			 */
 			void RegisterModel(bool bIsRegister);
-
-			/**
-			 * @brief 待機モーションを実時間で進める。
-			 */
-			void UpdateMotion();
 
 			/**
 			 * @brief 手に持たせる拳銃を読み込む。
@@ -115,11 +128,28 @@ namespace nsApp
 			void PrepareFirstPose();
 
 			/**
+			 * @brief 物理OFF・アニメ強制更新・静止ポーズ固定をまとめる。
+			 */
+			void FreezePose();
+
+			/**
 			 * @brief 拳銃を右手の中へ置く。
 			 * @details 向きは前腕(ひじ→手首)の向き、握る場所は手首と中指の付け根の間に合わせる。
-			 *          ボーンの位置がまだ取れなければ置かず、描かない。
+			 *          ボーンの位置がまだ取れなければ置かず、描かない。姿勢固定後は一度置けたら再計算しない。
 			 */
 			void PlaceGun();
+
+			/**
+			 * @brief PMXの読み込みを開始する（テクスチャは Update で進める）。
+			 * @return 開始できたら true。
+			 */
+			bool BeginLoadModel();
+
+			/**
+			 * @brief テクスチャ読み込み後に VMD・姿勢を仕上げる。
+			 * @return 仕上げられたら true。
+			 */
+			bool FinishLoadModel();
 
 
 		private:
@@ -137,15 +167,7 @@ namespace nsApp
 			int iRightWristBone_ = -1;				//! 右手首のボーン。
 			int iRightMiddleBone_ = -1;				//! 右中指の付け根のボーン。
 			bool bIsGunLoaded_ = false;				//! 拳銃を読み込めたか。
-			bool bIsGunPlaced_ = false;				//! このフレーム拳銃を手に置けたか。置けていなければ描かない。
-
-			/*
-			 * モーションは固定のdtを積むのではなく、立たせてからの実経過秒で進める。
-			 * 積み上げだとフレーム落ちのたびに再生の速さがぶれて、カクついて見えるため。
-			 */
-			Stopwatch stMotionClock_;		//! モーションを進めるための時計。
-			float fMotionEndSecond_ = 0.0f;	//! モーションの終わり(秒)。0より大きければこの周期で繰り返す。
-			float fPrevMotionSecond_ = 0.0f;//! 前フレームのモーションの時刻(秒)。繰り返しの折り返しを見つけるのに使う。
+			bool bIsGunPlaced_ = false;				//! 拳銃を手に置けたか。置けていなければ描かない。
 
 			Vector3 vSavedCameraPosition_ = Vector3::Zero;	//! 来たときのカメラ位置。
 			Vector3 vSavedCameraTarget_ = Vector3::Zero;	//! 来たときのカメラ注視点。
@@ -153,9 +175,16 @@ namespace nsApp
 			float fSavedNear_ = 0.0f;		//! 来たときのカメラの手前の面。
 			float fSavedFar_ = 0.0f;		//! 来たときのカメラの奥の面。
 			float fModelHeight_ = 0.0f;		//! 頂点から測ったモデルの背丈。カメラの寄り引きの基準にする。
-			bool bIsLoaded_ = false;		//! モデルを読み込めたか。
+
+			EnLoadPhase enLoadPhase_ = EnLoadPhase::PendingStart;	//! 段階読み込みの現在フェーズ。
 			bool bIsRegistered_ = false;	//! 描画エンジンに登録しているか。
 			bool bIsVisible_ = false;		//! モデルを見せるか。
+			bool bIsCameraApplied_ = false;	//! メニュー用カメラを置いたか。
+			bool bRequestVisible_ = false;	//! 表示希望。ロード完了後に bIsVisible_ へ反映する。
+
+			std::thread stLoadThread_;					//! 裏スレッドで PMX ファイルを読む。
+			std::atomic<bool> bIsDiskLoaded_ = false;	//! 裏スレッド完了通知。
+			bool bIsDiskValid_ = false;					//! 裏スレッドで頂点が取れたか。
 		};
 	}
 }

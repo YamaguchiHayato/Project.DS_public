@@ -321,6 +321,7 @@
     <ClCompile Include="Src\Scene\Debug\DebugShootingRangeScene.cpp" />
     <ClCompile Include="Src\Scene\LoadingScene.cpp" />
     <ClCompile Include="Src\Scene\Menu\MenuScene.cpp" />
+    <ClCompile Include="Src\Scene\Menu\TitleMenuSceneBase.cpp" />
     <ClCompile Include="Src\Scene\Menu\OptionScene.cpp" />
     <ClCompile Include="Src\System\JobSystem\JobQueue.cpp" />
     <ClCompile Include="Src\System\LoadingLog.cpp" />
@@ -388,6 +389,7 @@
     </ClCompile>
     <ClCompile Include="system\system.cpp" />
     <ClCompile Include="Src\Scene\TitleScene.cpp" />
+    <ClCompile Include="Src\Debug\TitleSmokeTestRunner.cpp" />
     <ClCompile Include="Src\UI\Title\TitleUI.cpp" />
     <ClCompile Include="Src\UI\Title\TitleStage.cpp" />
     <ClCompile Include="Src\UI\Result\ResultBoard.cpp" />
@@ -503,6 +505,7 @@
     <ClInclude Include="Src\Scene\Debug\DebugShootingRangeScene.h" />
     <ClInclude Include="Src\Scene\LoadingScene.h" />
     <ClInclude Include="Src\Scene\Menu\MenuScene.h" />
+    <ClInclude Include="Src\Scene\Menu\TitleMenuSceneBase.h" />
     <ClInclude Include="Src\Scene\Menu\OptionScene.h" />
     <ClInclude Include="Src\System\JobSystem\JobHandle.h" />
     <ClInclude Include="Src\System\JobSystem\JobQueue.h" />
@@ -575,6 +578,8 @@
     <ClInclude Include="Src\Scene\TitleScene.h" />
     <ClInclude Include="Src\UI\Title\TitleUI.h" />
     <ClInclude Include="Src\UI\Title\TitleStage.h" />
+    <ClInclude Include="Src\UI\Title\TitleShared.h" />
+    <ClInclude Include="Src\Debug\TitleSmokeTestRunner.h" />
     <ClInclude Include="Src\UI\Result\ResultBoard.h" />
     <ClInclude Include="Src\UI\Result\ResultCommandBar.h" />
     <ClInclude Include="Src\Scene\WinningLiveScene.h" />

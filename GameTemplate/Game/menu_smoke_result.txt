@@ -1,0 +1,13 @@
+menu_smoke_start
+stage_loaded
+stage_loaded
+space_down
+menu_entered
+model_showing
+s_down_while_space_held
+keys_up
+index_1_ok
+s_down_2
+s_up_2
+index_2_ok
+PASS

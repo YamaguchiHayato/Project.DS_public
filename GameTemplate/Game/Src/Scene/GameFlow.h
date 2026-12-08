@@ -130,6 +130,28 @@ namespace nsApp
 			 */
 			uint32_t MakeSceneKey(EnSceneID enSceneID, EnDebugSceneID enDebugSceneID) const;
 
+			/**
+			 * @brief 指定したシーン型の生成関数をファクトリへ登録する。
+			 * @tparam TScene 生成するシーンクラス（IScene 派生）。
+			 * @param enSceneID シーンID。
+			 * @param enDebugSceneID デバッグシーンID。
+			 * @param pSceneName ゲームオブジェクト名。
+			 * @details NewGO と SetGameFlow の定型を 1 箇所にまとめる。優先度は 0（既存と同じ）。
+			 */
+			template <class TScene>
+			void RegisterScene(EnSceneID enSceneID, EnDebugSceneID enDebugSceneID, const char* pSceneName)
+			{
+				/* シーン GO の優先度。既存の NewGO(..., 0, ...) と同じ。*/
+				constexpr int GO_PRIORITY_SCENE = 0;
+
+				mapSceneFactory_[MakeSceneKey(enSceneID, enDebugSceneID)] = [pSceneName](GameFlow* pGameFlow) -> IScene*
+				{
+					TScene* pScene = NewGO<TScene>(GO_PRIORITY_SCENE, pSceneName);
+					pScene->SetGameFlow(pGameFlow);
+					return pScene;
+				};
+			}
+
 
 		private:
 			std::unordered_map<uint32_t, SceneCreateFunction> mapSceneFactory_;	//! シーン生成関数テーブル。

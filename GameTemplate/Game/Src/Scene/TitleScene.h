@@ -1,23 +1,26 @@
 #pragma once
-/**
- * @file   TitleScene.h
- * @brief  タイトルシーン管理クラス。
- * @author Yamaguchi Hayato
- * @date   2026/08/18
- */
-
-#include "Src/Scene/IScene.h"
-#include "Src/UI/Title/TitleUI.h"
+#include "Src/Scene/Menu/TitleMenuSceneBase.h"
 
 namespace nsApp
 {
-	namespace nsUI {
+	namespace nsUI
+	{
 		class VideoScreen;
 	}
 
 	namespace nsScene
 	{
-		class TitleScene : public IScene
+		/**
+		 * @file   TitleScene.h
+		 * @brief  タイトルシーン管理クラス。
+		 * @details PRESS ANY KEY → メニュー操作までこのシーンで完結する。
+		 *          シーン切替を挟むと入場直後に入力が空くため、MenuScene へは渡さない。
+		 *          共通の画面割れ・コマンドは TitleMenuSceneBase へ寄せ、ここではデモ動画だけ持つ。
+		 * @author Yamaguchi Hayato
+		 * @date   2026/08/18
+		 * @date   2026/12/09: TitleMenuSceneBase 継承へ変更し、デモ動画だけにスリム化。
+		 */
+		class TitleScene : public TitleMenuSceneBase
 		{
 		public:
 			/* コンストラクタとデストラクタ。*/
@@ -25,11 +28,23 @@ namespace nsApp
 			virtual ~TitleScene();
 
 
-		public:
-			/* ライフサイクル。*/
-			bool Start() override;
-			void Update() override;
-			void Render(RenderContext& rc) override {}
+		protected:
+			/**
+			 * @brief タイトル UI と立ち絵を用意する（PRESS ANY KEY から）。
+			 */
+			void OnInitScene() override;
+
+			/**
+			 * @brief デモ動画再生中はメニュー入力を止める。
+			 * @return 動画再生中なら true。
+			 */
+			bool OnPreMenuUpdate() override;
+
+			/**
+			 * @brief 基底で扱わないコマンド（PlayDemo）を処理する。
+			 * @param enCommand 決まった行き先。
+			 */
+			void OnCustomMenuCommand(nsUI::EnTitleCommand enCommand) override;
 
 
 		private:
@@ -49,20 +64,8 @@ namespace nsApp
 			 */
 			void StopDemoVideo();
 
-			/**
-			 * @brief タイトルの表示を生成する。
-			 */
-			void CreateTitle();
-
-			/**
-			 * @brief タイトルで決まった行き先を実行する。
-			 * @param enCommand 決まった行き先。
-			 */
-			void ApplyTitleCommand(nsUI::EnTitleCommand enCommand);
-
 
 		private:
-			nsUI::TitleUI* pTitleUI_ = nullptr; //! タイトル本体。
 			nsUI::VideoScreen* pVideoScreen_ = nullptr; //! 動画の再生画面。タイトルでしばらく操作が無いときだけ作る。
 		};
 	}

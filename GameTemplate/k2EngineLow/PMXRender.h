@@ -158,6 +158,24 @@ namespace nsK2EngineLow {
         void SetPose(const PMXPose* pose) { m_pose = pose; m_staticPoseUploaded = false; }
 
         /// <summary>
+        /// のスキニング結果を固定し、以降の UpdateAnimation を飛ばす。
+        /// </summary>
+        void FreezeStaticPose()
+        {
+            m_pose = nullptr;
+            m_animPlayer.reset();
+            m_physicsEnabled = false;
+            m_staticPoseUploaded = true;
+        }
+
+        
+        void UpdateAnimationForced()
+        {
+            m_cpuUpdated = false;
+            UpdateAnimation();
+        }
+
+        /// <summary>
         /// シーンの光（方向光・環境光・半球光・点光源・スポットライト・屋内ボリューム）で照らすか。
         /// 既定は false（従来どおり光を受けず、テクスチャの色のまま描く）。
         /// 通常のモデル（tkm）と並べて描くもの（一人称の腕など）は true にすると明るさがそろう。
