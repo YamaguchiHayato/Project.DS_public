@@ -10,25 +10,21 @@ namespace nsApp
 	{
 		OptionScene::~OptionScene()
 		{
-			/* 生成した設定画面を破棄する。 */
+			/* 生成した設定画面を破棄する。立ち絵はメニューと共有するので消さない。*/
 			if (pOptionUI_ != nullptr)
 			{
 				DeleteGO(pOptionUI_);
 				pOptionUI_ = nullptr;
-			}
-
-			if (pTitleStage_ != nullptr)
-			{
-				DeleteGO(pTitleStage_);
-				pTitleStage_ = nullptr;
 			}
 		}
 
 
 		bool OptionScene::Start()
 		{
-			/* メニューと同じモデルを後ろに残す。 */
-			pTitleStage_ = NewGO<nsUI::TitleStage>(0, "titleStage");
+			/* メニューと同じ立ち絵を使い回す。無ければだけ作る。*/
+			pTitleStage_ = FindGO<nsUI::TitleStage>("titleStage");
+			if (pTitleStage_ == nullptr)
+				pTitleStage_ = NewGO<nsUI::TitleStage>(1, "titleStage");
 			pTitleStage_->SetVisible(true);
 
 			/* 設定の表示を生成する。 */

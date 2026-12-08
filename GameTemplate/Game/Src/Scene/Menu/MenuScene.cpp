@@ -15,8 +15,10 @@ namespace
 	/*--------------------------------------------------------------------------*/
 	const wchar_t* REPOSITORY_URL = L"https://github.com/YamaguchiHayato/Project.DS";	//!< GitHub リポジトリURL。
 	const wchar_t* SHELL_VERB_OPEN = L"open";											//!< ShellExecuteW でブラウザを開く操作指定。
-	const int GO_PRIORITY_DEFAULT = 0;													//!< NewGO 生成時の通常優先度。
-	const char* GO_NAME_MENU = "menu";													//!< メニューUIのゲームオブジェクト名。
+	const int GO_PRIORITY_MENU_UI = 0;													//!< メニューUIの優先度。
+	const int GO_PRIORITY_TITLE_STAGE = 1;												//!< 立ち絵の優先度。
+	const char* GO_NAME_TITLE_UI = "title";												//!< TitleScene から引き継ぐ UI 名。
+	const char* GO_NAME_MENU = "menu";													//!< Option 戻りなどで新規生成するときの名。
 	const char* GO_NAME_TITLE_STAGE = "titleStage";										//!< タイトル背景ステージのゲームオブジェクト名。
 
 	/* START 行付近の着弾位置（TitleUI のメニュー1行目付近）。*/
@@ -29,21 +31,6 @@ namespace
 	{
 		ShellExecuteW(nullptr, SHELL_VERB_OPEN, REPOSITORY_URL, nullptr, nullptr, SW_SHOWNORMAL);
 	}
-
-	/**
-	 * @brief  ポインタ参照を受け取り、有効なら DeleteGO して nullptr を代入する。
-	 * @tparam T   IGameObject 派生型。
-	 * @param  ptr 破棄対象のポインタ参照。
-	 */
-	template <typename T>
-	void SafeDeleteGO(T*& ptr)
-	{
-		if (ptr != nullptr)
-		{
-			DeleteGO(ptr);
-			ptr = nullptr;
-		}
-	}
 }
 
 
@@ -53,22 +40,44 @@ namespace nsApp
 	{
 		MenuScene::~MenuScene()
 		{
-			/* 生成したUIと背景ステージを安全に破棄する。*/
-			SafeDeleteGO(pMenuUI_);
-			SafeDeleteGO(pTitleStage_);
+			/*
+			 * TitleUI はこのシーンの所有物。Option へ出るときは破棄し、戻りで作り直す。
+			 * TitleStage は ShaderPreload / Option と共有するので、ここでは触らない。
+			 */
+			if (pMenuUI_ != nullptr)
+			{
+				DeleteGO(pMenuUI_);
+				pMenuUI_ = nullptr;
+			}
+
+			pTitleStage_ = nullptr;
 		}
 
 
 		bool MenuScene::Start()
 		{
-			/* メニューUIと背景モデルを生成。*/
-			pMenuUI_ = NewGO<nsUI::TitleUI>(GO_PRIORITY_DEFAULT, GO_NAME_MENU);
-			pMenuUI_->SetOpenAsMenu();
+			/*
+			 * TitleScene から渡された TitleUI（すでにメニュー表示済み）を優先して引き継ぐ。
+			 * 無いとき（Option 戻りなど）だけ新規生成し、立ち絵も同じ Start 内で出す。
+			 */
+			pMenuUI_ = FindGO<nsUI::TitleUI>(GO_NAME_TITLE_UI);
+			if (pMenuUI_ == nullptr)
+				pMenuUI_ = FindGO<nsUI::TitleUI>(GO_NAME_MENU);
 
-			pTitleStage_ = NewGO<nsUI::TitleStage>(GO_PRIORITY_DEFAULT, GO_NAME_TITLE_STAGE);
+			if (pMenuUI_ == nullptr)
+			{
+				pMenuUI_ = NewGO<nsUI::TitleUI>(GO_PRIORITY_MENU_UI, GO_NAME_MENU);
+				pMenuUI_->SetOpenAsMenu();
+			}
+			else if (!pMenuUI_->IsMenuPhase())
+				pMenuUI_->EnterMenuPhase();
+
+			/* 立ち絵は UI と同じ Start で見えるようにする（Title から来た場合は既に出ている）。*/
+			pTitleStage_ = FindGO<nsUI::TitleStage>(GO_NAME_TITLE_STAGE);
+			if (pTitleStage_ == nullptr)
+				pTitleStage_ = NewGO<nsUI::TitleStage>(GO_PRIORITY_TITLE_STAGE, GO_NAME_TITLE_STAGE);
 			pTitleStage_->SetVisible(true);
 
-			/* 演出はシーン開始時に初期化しておく。*/
 			screenShatter_.Init();
 			waitingShatter_ = false;
 			return true;
@@ -89,7 +98,7 @@ namespace nsApp
 				return;
 			}
 
-			/* メニューUIの更新。*/
+			/* メニューUIの行き先を実行する。入力そのものは TitleUI::Update が行う。*/
 			if (pMenuUI_ != nullptr)
 				ApplyMenuCommand(pMenuUI_->PopDecidedCommand());
 
@@ -108,7 +117,20 @@ namespace nsApp
 
 		void MenuScene::BeginStartSequence()
 		{
-			/* 立ち絵やメニュー表示は消さず、そのまま上から画面割れ演出を再生する。*/
+			/* 演出の前に立ち絵とメニューを片付ける。*/
+			if (pTitleStage_ != nullptr)
+			{
+				DeleteGO(pTitleStage_);
+				pTitleStage_ = nullptr;
+			}
+
+			if (pMenuUI_ != nullptr)
+			{
+				DeleteGO(pMenuUI_);
+				pMenuUI_ = nullptr;
+			}
+
+			/* 画面割れ演出を再生する。*/
 			screenShatter_.Play(START_IMPACT_POS);
 			waitingShatter_ = true;
 

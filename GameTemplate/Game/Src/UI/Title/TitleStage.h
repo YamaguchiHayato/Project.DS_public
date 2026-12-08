@@ -1,9 +1,13 @@
 #pragma once
+#include <atomic>
+#include <thread>
+
 /**
  * @file   TitleStage.h
  * @brief  メニュー画面に立たせるモデルと、そのためのカメラを用意する。
  * @author Izumida Kiryu
  * @date   2026/10/29
+ * @date   2026/12/08: ファイルの読み込みを裏スレッドにまわす。
  * @note   メニューの文字などの2D表示は TitleUI が受け持つ。こちらは3D表示だけを受け持つ。
  *         モデルは PMX。tkm の ModelRender と違い、描画はエンジンの PMX 専用パスが行うので、
  *         このクラスの Render では描かない。出し入れは描画エンジンへの登録と解除で行う。
@@ -54,11 +58,7 @@ namespace nsApp
 			 * @param bIsVisible 見せるなら true。
 			 * @details 読み込みの前に呼ばれてもよい。実際の出し入れは Update で合わせる。
 			 */
-			inline void SetVisible(bool bIsVisible)
-			{
-				/* 出すかどうかを控えるだけにする。描画エンジンへの登録は Update で行う。*/
-				bIsVisible_ = bIsVisible;
-			}
+			void SetVisible(bool bIsVisible);
 
 			/**
 			 * @brief モデルを読み込めたかどうかを返す。
@@ -70,14 +70,17 @@ namespace nsApp
 				return bIsLoaded_;
 			}
 
+			/**
+			 * @brief メニュー用にモデルが見えているか（登録済み）を返す。
+			 * @return 見えていれば true。
+			 */
+			inline bool IsShowing() const
+			{
+				return bIsVisible_ && bIsRegistered_ && bIsPoseFrozen_;
+			}
+
 
 		private:
-			/**
-			 * @brief PMXとモーションを読み込む。
-			 * @return 読み込めたら true。
-			 */
-			bool LoadModel();
-
 			/**
 			 * @brief モデルが画面の右側に来るようにカメラを置く。
 			 */
@@ -121,6 +124,18 @@ namespace nsApp
 			 */
 			void PlaceGun();
 
+			/**
+			 * @brief PMXの読み込みを開始する（テクスチャは Update で進める）。
+			 * @return 開始できたら true。
+			 */
+			bool BeginLoadModel();
+
+			/**
+			 * @brief テクスチャ読み込み後に VMD・銃・姿勢を仕上げる。
+			 * @return 仕上げられたら true。
+			 */
+			bool FinishLoadModel();
+
 
 		private:
 			PMXLoader stPmxLoader_;			//! PMXの読み込み。
@@ -156,6 +171,18 @@ namespace nsApp
 			bool bIsLoaded_ = false;		//! モデルを読み込めたか。
 			bool bIsRegistered_ = false;	//! 描画エンジンに登録しているか。
 			bool bIsVisible_ = false;		//! モデルを見せるか。
+			bool bIsLoadingTextures_ = false;	//! UpdateLoader 継続中か。
+			bool bPendingBeginLoad_ = false;	//! Start の直後は読まず、次フレームから始める。
+			bool bIsCameraApplied_ = false;		//! メニュー用カメラを置いたか。
+
+			std::thread stLoadThread_;
+			std::atomic<bool> bIsDiskLoaded_ = false;
+			bool bIsDiskValid_ = false;
+			bool bIsWaitingDisk_ = false;
+			bool bIsRenderInited_ = false;
+			bool bPendingLoadGun_ = false;	//! 銃は次フレームで読む。
+			bool bRequestVisible_ = false;	//! 表示希望。ロード完了後に bIsVisible_ へ反映する。
+			bool bIsPoseFrozen_ = false;	//! メニュー用に姿勢を固定したか。
 		};
 	}
 }

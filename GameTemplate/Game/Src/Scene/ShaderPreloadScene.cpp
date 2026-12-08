@@ -2,6 +2,7 @@
 #include "ShaderPreloadScene.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/UI/Logo/ShaderPreloadUI.h"
+#include "Src/UI/Title/TitleStage.h"
 
 namespace nsApp
 {
@@ -20,8 +21,14 @@ namespace nsApp
 
 		bool ShaderPreloadScene::Start()
 		{
-			/* BootLogoScene と同じく、ここで UI を生成する。*/
 			pPreloadUI_ = NewGO<nsUI::ShaderPreloadUI>(0, "shaderPreloadUI");
+
+			/* メニュー用立ち絵を、シェーダー待ちの裏で読み始める。*/
+			nsUI::TitleStage* pStage = FindGO<nsUI::TitleStage>("titleStage");
+			if (pStage == nullptr)
+				pStage = NewGO<nsUI::TitleStage>(1, "titleStage");
+			pStage->SetVisible(false);
+
 			return true;
 		}
 

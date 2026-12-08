@@ -4,6 +4,9 @@
 #include "Src/System/AnyKeyInput.h"
 #include "Src/Input/MenuRawInput.h"
 #include "Src/Sound/SoundManager.h"
+#include "Src/Debug/MenuSmokeTest.h"
+#include "Src/UI/Title/TitleStage.h"
+#include "system/system.h"
 
 
 namespace
@@ -53,7 +56,7 @@ namespace
 	const float fVersionRight_ = 890.0f;						//! バージョンの文字の右端。
 	const float fCornerFontScale_ = 0.7f;						//! 下に出す小さい文字の大きさ。
 
-	const float fInputGuardTime_ = 0.2f;						//! 表示が切り替わった直後に入力を受けない時間(秒)。
+	const float fInputGuardTime_ = 0.2f;						//! PRESS ANY KEY 直後に入力を受けない時間(秒)。
 	const float fIdleTimeToDemo_ = 30.0f;						//! 何も押されないままこの時間(秒)が過ぎたら、動画を流す。
 
 	/*
@@ -168,7 +171,7 @@ namespace nsApp
 			RefreshMenuColor();
 			UpdateMenuCursor();
 
-			/* 最初の画面でメニューを開くかどうかは、呼び出し側の判断に任せる。*/
+			/* メニューシーンから開くときは、最初からメニュー段階にする。*/
 			if (bOpenAsMenu_)
 				EnterMenuPhase();
 
@@ -197,24 +200,45 @@ namespace nsApp
 			const bool stickAny = stickUp || stickDown || stickLeft || stickRight;
 			const bool bIsAnyKeyPress = keyAny || padAny || stickAny;
 
-			/* 上下はキーとパッド(十字／スティック)をまとめる。*/
-			const bool bIsPressUp = (GetAsyncKeyState(VK_UP) & 0x8000) != 0 || nsUI::nsMenuRawInput::IsPadOrStickDown(nsK2EngineLow::enButtonUp, stickUp);
-			const bool bIsPressDown = (GetAsyncKeyState(VK_DOWN) & 0x8000) != 0 || nsUI::nsMenuRawInput::IsPadOrStickDown(nsK2EngineLow::enButtonDown, stickDown);
-
 			/* 押した瞬間かどうかは、入力を受けない間も調べておく。動画を飛ばす判定に TitleScene が使う。*/
 			bIsAnyKeyTrigger_ = bIsAnyKeyPress && !bWasAnyKeyPress_;
 
 			/*
-			 * 設定画面を開いている間と、表示が切り替わった直後は入力を受けない。
-			 * 受けない間も前フレームの状態は残しておく。
-			 * 残さないと、受け付けを再開した瞬間に押しっぱなしのキーが押した瞬間として入ってしまう。
+			 * PauseUI と同じ PollSimple。キー／パッドの was を分ける。
+			 * PRESS ANY KEY 中も毎フレーム呼び、入場前から was を追従させる。
 			 */
-			if (!bIsInputActive_ || fInputGuardTimer_ < fInputGuardTime_)
+			nsUI::MenuEdge edges;
+			nsUI::nsMenuRawInput::PollSimpleMenuEdges(
+				wasKeyUp_, wasKeyDown_, wasKeyEnter_, wasKeyEsc_,
+				wasPadUp_, wasPadDown_, wasPadA_, wasPadB_,
+				edges);
+
+			if (!bIsInputActive_)
+			{
+				/* 入力停止中。was は上の Poll で更新済み。*/
+			}
+			else if (bIsMenuPhase_)
+				ApplyMenuEdges(edges);
+			else if (fInputGuardTimer_ < fInputGuardTime_)
 				fInputGuardTimer_ += fDeltaTime;
-			else if (!bIsMenuPhase_)
-				UpdateAnyKeyPhase(bIsAnyKeyPress);
 			else
-				UpdateMenuPhase(bIsPressUp, bIsPressDown);
+			{
+				UpdateAnyKeyPhase(bIsAnyKeyPress);
+
+				/*
+				 * 入場と同フレームの上下も拾う。
+				 * Poll 済みのエッジを捨てると、開きキーと同時／直後の S が was に吸われて
+				 * 「離して押し直すまで動けない」遅延になる。
+				 * 決定だけは開きキーと重なりやすいので入場フレームでは無視する。
+				 */
+				if (bIsMenuPhase_)
+				{
+					MenuEdge moveOnly = edges;
+					moveOnly.enter = false;
+					moveOnly.cancel = false;
+					ApplyMenuEdges(moveOnly);
+				}
+			}
 
 			/* 入力を受けない間も出し続けるので、メニューの見た目は段階を見て毎フレーム作り直す。*/
 			if (bIsMenuPhase_)
@@ -228,9 +252,10 @@ namespace nsApp
 
 			/* 次フレームの判定用に今の状態を残す。*/
 			bWasAnyKeyPress_ = bIsAnyKeyPress;
-			bWasPressUp_ = bIsPressUp;
-			bWasPressDown_ = bIsPressDown;
-			wasPadA_ = nsUI::nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonA);
+
+			/* 実入力経路の自動検証（合否は menu_smoke_result.txt）。*/
+			if (nsDebug::IsMenuSmokeTest())
+				UpdateMenuSmokeTest();
 		}
 
 
@@ -300,13 +325,16 @@ namespace nsApp
 			nsUI::nsMenuRawInput::ReadPadStickMenu(stickUp, stickDown, stickLeft, stickRight);
 			const bool padAny = (g_pad[0] != nullptr) && g_pad[0]->IsPressAnyKey();
 			bWasAnyKeyPress_ = nsSystem::IsAnyKeyPress() || padAny || stickUp || stickDown || stickLeft || stickRight;
-			wasPadA_ = nsUI::nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonA);
 			fInputGuardTimer_ = 0.0f;
 		}
 
 
 		void TitleUI::UpdateIdle(bool bIsAnyKeyPress, float fDeltaTime)
 		{
+			/* メニュー中はデモへ飛ばない。*/
+			if (bIsMenuPhase_)
+				return;
+
 			/*
 			 * 設定画面を開いている間や動画を流している間は数えない。
 			 * 何か押されている間も、操作中なので数え直す。
@@ -346,40 +374,157 @@ namespace nsApp
 		}
 
 
-		void TitleUI::UpdateAnyKeyPhase(bool bIsAnyKeyPress)
+		void TitleUI::UpdateMenuSmokeTest()
 		{
-			/* 何かを押した瞬間だけメニューへ移る。*/
-			if (bIsAnyKeyPress && !bWasAnyKeyPress_)
+			/*
+			 * 本番相当の検証:
+			 * 1) TitleStage ロード完了を待つ
+			 * 2) メニュー入場
+			 * 3) モデルが表示されていること
+			 * 4) 入場直後に S でカーソルが動くこと
+			 */
+			auto fail = [&](const char* reason)
 			{
-				/* タイトルからメニューへ開く音。*/
-				PlaySystemSE(enSoundKind_OpenMenu);
-				enDecidedCommand_ = EnTitleCommand::OpenMenu;
+				char buf[256];
+				sprintf_s(buf, "FAIL index=%d step=%d %s", iSelectedIndex_, iSmokeStep_, reason);
+				nsDebug::AppendMenuSmokeLog(buf);
+				g_gameLoop.m_isLoop = false;
+				iSmokeStep_ = -1;
+			};
+
+			if (iSmokeStep_ < 0)
+				return;
+
+			if (iSmokeWait_ > 0)
+			{
+				iSmokeWait_--;
+				return;
+			}
+
+			nsUI::TitleStage* pStage = FindGO<nsUI::TitleStage>("titleStage");
+
+			switch (iSmokeStep_)
+			{
+			case 0:
+				/* 立ち絵ロード＋カメラ事前設定が終わるまで待つ。*/
+				if (pStage == nullptr || !pStage->IsLoaded())
+				{
+					iSmokeWait_ = 2;
+					return;
+				}
+				nsDebug::AppendMenuSmokeLog("stage_loaded");
+				if (fInputGuardTimer_ < 0.2f && !bIsMenuPhase_)
+					return;
+				SetForegroundWindow(g_hWnd);
+				keybd_event(VK_SPACE, 0, 0, 0);
+				iSmokeStep_ = 1;
+				iSmokeWait_ = 1;
+				nsDebug::AppendMenuSmokeLog("space_down");
+				break;
+
+			case 1:
+				/*
+				 * 開きキー(Space)を離さず、入場と同時に S を押す。
+				 * 「離してから動く」経路だけの検証は不合格扱い。
+				 */
+				if (!bIsMenuPhase_)
+				{
+					fail("menu_not_entered");
+					return;
+				}
+				nsDebug::AppendMenuSmokeLog("menu_entered");
+				if (pStage == nullptr || !pStage->IsShowing())
+				{
+					fail("model_not_showing");
+					return;
+				}
+				nsDebug::AppendMenuSmokeLog("model_showing");
+				keybd_event('S', 0, 0, 0);
+				iSmokeStep_ = 2;
+				iSmokeWait_ = 0;
+				nsDebug::AppendMenuSmokeLog("s_down_while_space_held");
+				break;
+
+			case 2:
+				keybd_event('S', 0, KEYEVENTF_KEYUP, 0);
+				keybd_event(VK_SPACE, 0, KEYEVENTF_KEYUP, 0);
+				iSmokeStep_ = 3;
+				iSmokeWait_ = 0;
+				nsDebug::AppendMenuSmokeLog("keys_up");
+				break;
+
+			case 3:
+				if (iSelectedIndex_ != 1)
+				{
+					fail("expected_index_1_with_space_held");
+					return;
+				}
+				nsDebug::AppendMenuSmokeLog("index_1_ok");
+				keybd_event('S', 0, 0, 0);
+				iSmokeStep_ = 4;
+				iSmokeWait_ = 0;
+				nsDebug::AppendMenuSmokeLog("s_down_2");
+				break;
+
+			case 4:
+				keybd_event('S', 0, KEYEVENTF_KEYUP, 0);
+				iSmokeStep_ = 5;
+				iSmokeWait_ = 0;
+				nsDebug::AppendMenuSmokeLog("s_up_2");
+				break;
+
+			case 5:
+				if (iSelectedIndex_ != 2)
+				{
+					fail("expected_index_2_immediate");
+					return;
+				}
+				if (pStage == nullptr || !pStage->IsShowing())
+				{
+					fail("model_lost_after_move");
+					return;
+				}
+				nsDebug::AppendMenuSmokeLog("index_2_ok");
+				nsDebug::AppendMenuSmokeLog("PASS");
+				g_gameLoop.m_isLoop = false;
+				iSmokeStep_ = -1;
+				break;
+
+			default:
+				break;
 			}
 		}
 
 
-		void TitleUI::UpdateMenuPhase(bool bIsPressUp, bool bIsPressDown)
+		void TitleUI::UpdateAnyKeyPhase(bool bIsAnyKeyPress)
 		{
-			/* 上下を押した瞬間だけ、選んでいる行を動かす。端では止める。*/
-			if (bIsPressUp && !bWasPressUp_ && iSelectedIndex_ > 0)
+			/*
+			 * 押したフレームでメニュー表示＋入力開始まで完了させる。
+			 * MenuScene への切替はしない（切替待ちが入ると「画面が出てから動けるまで」遅延する）。
+			 */
+			if (bIsAnyKeyPress && !bWasAnyKeyPress_)
+			{
+				PlaySystemSE(enSoundKind_OpenMenu);
+				EnterMenuPhase();
+			}
+		}
+
+
+		void TitleUI::ApplyMenuEdges(const MenuEdge& edges)
+		{
+			if (edges.up && iSelectedIndex_ > 0)
 			{
 				iSelectedIndex_--;
 				PlaySystemSE(enSoundKind_MoveCursor);
 			}
 
-			/* 下も同じ。端では止める。*/
-			if (bIsPressDown && !bWasPressDown_ && iSelectedIndex_ < iMenuCount_ - 1)
+			if (edges.down && iSelectedIndex_ < iMenuCount_ - 1)
 			{
 				iSelectedIndex_++;
 				PlaySystemSE(enSoundKind_MoveCursor);
 			}
 
-			/* 決定は Enter(既存) またはパッドA。*/
-			const bool padA = nsUI::nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonA);
-			const bool padConfirm = padA && !wasPadA_;
-
-			/* 決定した行の行き先を、呼び出し側が取りに来る。*/
-			if (nsData::InputObserver::Get().IsTrigger(nsData::EnAction::Confirm) || padConfirm)
+			if (edges.enter)
 			{
 				PlaySystemSE(enSoundKind_Decision);
 				enDecidedCommand_ = aMenuCommand_[iSelectedIndex_];
@@ -396,8 +541,20 @@ namespace nsApp
 			/* メニューの文字とモデルが浮くよう、背景を少し暗くする。*/
 			stBackgroundSprite_.SetMulColor(vBackgroundMenuColor_);
 
-			/* 移るのに使ったキーでそのまま決定しないよう、猶予を入れる。*/
-			fInputGuardTimer_ = 0.0f;
+			/*
+			 * コマンドと同じタイミングで立ち絵を出す。
+			 * シーン側の遅延 SetVisible に任せると、入場直後だけモデルが消えて見える。
+			 */
+			nsUI::TitleStage* pStage = FindGO<nsUI::TitleStage>("titleStage");
+			if (pStage != nullptr)
+				pStage->SetVisible(true);
+
+			/*
+			 * PollSimple の was は入場前から毎フレーム追従済み。
+			 * 開きキーの食い込みはキー／パッド別 was で自然に落ちる。
+			 */
+			fInputGuardTimer_ = fInputGuardTime_;
+
 			RefreshMenuColor();
 			UpdateMenuCursor();
 		}

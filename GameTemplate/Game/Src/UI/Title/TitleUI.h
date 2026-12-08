@@ -10,6 +10,7 @@
 #include "stdint.h"
 #include "Src/UI/BackgroundSprite.h"
 #include "Src/Input/InputGuideText.h"
+#include "Src/Input/MenuRawInput.h"
 
 namespace nsApp
 {
@@ -126,12 +127,31 @@ namespace nsApp
 				bOpenAsMenu_ = true;
 			}
 
+			/**
+			 * @brief メニューを出す段階へ移る。
+			 */
+			void EnterMenuPhase();
+
+			/**
+			 * @brief 今選んでいる行を返す。
+			 * @return 行インデックス。
+			 */
+			inline int GetSelectedIndex() const
+			{
+				return iSelectedIndex_;
+			}
+
 
 		public:
 			static constexpr int iMenuCount_ = 4;	//! メニューの行数。表示する文字の数と合わせること。
 
 
 		private:
+			/**
+			 * @brief -menuSmokeTest 時の自動操作と合否判定。
+			 */
+			void UpdateMenuSmokeTest();
+
 			/**
 			 * @brief PRESS ANY KEY の点滅を進める。
 			 */
@@ -145,22 +165,16 @@ namespace nsApp
 			void UpdateIdle(bool bIsAnyKeyPress, float fDeltaTime);
 
 			/**
-			 * @brief 何か押されたらメニューへ移る。
+			 * @brief 何か押されたらメニュー表示へ移し、OpenMenu を決める。
 			 * @param bIsAnyKeyPress 今フレームで何か押されているか。
 			 */
 			void UpdateAnyKeyPhase(bool bIsAnyKeyPress);
 
 			/**
 			 * @brief 上下で項目を選び、決定キーで行き先を決める。
-			 * @param bIsPressUp 今フレームで上キーが押されているか。
-			 * @param bIsPressDown 今フレームで下キーが押されているか。
+			 * @param edges このフレームのメニューエッジ。
 			 */
-			void UpdateMenuPhase(bool bIsPressUp, bool bIsPressDown);
-
-			/**
-			 * @brief メニューを出す段階へ移る。
-			 */
-			void EnterMenuPhase();
+			void ApplyMenuEdges(const MenuEdge& edges);
 
 			/**
 			 * @brief 選んでいる行だけ色を変える。
@@ -190,7 +204,7 @@ namespace nsApp
 			EnTitleCommand enDecidedCommand_ = EnTitleCommand::None;	//! 決まった行き先。取り出されるまで持つ。
 			float fBlinkTimer_ = 0.0f;				//! PRESS ANY KEY を点滅させる時計(秒)。
 			float fMenuTextHeight_ = 0.0f;			//! メニューの文字の実寸の高さ。帯を行に合わせるのに使う。
-			float fInputGuardTimer_ = 0.0f;			//! 表示が切り替わった直後に誤って決定しないための猶予(秒)。
+			float fInputGuardTimer_ = 0.0f;			//! PRESS ANY KEY 直後の誤決定を防ぐ猶予(秒)。メニュー中は使わない。
 			float fIdleTimer_ = 0.0f;				//! 何も押されていない時間(秒)。動画を流すかどうかに使う。
 			int iSelectedIndex_ = 0;				//! 今選んでいる行。
 			bool bIsMenuPhase_ = false;				//! メニューを出しているか。
@@ -198,13 +212,21 @@ namespace nsApp
 			bool bIsVisible_ = true;				//! 表示するか。動画を流している間は隠す。
 			bool bIsAnyKeyTrigger_ = false;			//! このフレームで何かキーを押した瞬間だったか。
 			bool bWasAnyKeyPress_ = false;			//! 前フレームで何か押されていたか。
-			bool bWasPressUp_ = false;				//! 前フレームで上キーが押されていたか。
-			bool bWasPressDown_ = false;			//! 前フレームで下キーが押されていたか。
 			bool bOpenAsMenu_ = false;			    //! 最初からメニュー段階で開くか。
-			bool wasPressUp_ = false;				//! 前フレームで上(キー／パッド)が押されていたか。
-			bool wasPressDown_ = false;				//! 前フレームで下(キー／パッド)が押されていたか。
-			bool wasPadA_ = false;					//! 前フレームでパッドAが押されていたか。
-			bool openAsMenu_ = false;			    //! 最初からメニュー段階で開くか。
+
+			/* PollSimpleMenuEdges 用。キーとパッドの was を分ける（合体するとパッド押しっぱなしでKBも死ぬ）。*/
+			bool wasKeyUp_ = false;
+			bool wasKeyDown_ = false;
+			bool wasKeyEnter_ = false;
+			bool wasKeyEsc_ = false;
+			bool wasPadUp_ = false;
+			bool wasPadDown_ = false;
+			bool wasPadA_ = false;
+			bool wasPadB_ = false;
+
+			/* -menuSmokeTest 用。*/
+			int iSmokeStep_ = 0;
+			int iSmokeWait_ = 0;
 		};
 	}
 }

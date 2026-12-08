@@ -338,6 +338,7 @@ namespace nsK2EngineLow {
 		HANDLE m_fenceEvent = nullptr;
 		ID3D12Fence* m_fence = nullptr;
 		UINT64 m_fenceValue = 0;
+		UINT64 m_frameFenceValues[2] = {};
 		UINT m_frameBufferWidth = 0;				//フレームバッファの幅。
 		UINT m_frameBufferHeight = 0;				//フレームバッファの高さ。
 		Camera m_camera2D;							//2Dカメラ。

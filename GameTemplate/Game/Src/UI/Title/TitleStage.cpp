@@ -2,6 +2,8 @@
 #include "TitleStage.h"
 #include "Src/Data/WeaponStatusTable.h"
 #include "Src/System/ModelBounds.h"
+#include <chrono>
+
 
 namespace
 {
@@ -261,18 +263,14 @@ namespace nsApp
 	{
 		TitleStage::~TitleStage()
 		{
-			/*
-			 * ゲームを終えるときは、グラフィックス側が片付いてから各オブジェクトが壊される。
-			 * そのときに共用のカメラや描画エンジンへ触ると、すでに無いものを触ることになるので何もしない。
-			 * 片付いたかどうかは、K2EngineLow が nullptr にする g_renderingEngine で見分ける。
-			 */
+			if (stLoadThread_.joinable())
+				stLoadThread_.join();
+
 			if (g_renderingEngine == nullptr)
 				return;
 
-			/* 描画エンジンに残さない。*/
 			RegisterModel(false);
 
-			/* カメラは他のシーンと共用なので、来たときの状態へ戻してから抜ける。*/
 			g_camera3D->SetPosition(vSavedCameraPosition_);
 			g_camera3D->SetTarget(vSavedCameraTarget_);
 			g_camera3D->SetViewAngle(fSavedViewAngle_);
@@ -284,41 +282,117 @@ namespace nsApp
 
 		bool TitleStage::Start()
 		{
-			/* 書き換える前に、戻すための値を控える。*/
 			vSavedCameraPosition_ = g_camera3D->GetPosition();
 			vSavedCameraTarget_ = g_camera3D->GetTarget();
 			fSavedViewAngle_ = g_camera3D->GetViewAngle();
 			fSavedNear_ = g_camera3D->GetNear();
 			fSavedFar_ = g_camera3D->GetFar();
 
-			/* 読み込めなくても画面は出す。モデルだけが出ない形にする。*/
-			bIsLoaded_ = LoadModel();
-			if (!bIsLoaded_)
-				return true;
-
-			SetUpCamera();
-			LoadGun();
-			PrepareFirstPose();
-			stMotionClock_.Start();
+			bIsLoaded_ = false;
+			bIsLoadingTextures_ = false;
+			bIsCameraApplied_ = false;
+			bRequestVisible_ = false;
+			bIsWaitingDisk_ = false;
+			bIsRenderInited_ = false;
+			bIsDiskLoaded_ = false;
+			bIsDiskValid_ = false;
+			bPendingBeginLoad_ = true;
+			bPendingLoadGun_ = false;
+			bPendingBeginLoad_ = true;
+			bIsPoseFrozen_ = false;
 			return true;
 		}
 
 
 		void TitleStage::Update()
 		{
-			/* 読み込めていなければ何もしない。*/
+			/*
+			 * ロードはメニュー可否に関係なく進める。
+			 * 表示だけ bIsVisible_ で切り替える（メニュー判定で Register を飛ばすとモデルが消える）。
+			 */
 			if (!bIsLoaded_)
+			{
+				if (bPendingBeginLoad_)
+				{
+					bPendingBeginLoad_ = false;
+					BeginLoadModel();
+					return;
+				}
+
+				if (bIsWaitingDisk_)
+				{
+					if (!bIsDiskLoaded_)
+						return;
+
+					if (stLoadThread_.joinable())
+						stLoadThread_.join();
+
+					bIsWaitingDisk_ = false;
+					if (!bIsDiskValid_)
+					{
+						DebugPrintW(L"[TitleStage] PMXを読み込めなかった。パスを確認すること。\n");
+						return;
+					}
+
+					RenderTarget& stMainRenderTarget = g_renderingEngine->GetMainRenderTarget();
+					if (!stPmxRender_.Init(stPmxModel_, stMainRenderTarget.GetColorBufferFormat(), stMainRenderTarget.GetDepthBufferFormat()))
+					{
+						DebugPrintW(L"[TitleStage] PMXの描画の初期化に失敗した。\n");
+						return;
+					}
+
+					bIsRenderInited_ = true;
+					stPmxRender_.SetPhysicsEnabled(false);
+					bIsLoadingTextures_ = true;
+					return;
+				}
+
+				if (bIsLoadingTextures_)
+				{
+					const auto tFrame = std::chrono::steady_clock::now();
+					while (stPmxRender_.UpdateLoader())
+						if (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - tFrame).count() >= 8.0f)
+							return;
+
+					bIsLoadingTextures_ = false;
+					FinishLoadModel();
+				}
+
+				if (!bIsLoaded_)
+					return;
+			}
+
+			if (bPendingLoadGun_)
+			{
+				LoadGun();
+				bPendingLoadGun_ = false;
+			}
+
+			if (!bIsPoseFrozen_)
 				return;
 
-			/* 見せるかどうかに合わせて、描画エンジンへの登録を切り替える。*/
+			/*
+			 * カメラは隠しているあいだに済ませる。
+			 * 入場の SetVisible で SetUpCamera すると TitleUI 更新が止まり、
+			 * 「入ったと同時に動かせない」になる。
+			 */
+			if (!bIsCameraApplied_)
+			{
+				SetUpCamera();
+				bIsCameraApplied_ = true;
+			}
+
+			/* ロード完了後に出したい希望があれば、ここで可視にする。*/
+			if (bRequestVisible_ && !bIsVisible_)
+				bIsVisible_ = true;
+
+			/* 毎フレーム、見せるかどうかと登録を一致させる。*/
 			RegisterModel(bIsVisible_);
 
-			/* 隠している間はモーションも進めず、銃も描かない。*/
 			bIsGunPlaced_ = false;
 			if (!bIsVisible_)
 				return;
 
-			UpdateMotion();
 			PlaceGun();
 		}
 
@@ -373,6 +447,7 @@ namespace nsApp
 
 			/* 銃を持たせるときだけ、左手を銃へ寄せる。*/
 			BuildSupportHandPose();
+			PlaceGun();
 		}
 
 
@@ -406,8 +481,12 @@ namespace nsApp
 			const int iLeftMiddle = stPose_.FindBone(sLeftMiddleBoneName_);
 			if (iRightElbow < 0 || iRightWrist < 0 || iRightMiddle < 0 || iLeftUpper < 0 || iLeftElbow < 0 || iLeftWrist < 0 || iLeftMiddle < 0)
 			{
-				/* 腕のボーンが揃っていなければ、モーションのまま描く。*/
+				/* 腕のボーンが揃っていなければ、モーションのまま描く。ただし更新は止める。*/
 				DebugPrintW(L"[TitleStage] 左腕を寄せるボーンが見つからないので、モーションのまま描く。\n");
+				stPmxRender_.SetPhysicsEnabled(false);
+				stPmxRender_.UpdateAnimationForced();
+				stPmxRender_.FreezeStaticPose();
+				bIsPoseFrozen_ = true;
 				return;
 			}
 
@@ -416,7 +495,13 @@ namespace nsApp
 			Quaternion qGun;
 			Vector3 vRightPalm;
 			if (!BuildGunFrame(ToVector(stPose_.GetGlobalPosition(iRightElbow)), ToVector(stPose_.GetGlobalPosition(iRightWrist)), ToVector(stPose_.GetGlobalPosition(iRightMiddle)), qGun, vRightPalm))
+			{
+				stPmxRender_.SetPhysicsEnabled(false);
+				stPmxRender_.UpdateAnimationForced();
+				stPmxRender_.FreezeStaticPose();
+				bIsPoseFrozen_ = true;
 				return;
+			}
 
 			/* 左の手のひらの中心を置きたい場所。*/
 			Vector3 vOffset = vSupportHandOffset_;
@@ -431,30 +516,22 @@ namespace nsApp
 
 			SolveTwoBoneArm(stPose_, iLeftUpper, iLeftElbow, iLeftWrist, XMVectorSet(vWristTarget.x, vWristTarget.y, vWristTarget.z, 0.0f));
 
-			/* 描画をこの姿勢で行わせる。モーションは付けたまま(足のIKの切り替えと揺れものの物理に使われる)。*/
+			stPmxRender_.SetPhysicsEnabled(false);
 			stPmxRender_.SetPose(&stPose_);
-			stPmxRender_.ResetPhysics();
+			stPmxRender_.UpdateAnimationForced();
+			stPmxRender_.FreezeStaticPose();
+			bIsPoseFrozen_ = true;
 		}
 
 
 		void TitleStage::PrepareFirstPose()
 		{
-			/*
-			 * 描画エンジンは、物理(髪やスカート)を落ち着かせている間は姿勢を求めないまま描く
-			 * (PMXRender::UpdateBoneMatrices。読み込みから12フレームほど)。
-			 * 一度も姿勢を求めていないモデルはそのあいだ素体の T ポーズで出てしまう。
-			 * メニューとオプションは入るたびにこのモデルを作り直すので、入り直すたびに一瞬 T ポーズが見えていた。
-			 *
-			 * 物理を止めて一度だけ姿勢を求めておけば、落ち着かせている間もその姿勢のまま描かれる。
-			 * 求めた姿勢は描画エンジンが最初に描くときに送るので、ここで描画に触ることはない。
-			 */
+			/* 1回だけ姿勢を作り、以降の毎フレーム更新を止める。*/
 			stPmxRender_.SetPhysicsEnabled(false);
 			stPmxRender_.SyncToMusicTime(0.0f);
-			stPmxRender_.UpdateAnimation();
-
-			/* 物理を戻し、この姿勢から髪やスカートを落ち着かせ直す。*/
-			stPmxRender_.SetPhysicsEnabled(true);
-			stPmxRender_.ResetPhysics();
+			stPmxRender_.UpdateAnimationForced();
+			stPmxRender_.FreezeStaticPose();
+			bIsPoseFrozen_ = true;
 		}
 
 
@@ -502,59 +579,6 @@ namespace nsApp
 		}
 
 
-		bool TitleStage::LoadModel()
-		{
-			/* PMXを読み込む。頂点が1つも無ければ読めていない。*/
-			stPmxLoader_.LoadFromFile(sModelPath_, stPmxModel_);
-			if (stPmxModel_.vertices.empty())
-			{
-				DebugPrintW(L"[TitleStage] PMXを読み込めなかった。パスを確認すること。\n");
-				return false;
-			}
-
-			/* 描き込む先に合わせて初期化し、テクスチャを読み終えるまで進める。*/
-			RenderTarget& stMainRenderTarget = g_renderingEngine->GetMainRenderTarget();
-			if (!stPmxRender_.Init(stPmxModel_, stMainRenderTarget.GetColorBufferFormat(), stMainRenderTarget.GetDepthBufferFormat()))
-			{
-				DebugPrintW(L"[TitleStage] PMXの描画の初期化に失敗した。\n");
-				return false;
-			}
-
-			while (stPmxRender_.UpdateLoader()) {}
-
-			/* 待機モーションを読み込む。無くても立ち姿で出せるので、読めなくても続ける。*/
-			if (stVmdLoader_.Load(sMotionPath_))
-			{
-				stPmxRender_.AttachVMD(&stVmdLoader_);
-
-				/*
-				 * モーションの終わりを秒へ直して、繰り返しの周期にする。
-				 * SyncToMusicTime は終わりで止まる作りなので、折り返すのはこちらの仕事。
-				 */
-				const float fEndFrame = stPmxRender_.GetVMDEndFrameDebug();
-				fMotionEndSecond_ = (fEndFrame > 0.0f) ? (fEndFrame / fMotionFramePerSecond_) : 0.0f;
-			}
-
-			/* モーションにカメラを乗っ取らせない。こちらで置いたカメラが動いてしまうため。*/
-			stPmxRender_.SetEnableCameraVMD(false);
-
-			/*
-			 * このモデルだけモーションブラーから外す。
-			 * 踊るモデルは毎フレーム大きく動くので、そのままだと残像で溶けたように見えるため。
-			 * 効果そのものを止めるのではなくモデル側で外すので、本編のブラーには影響しない。
-			 */
-			stPmxRender_.SetMotionBlurEnable(false);
-			stPmxRender_.SetAnimPlaySpeed(1.0f);
-			stPmxRender_.SetRootTransform(vModelPosition_, MakeTurnY(fModelTurnDegree_));
-			stPmxRender_.ResetPhysics();
-
-			/* カメラの寄り引きに使うので、背丈を測っておく。*/
-			const float fHeight = MeasureModelHeight(stPmxModel_);
-			fModelHeight_ = (fHeight > 0.0f) ? fHeight : fModelDefaultHeight_;
-			return true;
-		}
-
-
 		void TitleStage::RegisterModel(bool bIsRegister)
 		{
 			/* すでにその状態なら何もしない。二重に登録したり解除したりしないため。*/
@@ -572,18 +596,15 @@ namespace nsApp
 
 		void TitleStage::UpdateMotion()
 		{
-			/* 立たせてからの実経過秒を取り、繰り返しの範囲へ畳む。*/
+			/* 固定済みなら更新しない。*/
+			if (bIsPoseFrozen_)
+				return;
+
 			stMotionClock_.Stop();
 			const float fElapsed = static_cast<float>(stMotionClock_.GetElapsed());
 			const float fMotionSecond = (fMotionEndSecond_ > 0.0f) ? fmodf(fElapsed, fMotionEndSecond_) : fElapsed;
-
-			/*
-			 * 終わりから先頭へ一息で飛ぶと、髪やスカートの物理が引きずられて暴れる。
-			 * 折り返しを見つけたら物理を入れ直して、新しい姿勢で落ち着かせ直す。
-			 */
 			if (fMotionSecond < fPrevMotionSecond_ - fMotionLoopBackSecond_)
 				stPmxRender_.ResetPhysics();
-
 			fPrevMotionSecond_ = fMotionSecond;
 			stPmxRender_.SyncToMusicTime(fMotionSecond);
 		}
@@ -615,6 +636,108 @@ namespace nsApp
 			g_camera3D->SetNear(fCameraNear_);
 			g_camera3D->SetFar(fCameraFar_);
 			g_camera3D->Update();
+		}
+
+
+		bool TitleStage::BeginLoadModel()
+		{
+			OutputDebugStringA("[TitleStage] BeginLoadModel\n");
+
+			bIsDiskLoaded_ = false;
+			bIsDiskValid_ = false;
+			bIsWaitingDisk_ = true;
+
+			stLoadThread_ = std::thread([this]()
+				{
+					OutputDebugStringA("[TitleStage] LoadFromFile start\n");
+
+					const auto t0 = std::chrono::steady_clock::now();
+					stPmxLoader_.LoadFromFile(sModelPath_, stPmxModel_);
+					const float fMs = std::chrono::duration<float, std::milli>(
+						std::chrono::steady_clock::now() - t0).count();
+
+					char buf[128];
+					sprintf_s(buf, "[TitleStage] LoadFromFile %.1f ms\n", fMs);
+					OutputDebugStringA(buf);
+
+					bIsDiskValid_ = !stPmxModel_.vertices.empty();
+					bIsDiskLoaded_ = true;
+				});
+
+			return true;
+		}
+
+
+		bool TitleStage::FinishLoadModel()
+		{
+			const auto tAll = std::chrono::steady_clock::now();
+
+			{
+				const auto t0 = std::chrono::steady_clock::now();
+				if (stVmdLoader_.Load(sMotionPath_))
+				{
+					stPmxRender_.AttachVMD(&stVmdLoader_);
+					const float fEndFrame = stPmxRender_.GetVMDEndFrameDebug();
+					fMotionEndSecond_ = (fEndFrame > 0.0f) ? (fEndFrame / fMotionFramePerSecond_) : 0.0f;
+				}
+				const float fMs = std::chrono::duration<float, std::milli>(
+					std::chrono::steady_clock::now() - t0).count();
+				char buf[128];
+				sprintf_s(buf, "[TitleStage] VMD %.1f ms\n", fMs);
+				OutputDebugStringA(buf);
+			}
+
+			stPmxRender_.SetEnableCameraVMD(false);
+			stPmxRender_.SetMotionBlurEnable(false);
+			stPmxRender_.SetAnimPlaySpeed(1.0f);
+			stPmxRender_.SetRootTransform(vModelPosition_, MakeTurnY(fModelTurnDegree_));
+
+			const float fHeight = MeasureModelHeight(stPmxModel_);
+			fModelHeight_ = (fHeight > 0.0f) ? fHeight : fModelDefaultHeight_;
+
+			/* 銃より先に姿勢を固定する。これがないと RegisterModel されずモデルが出ない。*/
+			PrepareFirstPose();
+
+			stMotionClock_.Start();
+			bIsLoaded_ = true;
+
+			/* メニュー側が出したがっていたら、ここで出す。*/
+			if (bRequestVisible_)
+				bIsVisible_ = true;
+
+			bPendingLoadGun_ = true;	/* 銃は次の Update で。*/
+
+			{
+				const float fMs = std::chrono::duration<float, std::milli>(
+					std::chrono::steady_clock::now() - tAll).count();
+				char buf[128];
+				sprintf_s(buf, "[TitleStage] FinishLoadModel total %.1f ms\n", fMs);
+				OutputDebugStringA(buf);
+			}
+			return true;
+		}
+
+
+		void TitleStage::SetVisible(bool bIsVisible)
+		{
+			/*
+			 * 重い処理はしない（カメラは Update 側で事前に済ませる）。
+			 * ここはフラグと登録だけで、TitleUI の入場フレームを止めない。
+			 */
+			bRequestVisible_ = bIsVisible;
+			if (!bIsVisible)
+			{
+				bIsVisible_ = false;
+				bIsGunPlaced_ = false;
+				RegisterModel(false);
+				return;
+			}
+
+			if (!bIsLoaded_ || !bIsPoseFrozen_)
+				return;
+
+			bIsVisible_ = true;
+			RegisterModel(true);
 		}
 	}
 }

@@ -14,7 +14,7 @@ brightness	1
 windowSize	2
 motionBlur	0
 bloodEffect	0
-frameRate	0
+frameRate	1
 mute	0
 masterVolume	1
 bgmVolume	1

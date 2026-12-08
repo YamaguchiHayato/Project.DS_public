@@ -13,6 +13,7 @@
 #include "Src/Scene/Debug/DebugShootingRangeScene.h"
 #include "Src/Scene/BootLogoScene.h"
 #include "Src/Scene/ShaderPreloadScene.h"
+#include "Src/Debug/MenuSmokeTest.h"
 
 namespace
 {
@@ -28,8 +29,8 @@ namespace nsApp
 			/* シーン生成関数を登録する。*/
 			RegisterSceneFactory();
 
-			/* 起動時はシェーダーコンパイルを実行する。*/
-			enReserveSceneID_ = EnSceneID::ShaderPreload;
+			/* 通常はシェーダー事前コンパイル。スモーク時はタイトル直で入力経路だけ検証する。*/
+			enReserveSceneID_ = nsDebug::IsMenuSmokeTest() ? EnSceneID::Title : EnSceneID::ShaderPreload;
 			ApplyReservedSceneChange();
 			return true;
 		}

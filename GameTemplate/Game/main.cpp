@@ -8,6 +8,7 @@
 #include "Src/System/GamePause.h"
 
 #include "Src/Sound/SoundManager.h"
+#include "Src/Debug/MenuSmokeTest.h"
 #include "Game.h"
 #include "../System/GraphicSetting/Src/GraphicsSetting.h"
 
@@ -64,6 +65,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 {
 	// ★アセット読み込み・セーブより前に作業フォルダを確定させる。
 	FixWorkingDirectoryToAssetsRoot();
+
+	/* タイトルメニュー入力の自動検証。結果は menu_smoke_result.txt。*/
+	if (lpCmdLine != nullptr && wcsstr(lpCmdLine, L"-menuSmokeTest") != nullptr)
+	{
+		nsApp::nsDebug::IsMenuSmokeTest() = true;
+		nsApp::nsDebug::BeginMenuSmokeLog();
+	}
 
 	// 拡張分。
 	// グラフィックスの設定をロードする。
