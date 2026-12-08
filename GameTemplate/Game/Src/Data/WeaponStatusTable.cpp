@@ -117,7 +117,7 @@ namespace
 	const WeaponDefault WEAPON_DEFAULT_TABLE[] =
 	{
 		/*  名前              モデル                                              区分   挙動   間隔    弾  予備  装填  威力 粒 貫通 1発ずつ 長さ   跳ね    腰      ADS     倍率  2丁  2丁揃えた変化先 */
-		{ "Handgun",      "Assets/modelData/gun/subWeapon/m1911.tkm",      nsApp::nsWeapon::EnWeaponSlot::Sub,  nsApp::nsWeapon::EnFireMode::Semi,  0.25f, 15,   0, 2.2f, 18,  1,  0, false, 22.0f, 0.030f, 0.035f, 0.004f, 0.80f, false, nsApp::nsWeapon::EnWeaponType::DualHandgun },
+		{ "Handgun",      "Assets/modelData/gun/subWeapon/m1911.tkm",      nsApp::nsWeapon::EnWeaponSlot::Sub,  nsApp::nsWeapon::EnFireMode::Semi,  0.25f, 15,   0, 2.2f, 18,  1,  0, false, 22.0f, 0.030f, 0.035f, 0.004f, 0.80f, false, enNoDualType_ },
 		{ "Magnum",       "Assets/modelData/gun/subWeapon/mp r8.tkm",      nsApp::nsWeapon::EnWeaponSlot::Sub,  nsApp::nsWeapon::EnFireMode::Semi,  0.40f,  8,   0, 2.6f, 40,  1,  1, false, 26.0f, 0.060f, 0.030f, 0.003f, 0.75f, false, enNoDualType_ },
 		{ "SMG",          "Assets/modelData/gun/subWeapon/tec-9.tkm",      nsApp::nsWeapon::EnWeaponSlot::Main, nsApp::nsWeapon::EnFireMode::Auto,  0.06f, 50, 325, 2.2f, 12,  1,  0, false, 40.0f, 0.008f, 0.060f, 0.012f, 0.80f, false, enNoDualType_ },
 		{ "PumpShotgun",  "Assets/modelData/gun/mainWeapon/HAMR.tkm",      nsApp::nsWeapon::EnWeaponSlot::Main, nsApp::nsWeapon::EnFireMode::Semi,  0.90f,  8,  56, 0.55f, 15, 10,  0, true,  95.0f, 0.070f, 0.090f, 0.070f, 0.90f, false, enNoDualType_ },
@@ -125,7 +125,7 @@ namespace
 		{ "AK47",         "Assets/modelData/gun/mainWeapon/AK-47.tkm",     nsApp::nsWeapon::EnWeaponSlot::Main, nsApp::nsWeapon::EnFireMode::Auto,  0.14f, 40, 180, 3.0f, 35,  1,  0, false, 87.0f, 0.022f, 0.065f, 0.012f, 0.70f, false, enNoDualType_ },
 		{ "CombatRifle",  "Assets/modelData/gun/mainWeapon/SCAR.tkm",      nsApp::nsWeapon::EnWeaponSlot::Main, nsApp::nsWeapon::EnFireMode::Burst, 0.30f, 60, 180, 2.8f, 26,  1,  0, false, 78.0f, 0.012f, 0.040f, 0.006f, 0.70f, false, enNoDualType_ },
 		{ "HuntingRifle", "Assets/modelData/gun/mainWeapon/L86A2.tkm",     nsApp::nsWeapon::EnWeaponSlot::Main, nsApp::nsWeapon::EnFireMode::Semi,  0.25f, 15, 150, 3.2f, 55,  1, 99, false, 95.0f, 0.050f, 0.045f, 0.001f, 0.35f, false, enNoDualType_ },
-		{ "DualHandgun",  "Assets/modelData/gun/subWeapon/m1911.tkm",      nsApp::nsWeapon::EnWeaponSlot::Sub,  nsApp::nsWeapon::EnFireMode::Semi,  0.14f, 30,   0, 3.0f, 18,  1,  0, false, 22.0f, 0.028f, 0.050f, 0.010f, 0.90f, true,  enNoDualType_ },
+		{ "Valpurgis",    "Assets/modelData/gun/subWeapon/m1911.tkm",      nsApp::nsWeapon::EnWeaponSlot::Main, nsApp::nsWeapon::EnFireMode::Burst, 0.22f, 40, 150, 3.0f, 52,  1,  0, false, 22.0f, 0.028f, 0.050f, 0.010f, 0.90f, true,  enNoDualType_ },
 	};
 
 	/* 表の行数がEnWeaponType::Numと一致しているかをコンパイル時に検査する。*/
@@ -159,6 +159,8 @@ namespace
 		"VIEW_HOLD_DEFAULT_TABLE の行数と EnWeaponType::Num が一致していません。");
 
 	/* 全武器共通の既定値(武器ごとの差はJSONで付ける)。*/
+	const int iDefaultDualBurstCount_ = 2; //! 設定がないときの二丁拳銃の点射数。
+	const float fDefaultDualBurstInterval_ = 0.06f; //! 設定がないときの右から左までの発射間隔（秒）。
 	const int iDefaultBurstCount_ = 3;				//! 点射の発数。
 	const float fDefaultBurstInterval_ = 0.07f;		//! 点射の中の間隔(秒)。
 	const float fDefaultDeployTime_ = 0.5f;			//! 持ち替え時間(秒)。
@@ -232,9 +234,10 @@ namespace
 		stStatus.bIsDualWield_ = stDefault.bIsDualWield_;
 		stStatus.enDualType_ = stDefault.enDualType_;
 
+		stStatus.iBurstCount_ = stDefault.bIsDualWield_ ? iDefaultDualBurstCount_ : iDefaultBurstCount_;
+		stStatus.fBurstInterval_ = stDefault.bIsDualWield_ ? fDefaultDualBurstInterval_ : fDefaultBurstInterval_;
+
 		/* 全武器共通の値。*/
-		stStatus.iBurstCount_ = iDefaultBurstCount_;
-		stStatus.fBurstInterval_ = fDefaultBurstInterval_;
 		stStatus.fDeployTime_ = fDefaultDeployTime_;
 		stStatus.fModelScale_ = fDefaultModelScale_;
 		stStatus.fViewModelForward_ = fDefaultViewModelForward_;

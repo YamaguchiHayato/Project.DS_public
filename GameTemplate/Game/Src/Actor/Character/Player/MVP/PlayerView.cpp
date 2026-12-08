@@ -284,8 +284,20 @@ namespace nsApp
 			const nsWeapon::Weapon* pWeapon = pPlayer_->GetWeaponInventory().GetCurrentWeapon();
 			const bool bIsDual = pWeapon != nullptr && pWeapon->IsDualWield();
 
-			/* 銃口から立ちのぼる瘴気のもや(二丁拳銃のときだけ)。*/
-			UpdateCursedSmoke(bIsDual, fTransform);
+			const auto& valpurgis = pPlayer_->GetValpurgis(); // 武器モデルの発光に使う解放の状態。
+			const bool bAwakened = bIsDual && valpurgis.IsAwakened(); // 解放中の銃に強い発光を適用するか。
+			/* 解放中は光と銃口のもやを強め、満タン時は縁を金色に変える。 */
+			UpdateCursedSmoke(bIsDual, bAwakened ? (std::max)(fTransform, 0.65f) : fTransform);
+			if (bIsDual && (bAwakened || valpurgis.IsAwakeningReady()))
+			{
+				const float pulse = 0.85f + 0.15f * sinf(fDualGlowTime_ * DUAL_AURA_PULSE_SPEED); // 発光強度を時間で揺らす係数。
+				const float strength = (bAwakened ? 1.9f : 0.95f) * pulse; // 解放の有無と明滅を反映した発光強度。
+				const Vector3 color = bAwakened ? Vector3(0.75f, 0.42f, 1.0f) : Vector3(1.0f, 0.7f, 0.3f); // 解放中は紫、発動可能時は金色の発光色。
+				stRightModel.SetRimLight(strength, DUAL_AURA_POWER, color);
+				if (bDualWeaponModelLoaded_)
+					dualWeaponModel_.SetRimLight(strength, DUAL_AURA_POWER, color);
+				return;
+			}
 
 			if (fTransform > 0.0f)
 			{

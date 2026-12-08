@@ -14,6 +14,7 @@ namespace nsApp
 			InvertX,	//! 左右反転。0 通常 / 1 反転。
 			Fov,		//! 視野角。度。
 			ShakeScale, //! カメラの揺れ。0 で無し、100 で標準。
+			SlideFov,	//! スライド中に視野角を広げる。
 			Count
 		};
 

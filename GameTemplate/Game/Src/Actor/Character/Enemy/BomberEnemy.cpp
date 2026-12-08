@@ -17,6 +17,13 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		Vector3 BomberEnemy::GetFacingDirection() const
+		{
+			Vector3 forward = Vector3::AxisZ; // 姿勢を適用する前のモデルの前方軸。
+			qLook_.Apply(forward);
+			return forward;
+		}
+
 #define TYPE_BOMBER CharacterModelType::Bomber
 
 
@@ -94,8 +101,8 @@ namespace nsApp
 			if (bPoolInactive_)
 				return;
 
-			/* ポーズ中は動かさない。*/
-			if (nsSystem::IsGamePaused())
+			/* ポーズ中や、弾が命中して一瞬止まっている間は動かさない。*/
+			if (nsSystem::IsGamePaused() || IsHitStopped(g_gameTime->GetFrameDeltaTime()))
 				return;
 
 			/* 死亡以外は攻撃タイマーを進める。*/
@@ -291,7 +298,8 @@ namespace nsApp
 				return;
 
 			/* 爆発半径外ならダメージを出さない。*/
-			if (GetDistanceToTarget() > stStatus_.fExplodeRange_)
+			const float fBlastRange = stStatus_.fExplodeRange_; // 爆風ダメージが届く半径。
+			if (GetDistanceToTarget() > fBlastRange && !pTarget_->IsDodgingAttackInRange(vPosition_, fBlastRange))
 				return;
 
 			/* 範囲内の対象へダメージを出す。*/
@@ -507,7 +515,9 @@ namespace nsApp
 				return;
 
 			/* 経過時間を更新する。*/
-			fDeathFadeTimer_ += g_gameTime->GetFrameDeltaTime();
+			const float dt = g_gameTime->GetFrameDeltaTime(); // 今回の死亡演出に使う経過時間（秒）。
+			UpdateDeathKnockback(stMovement_, vPosition_, dt);
+			fDeathFadeTimer_ += dt;
 
 			/* 1 → 0 へ線形補完する。*/
 			fModelAlpha_ = CalcDeathFadeAlpha(fDeathFadeTimer_);
@@ -552,6 +562,7 @@ namespace nsApp
 
 			/* HP を満タンに戻す。*/
 			stCharacterStatus_.stHp_.iCurrentHP_ = stCharacterStatus_.stHp_.iMaxHP_;
+			ResetCombatState();
 
 			/* 表示と死亡演出用の値を復帰させる。*/
 			fModelAlpha_ = 1.0f;

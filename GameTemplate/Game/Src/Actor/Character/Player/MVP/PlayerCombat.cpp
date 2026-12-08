@@ -14,7 +14,9 @@ namespace nsApp
 				return;
 
 			/* インタラクト: 足元に落ちている物資を拾う。*/
-			if (pPlayer_->GetIntent().bUseTrigger_)
+			const Valpurgis& valpurgis = pPlayer_->GetValpurgis(); // 物資の使用を制限する移動アクションの状態。
+			const bool bCanUseItem = !valpurgis.SlidThisFrame() && !valpurgis.IsDodging(); // 移動アクション中に物資の使用を抑止する。
+			if (pPlayer_->GetIntent().bUseTrigger_ && bCanUseItem)
 				pPlayer_->PickUpItem();
 
 			/* ライトのON/OFF切り替え。*/

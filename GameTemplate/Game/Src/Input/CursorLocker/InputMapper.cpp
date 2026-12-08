@@ -6,6 +6,7 @@
 #include "Src/Input/Trigger/ToggleTrigger.h"
 #include "Src/Input/PadConfigStore.h"
 #include "Src/Input/InputGuideText.h"
+#include <algorithm>
 
 
 namespace nsApp
@@ -90,6 +91,8 @@ namespace nsApp
 
 		void InputMapper::Update(float deltaTime)
 		{
+			consumedPadChord_ = {};
+
 			/* 生デバイスを先に更新する。*/
 			keyboard_.Update();
 			mouse_.Update();
@@ -134,6 +137,38 @@ namespace nsApp
 
 			/* 移動・視点軸を合成する。*/
 			RebuildAxes();
+		}
+
+
+		void InputMapper::ConsumePadChord(EnAction action)
+		{
+			if (activeContext_ == nullptr || !IsActionActive(action))
+				return;
+
+			const ActionMapping* chordAction = activeContext_->Find(action); // 組み合わせ入力を探す対象のマッピング。
+			if (chordAction == nullptr)
+				return;
+
+			for (const auto& chord : chordAction->bindings_)
+			{
+				if (chord.kind != EnPhysicalKind::PadChord || !IsPhysicalPress(chord))
+					continue;
+
+				/* Trigger には生の押下を渡し終えたので、片方を離しただけでは押下エッジを作らない。 */
+				consumedPadChord_ = chord;
+				for (const auto& mapping : activeContext_->GetMappings())
+				{
+					const int index = static_cast<int>(mapping.action_); // マッピングに対応する入力状態配列の添字。
+					if (index < 0 || index >= ACTION_COUNT || mapping.action_ == action || !actionActive_[index])
+						continue;
+
+					const auto isConsumed = [this](const PhysicalBinding& binding) { return IsConsumedPadButton(binding); }; // 組み合わせに使用中のボタンかを判定する。
+					const bool usesChordButton = std::any_of(mapping.bindings_.begin(), mapping.bindings_.end(), isConsumed); // 単体操作が組み合わせと入力を共有しているか。
+					if (usesChordButton && !IsMappingPressed(mapping))
+						actionActive_[index] = false;
+				}
+				return;
+			}
 		}
 
 
@@ -204,6 +239,13 @@ namespace nsApp
 		}
 
 
+		bool InputMapper::IsActionHeld(EnAction action) const
+		{
+			const ActionMapping* mapping = activeContext_ != nullptr ? activeContext_->Find(action) : nullptr; // 長押し状態を調べる操作のマッピング。
+			return mapping != nullptr && IsMappingPressed(*mapping);
+		}
+
+
 		Vector2 InputMapper::GetMoveAxis() const
 		{
 			/* 左スティック＋キーボードの移動軸。X=左右(右+) Y=前後(前+)。おおむね -1〜1。*/
@@ -227,6 +269,8 @@ namespace nsApp
 
 		void InputMapper::RebuildTriggers()
 		{
+			consumedPadChord_ = {};
+
 			/* まず全 Trigger を破棄する。*/
 			for (int i = 0; i < ACTION_COUNT; ++i)
 			{
@@ -270,6 +314,9 @@ namespace nsApp
 
 		bool InputMapper::IsPhysicalPress(const PhysicalBinding& binding) const
 		{
+			if (binding.kind == EnPhysicalKind::PadChord)
+				return gamePad_.IsPressed(binding.modifierCode) && gamePad_.IsPressed(binding.code);
+
 			/* EnPhysicalKind の順と一致させること。*/
 			const int kindIndex = static_cast<int>(binding.kind);
 			const int kindCount = static_cast<int>(sizeof(PHYSICAL_KIND_TO_DEVICE)/ sizeof(PHYSICAL_KIND_TO_DEVICE[0]));
@@ -296,13 +343,21 @@ namespace nsApp
 		}
 
 
+		bool InputMapper::IsConsumedPadButton(const PhysicalBinding& binding) const
+		{
+			const bool bHasChord = consumedPadChord_.kind == EnPhysicalKind::PadChord; // 組み合わせ入力を消費中か。
+			const bool bMatches = binding.code == consumedPadChord_.code || binding.code == consumedPadChord_.modifierCode; // 構成ボタンのどちらかに一致するか。
+			return bHasChord && binding.kind == EnPhysicalKind::PadButton && bMatches;
+		}
+
+
 		bool InputMapper::IsMappingPressed(const ActionMapping& mapping) const
 		{
 			/* 割り当てに書かれた bindings のいずれかが押されているか。*/
 			for (const PhysicalBinding& binding : mapping.bindings_)
 			{
 				/* 1つでも押されていれば true を返す。*/
-				if (IsPhysicalPress(binding))
+				if (!IsConsumedPadButton(binding) && IsPhysicalPress(binding))
 					return true;
 			}
 

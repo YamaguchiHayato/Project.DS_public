@@ -24,14 +24,22 @@ namespace nsApp
 			workAimDir_ = pPlayer->GetLookDirection();
 
 			/* 武器を持っていなければ撃てない。*/
-			if (pPlayer->GetWeaponInventory().GetCurrentWeapon() == nullptr)
+			auto& inventory = pPlayer->GetWeaponInventory(); // 現在の武器の確認と発射に使う所持武器。
+			auto* pWeapon = inventory.GetCurrentWeapon(); // 射撃入力を受け付ける武器。
+			if (pWeapon == nullptr)
 				return;
 
-			/* 射撃したいかを取得する。フルオートならボタン押しっぱなし、セミオートならトリガーを引いた瞬間だけ。*/
-			workWantFire_ = pPlayer->GetWeaponInventory().GetCurrentWeapon()->IsFullAuto()? pPlayer->GetIntent().bFirePress_ : pPlayer->GetIntent().bFireTrigger_;
+			/* スライド中は空撃ちによる自動リロードも始めない。*/
+			if (pPlayer->GetValpurgis().SlidThisFrame() && !pWeapon->HasAmmoToFire())
+				return;
+
+			/* フルオートとヴァルプルギスは、射撃ボタンを押している間だけ次の射撃を始める。*/
+			const auto& intent = pPlayer->GetIntent(); // 単押しと長押しを判別するフレーム入力。
+			const bool bFireWhileHeld = pWeapon->IsFullAuto() || pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun; // 長押し中に次の射撃を始められる武器か。
+			workWantFire_ = bFireWhileHeld ? intent.bFirePress_ : intent.bFireTrigger_;
 
 			/* バースト射撃中ならボタンを離しても撃ち続ける。*/
-			if (pPlayer->GetWeaponInventory().GetCurrentWeapon()->IsBurstPending())
+			if (pWeapon->IsBurstPending())
 				workWantFire_ = true;
 
 			/* 射撃したいけど弾が無い場合はリロードする。*/
@@ -43,7 +51,7 @@ namespace nsApp
 			 * 二丁持ちは撃つたびに左右が入れ替わるので、横へずらす向きもそれに合わせる。
 			 * 1丁の銃は常に右のまま。
 			 */
-			workMuzzleSideSign_ = pPlayer->GetWeaponInventory().GetCurrentWeapon()->IsNextMuzzleLeft() ? -1.0f : 1.0f;
+			workMuzzleSideSign_ = pWeapon->IsNextMuzzleLeft() ? -1.0f : 1.0f;
 
 			/* 銃口の位置を計算する。目の位置から左右にずらして、照準方向に前方へずらす。さらに下にずらす。*/
 			workEyePos_ = pPlayer->GetEyePosition();
@@ -60,23 +68,25 @@ namespace nsApp
 			pPlayer->GetViewMuzzlePosition(workMuzzleSideSign_ < 0.0f ? 1 : 0, workMuzzlePos_);
 
 			/* 射撃する。弾が無ければ撃てない。*/
-			if (!pPlayer->GetWeaponInventory().Fire(workMuzzlePos_, workAimDir_))
+			if (!inventory.Fire(workMuzzlePos_, workAimDir_))
 				return;
 
 			/* 射撃の反動を加える。*/
-			pPlayer->ApplyFireRecoil(pPlayer->GetWeaponInventory().GetCurrentWeapon());
-			pPlayer->AddSpreadShot(pPlayer->GetWeaponInventory().GetCurrentWeapon()->GetSpreadPerShot());
+			pPlayer->ApplyFireRecoil(pWeapon);
+			const bool bValpurgis = pWeapon->GetType() == nsWeapon::EnWeaponType::DualHandgun; // 集中射撃の補正対象か。
+			const float fSpreadScale = bValpurgis ? pPlayer->GetValpurgis().GetFireSpreadScale() : 1.0f; // 1発で増える拡散の倍率。
+			pPlayer->AddSpreadShot(pWeapon->GetSpreadPerShot() * fSpreadScale);
 
 			/* 拡散が最大値を超えないようにする。*/
-			if (pPlayer->GetSpreadShot() > pPlayer->GetWeaponInventory().GetCurrentWeapon()->GetMaxSpreadShot())
-				pPlayer->SetSpreadShot(pPlayer->GetWeaponInventory().GetCurrentWeapon()->GetMaxSpreadShot());
+			if (pPlayer->GetSpreadShot() > pWeapon->GetMaxSpreadShot())
+				pPlayer->SetSpreadShot(pWeapon->GetMaxSpreadShot());
 
 			/* 射撃イベントを発行する。*/
 			pPlayer->PublishGameEvent(nsEvent::EnGameEvent::WeaponFired, workMuzzlePos_, workAimDir_);
 
 			/* 弾を撃つ。散弾は複数回呼ぶ。*/
-			for (workPelletIndex_ = 0; workPelletIndex_ < pPlayer->GetWeaponInventory().GetCurrentWeapon()->GetPelletCount(); workPelletIndex_++)
-				pPlayer->FireHitScan(pPlayer->GetWeaponInventory().GetCurrentWeapon(), workEyePos_, workMuzzlePos_, workAimDir_);
+			for (workPelletIndex_ = 0; workPelletIndex_ < pWeapon->GetPelletCount(); workPelletIndex_++)
+				pPlayer->FireHitScan(pWeapon, workEyePos_, workMuzzlePos_, workAimDir_);
 		}
 	}
 }

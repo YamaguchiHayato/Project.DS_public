@@ -107,6 +107,8 @@ namespace nsK2EngineLow {
 		// === ステージ照明（背景・床・ビーム）描画登録 ===
 		// PMX描画の直後・ペンライトの前・ブルーム前に描画される（光がブルームでにじむ）。nullptrで無効。
 		void SetStageLightObject(StageLightRender* p) { m_stageLight = p; }
+		//! 3Dシーンへ重ねる霧の描画元と画面合成の強さを設定する。
+		void SetAtmosphere(StageLightRender* fog, float intensity);
 
 		// メインレンダリングターゲットを取得（PSO作成などに使用）
 		RenderTarget& GetMainRenderTarget() {
@@ -125,10 +127,7 @@ namespace nsK2EngineLow {
 		}
 
 		// 3D画面の明るさを設定する。UIと文字には掛からない。
-		void SetSceneBrightness(float brightness)
-		{
-			m_mainSprite.SetMulColor({ brightness, brightness, brightness, 1.0f });
-		}
+		void SetSceneBrightness(float brightness);
 
 	private:
 		void InitMainRenderTarget();
@@ -144,7 +143,7 @@ namespace nsK2EngineLow {
 		// PMX描画処理
 		void PMXModelDraw(RenderContext& rc);
 		// ステージ照明の描画処理（メインRTと速度RTへ描く）
-		void StageLightDraw(RenderContext& rc);
+		void StageLightDraw(RenderContext& rc, StageLightRender& stageLight);
 		
 		Light m_light;
 		LightingManager m_lightingManager;
@@ -154,6 +153,9 @@ namespace nsK2EngineLow {
 		RenderTarget m_mainRenderingTarget;
 		RenderTarget m_2DRenderTarget;
 		Sprite m_mainSprite;
+		StageLightRender* m_atmosphereFog = nullptr; //! 雰囲気用の霧の描画元（非所有）。
+		float m_atmosphereIntensity = 0.0f; //! 画面合成に使う雰囲気エフェクトの強さ。
+		float m_sceneBrightness = 1.0f; //! 3Dシーンの合成時に掛ける明るさ倍率。
 		Sprite m_2DSprite;
 		Sprite m_copyToframeBufferSprite;
 			

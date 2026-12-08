@@ -8,7 +8,7 @@ namespace nsApp
 {
 	namespace nsActor
 	{
-		void LocalPlayerController::PollIntent(PlayerIntent& stOut)
+		void LocalPlayerController::PollIntent(PlayerIntent& stOut, bool bAllowAds, bool bAllowCrouch)
 		{
 			/* ポーズ状態に合わせて Context / カーソルを切り替える。*/
 			SyncPauseContext();
@@ -20,7 +20,7 @@ namespace nsApp
 			FillMove(stOut);
 			FillLook(stOut, setting);
 			FillCombat(stOut);
-			FillStance(stOut, setting.GetControl());
+			FillStance(stOut, setting.GetControl(), bAllowAds, bAllowCrouch);
 
 			/* 蘇生ホールドは別系統。現状は未接続のため false 固定。*/
 			stOut.bUseHold_ = false;
@@ -86,6 +86,7 @@ namespace nsApp
 			/* Pressed 系は IsActionActive がそのままエッジ相当。*/
 			stOut.bReloadTrigger_ = mapper.IsActionActive(nsInput::EnAction::Reload);
 			stOut.bUseTrigger_ = mapper.IsActionActive(nsInput::EnAction::Interact);
+			stOut.bUseHeld_ = mapper.IsActionHeld(nsInput::EnAction::Interact);
 			stOut.bMainWeaponTrigger_ = mapper.IsActionActive(nsInput::EnAction::MainWeapon);
 			stOut.bSubWeaponTrigger_ = mapper.IsActionActive(nsInput::EnAction::SubWeapon);
 			stOut.bLightTrigger_ = mapper.IsActionActive(nsInput::EnAction::Light);
@@ -106,10 +107,13 @@ namespace nsApp
 			stOut.bThrowTrigger_ = mapper.IsActionActive(nsInput::EnAction::Throw);
 			stOut.bQuickItemTrigger_ = mapper.IsActionActive(nsInput::EnAction::QuickItem);
 			stOut.bShoveTrigger_ = mapper.IsActionActive(nsInput::EnAction::Shove);
+			stOut.bSlideTrigger_ = mapper.IsActionActive(nsInput::EnAction::Slide);
+			stOut.bJustDodgeTrigger_ = mapper.IsActionActive(nsInput::EnAction::JustDodge);
+			stOut.bAwakeningTrigger_ = mapper.IsActionActive(nsInput::EnAction::Awakening);
 		}
 
 
-		void LocalPlayerController::FillStance(PlayerIntent& stOut, const nsData::ControlSetting& control)
+		void LocalPlayerController::FillStance(PlayerIntent& stOut, const nsData::ControlSetting& control, bool bAllowAds, bool bAllowCrouch)
 		{
 			/* Mapper のインスタンスを取得する。*/
 			nsInput::InputMapper& mapper = Mapper();
@@ -122,10 +126,16 @@ namespace nsApp
 			/* しゃがみ。同様。*/
 			const bool crouchPress = mapper.IsActionActive(nsInput::EnAction::Crouch);
 			const bool crouchTrigger = MakeEdge(crouchPress, wasCrouchPress_);
-			ResolveHoldOrToggle(control.IsON(nsData::ControlItem::CrouchToggle), crouchPress, crouchTrigger, bCrouchToggleOn_, stOut.bCrouchPress_);
+			if (bAllowCrouch)
+				ResolveHoldOrToggle(control.IsON(nsData::ControlItem::CrouchToggle), crouchPress, crouchTrigger, bCrouchToggleOn_, stOut.bCrouchPress_);
+			else
+			{
+				bCrouchToggleOn_ = false;
+				stOut.bCrouchPress_ = false;
+			}
 
 			/* 覗き込みは常に押している間。*/
-			stOut.bAdsPress_ = mapper.IsActionActive(nsInput::EnAction::Ads);
+			stOut.bAdsPress_ = bAllowAds && mapper.IsActionActive(nsInput::EnAction::Ads);
 
 			/* 覗き込み開始でダッシュ解除（切り替えダッシュ対策）。*/
 			if (stOut.bAdsPress_)

@@ -77,6 +77,10 @@ namespace nsApp
 		 */
 		struct HealthRuleStatus
 		{
+			/* 難易度別の被ダメージ倍率。NORMAL は1倍。 */
+			float fEasyDamageScale_ = 0.75f; //! Easyの被ダメージ倍率。
+			float fHardDamageScale_ = 1.25f; //! Hardの被ダメージ倍率。
+			float fNightmareDamageScale_ = 1.5f; //! Nightmareの被ダメージ倍率。
 			/* 一時体力。*/
 			float	fTempHPDecayRate_ = 0.5f;		//! 一時体力が1秒あたりに減る量。
 			/* メディキット。*/

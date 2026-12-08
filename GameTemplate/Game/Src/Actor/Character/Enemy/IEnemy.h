@@ -2,15 +2,17 @@
 #include "Src/Actor/Character/ICharacter.h"
 #include "Src/Actor/Character/Enemy/Transition/EnEnemyState.h"
 #include "Src/StateMachine/StateMachine.h"
+#include <algorithm>
 
 namespace nsApp
 {
+	class CharacterMovement;
 	namespace nsActor
 	{
 		/**
 		 * @file   IEnemy.h
 		 * @brief  敵が State / Transition に見せる共通の口。
-		 * @details 具体種の差はここに出さない。メンバデータは持たない。
+		 * @details 具体種の差はここに出さない。
 		 * @author Yamaguchi Hayato
 		 * @date   2026/08/26
 		 */
@@ -216,6 +218,43 @@ namespace nsApp
 			 * @param vPosition 設定する位置。
 			 */
 			virtual void SetPosition(const Vector3& vPosition) = 0;
+			//! 正面を向くワールド空間の方向ベクトルを返す。
+			virtual Vector3 GetFacingDirection() const = 0;
+
+			//! 撃破時にスライド残数を全回復する特殊敵かを返す。
+			virtual bool IsSpecialEnemy() const { return false; }
+
+			//! 被弾時に指定秒数だけこの敵の更新を止める。
+			void StartHitStop(float duration) { hitStop_ = (std::max)(hitStop_, duration); }
+
+			//! 着弾方向と飛距離を設定し、ヒットストップを解除する。
+			void StartDeathKnockback(const Vector3& shotDirection, float distance);
+
+			//! 指定時間内にこの敵から吸収できる残りHPを返し、消費する。
+			float LimitLifeSteal(float amount, float cap, double now, float window);
+
+		protected:
+			//! 現在の死亡演出が吹き飛び付きかを返す。
+			bool HasDeathKnockback() const { return deathKnockbackOffset_.Length() > 0.0f; }
+
+			//! 吹き飛びの経過に応じたモデルの傾きを返す。
+			Quaternion GetDeathKnockbackTilt() const;
+
+			//! 減速しながら吹き飛び位置を更新する。
+			void UpdateDeathKnockback(CharacterMovement& movement, Vector3& position, float dt);
+
+			//! ヒットストップの残り時間を進め、このフレームの停止を判定する。
+			bool IsHitStopped(float dt);
+
+			//! プールから再利用する個体の吸収と被弾の状態を初期化する。
+			void ResetCombatState();
+
+		private:
+			float hitStop_ = 0.0f; //! 被弾で敵の更新を止める残り時間（秒）。
+			Vector3 deathKnockbackOffset_ = Vector3::Zero; //! 遮蔽物がなければ吹き飛ぶ水平変位（cm）。
+			float deathKnockbackRemaining_ = 0.0f; //! 死亡時の吹き飛び移動の残り時間（秒）。
+			double lifeStealWindowEnd_ = 0.0; //! この敵のHP吸収制限が解除される時刻（秒）。
+			float lifeStealUsed_ = 0.0f; //! 現在の吸収制限期間に消費したHP量。
 		};
 	}
 }

@@ -14,6 +14,7 @@ namespace
 		{ "invertX",	0.0f,	1.0f,	1.0f,	0.0f },
 		{ "fov",		50.0f,	110.0f,	5.0f,	60.0f },
 		{ "shakeScale",	0.0f,	1.0f,	0.05f,	1.0f },	//! ShakeScale。初期100%。
+		{ "slideFov",	0.0f,	1.0f,	1.0f,	1.0f },
 	};
 
 	/* 列挙と表の行数がずれたらビルドエラーにする。 */

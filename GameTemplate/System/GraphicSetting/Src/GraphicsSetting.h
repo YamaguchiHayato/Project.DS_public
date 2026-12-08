@@ -9,6 +9,9 @@ namespace nsApp
 {
 	namespace nsData
 	{
+		//! プレイ開始時に選択する難易度。
+		enum class Difficulty : int { Easy, Normal, Hard, Nightmare };
+
 		/**
 		 * @brief 設定のカテゴリ。設定画面の行が、どのカテゴリの値かを指すのに使う。
 		 */
@@ -18,6 +21,7 @@ namespace nsApp
 			Control,	//! 操作。
 			Video,		//! グラフィックス。
 			Sound,		//! サウンド。
+			Gameplay,	//! ゲーム開始前の設定。
 			Count
 		};
 
@@ -57,6 +61,15 @@ namespace nsApp
 			 * @return 保存結果。
 			 */
 			bool Save();
+
+			//! 選択中の難易度を返す。
+			Difficulty GetDifficulty() const { return difficulty_; }
+			//! 現在の難易度でヴァルプルギスの正規取得と装備が許可されるかを返す。
+			bool IsValpurgisAllowed() const { return difficulty_ >= Difficulty::Nightmare; }
+			//! レリックによるヴァルプルギスの解禁を記録済みかを返す。
+			bool IsValpurgisUnlocked() const { return valpurgisUnlocked_; }
+			//! ヴァルプルギスの解禁状態を記録し、設定に保存する。
+			bool UnlockValpurgis();
 
 			/**
 			 * @brief 画角を設定する。
@@ -229,6 +242,8 @@ namespace nsApp
 			CameraSetting camera_; //! カメラの設定を管理。
 			ControlSetting control_; //! 操作の設定を管理。
 			VideoSetting video_; //! グラフィックスの設定を管理。
+			Difficulty difficulty_ = Difficulty::Normal; //! 選択中のゲーム難易度。
+			bool valpurgisUnlocked_ = false; //! 設定に保存するヴァルプルギスの解禁状態。
 			SoundSetting sound_; //! サウンドの設定を管理。
 		};
 	}

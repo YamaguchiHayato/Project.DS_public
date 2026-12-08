@@ -40,10 +40,13 @@ namespace nsApp
 			stModel_.SetRotation(qRotation);
 
 			/* 太さは細く、長さ方向(Z)は区間の長さぶん伸ばして1本の線にする。*/
-			stModel_.SetScale(Vector3(fTracerThickness_, fTracerThickness_, fLength));
+			const float thickness = bAwakened_ ? fTracerThickness_ * 1.6f : fTracerThickness_; // 解放中の強調を反映した弾道の太さ。
+			stModel_.SetScale(Vector3(thickness, thickness, fLength));
+			if (bAwakened_)
+				stModel_.SetRimLight(1.9f, 1.6f, Vector3(0.68f, 0.32f, 1.0f));
 			stModel_.Update();
 
-			fLifeTimer_ = fTracerLifeTime_;
+			fLifeTimer_ = bAwakened_ ? 0.075f : fTracerLifeTime_;
 			return true;
 		}
 
@@ -67,10 +70,11 @@ namespace nsApp
 		}
 
 
-		void Tracer::Setup(const Vector3& vStart, const Vector3& vEnd)
+		void Tracer::Setup(const Vector3& vStart, const Vector3& vEnd, bool bAwakened)
 		{
 			vStart_ = vStart;
 			vEnd_ = vEnd;
+			bAwakened_ = bAwakened;
 		}
 	}
 }

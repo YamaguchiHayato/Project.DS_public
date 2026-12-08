@@ -30,3 +30,16 @@ float4 PSMain( PSInput In ) : SV_Target0
 {
 	return colorTexture.Sample(Sampler, In.uv) * mulColor;
 }
+
+// 3Dシーンに明るさ、彩度低下、周縁減光を反映する。
+float4 PSWorldComposite(PSInput input) : SV_Target0
+{
+	float4 color = colorTexture.Sample(Sampler, input.uv); // エフェクトを加える前の3Dシーンの色。
+	float intensity = saturate(mulColor.a); // 周縁減光と彩度低下を適用する強さ。
+	float luminance = dot(color.rgb, float3(0.2126, 0.7152, 0.0722)); // 彩度を落とすときに使う変換先の輝度。
+	color.rgb = lerp(color.rgb, luminance.xxx, 0.7 * intensity);
+	float2 fromCenter = input.uv * 2.0 - 1.0; // 画面中心を原点としたUV座標。
+	float vignette = smoothstep(0.28, 1.40, dot(fromCenter, fromCenter)); // 画面周縁ほど暗くするための係数。
+	color.rgb *= mulColor.rgb * (1.0 - vignette * intensity * 0.72);
+	return color;
+}

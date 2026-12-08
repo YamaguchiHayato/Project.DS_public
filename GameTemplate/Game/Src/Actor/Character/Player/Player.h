@@ -7,6 +7,7 @@
 #include "Src/Actor/Character/Player/Transition/PlayerTransition.h"
 
 #include "IPlayerController.h"
+#include "Valpurgis.h"
 #include "WeaponInventory.h"
 #include "Src/Event/GameEvent.h"
 #include "Src/Data/PlayerStatusTable.h"
@@ -87,6 +88,16 @@ namespace nsApp
 			 * @param iDamage ダメージ量。
 			 */
 			virtual void ApplyDamage(int iDamage) override;
+			//! 地面の毒など、ジャスト回避の対象外となるダメージを適用する。
+			void ApplyHazardDamage(int iDamage) override;
+			//! ヴァルプルギス装備中の回避開始地点が攻撃範囲内かを返す。
+			bool IsDodgingAttackInRange(const Vector3& origin, float radius) const override;
+			//! ヴァルプルギスを現在構えているかを返す。
+			bool IsValpurgisEquipped() const;
+			//! 操作や戦闘処理に使うヴァルプルギスの状態を返す。
+			Valpurgis& GetValpurgis() { return stValpurgis_; }
+			//! 表示や判定から読み取るヴァルプルギスの状態を返す。
+			const Valpurgis& GetValpurgis() const { return stValpurgis_; }
 
 
 			/* セッター。*/
@@ -862,10 +873,7 @@ namespace nsApp
 			 * @brief 足を引きずっている(合計HPが少なくて遅い)か。アドレナリン中は引きずらない。
 			 * @return 引きずっていれば true。
 			 */
-			bool IsLimping() const
-			{
-				return !IsAdrenalineActive() && (GetTotalHP() < stPlayerStatus_.stHealthRule_.iLimpHP_);
-			}
+			bool IsLimping() const;
 	
 			/**
 			 * @brief 移動中か。
@@ -1179,10 +1187,7 @@ namespace nsApp
 			 * @param iMaxCount     拾う最大数(1＝手前の1体だけ)。
 			 * @param vecOutHits    手前から順に並べた命中の一覧を受け取る。
 			 */
-			inline void FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, int iMaxCount, std::vector<HitEnemy>& vecOutHits)
-			{
-				systems_.GetCalc().FindHitEnemies(vRayStart, vRayDirection, iMaxCount, vecOutHits);
-			}
+			void FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, int iMaxCount, std::vector<HitEnemy>& vecOutHits);
 	
 			/**
 			 * @brief 弾1粒ぶんの弾道を飛ばし、当たった敵にダメージを与えてトレーサーを出す。
@@ -1281,14 +1286,12 @@ namespace nsApp
 			}
 	
 			/**
-			 * @brief 武器を拾ったときに、現在装備中の武器と入れ替える。
-			 * @param pPickup 入れ替える武器のピックアップ。
-			 * @return 入れ替えに成功したら true。入れ替えに失敗した場合は false。
+			 * @brief ヴァルプルギスをメイン枠に装備する。
+			 * @param bDebug デバッグ用の付与として難易度条件を免除するか。
 			 */
-			inline bool SwapWeaponWithPickup(nsItem::Pickup* pPickup)
-			{
-				return systems_.GetItem().SwapWeaponWithPickup(pPickup);
-			}
+			void GiveValpurgis(bool bDebug = false);
+			//! 初回取得の状態と装備演出を更新する。
+			void NotifyValpurgisAcquired();
 	
 			/**
 			 * @brief ライトの点灯状態を切り替える。点灯中はバッテリーを消費する。
@@ -1384,6 +1387,12 @@ namespace nsApp
 			bool bIsCrouching_ = false;				//! しゃがんでいるか。
 			float fLowerRate_ = 0.0f;				//! 銃を下げている度合い(0=構え, 1=完全に下げる)。走る・回復すると1へ近づく。
 			float fEyeHeight_ = 0.0f;				//! いまの目の高さ(立ち/ダウンの目標へ滑らかに寄せる)。
+			//! 難易度と回避条件を反映してプレイヤーへのダメージを処理する。
+			void ApplyDamageInternal(int iDamage, bool bCanJustDodge);
+			//! デバッグ用の武器付与と調整入力を処理する。
+			void UpdateValpurgisDebug();
+			Valpurgis stValpurgis_; //! ヴァルプルギスの固有アクションと戦闘効果。
+			float fDifficultyDamageScale_ = 1.0f; //! 現在の難易度で受けるダメージの倍率。
 			nsData::PlayerStatus stPlayerStatus_;	//! 調整用のステータス(player.jsonから読み込む)。
 			bool bIsMoving_ = false;					//! 移動中か。
 			bool bIsSprinting_ = false;				//! スプリント中か。

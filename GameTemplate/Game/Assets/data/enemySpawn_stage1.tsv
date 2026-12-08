@@ -9,3 +9,5 @@
 # activateRange : 作動距離(cm)。中心からこの距離以内にプレイヤーがいるときだけ湧く。XZで測る。
 # maxNearby     : 付近の敵がこの数以上なら、その回は湧かせない。
 type	x	z	radius	interval	amount	activateRange	maxNearby
+Common　0   -1000   100    5   3    200     100
+Bite	0	1000	500	1.0	1	2000	12

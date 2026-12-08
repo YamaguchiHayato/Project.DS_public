@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "GraphicsSetting.h"
 #include "DebugShootingRangeScene.h"
 #include "Src/Scene/GameFlow.h"
 #include "Src/Actor/Character/Player/Player.h"
@@ -298,7 +299,7 @@ namespace nsApp
 		void DebugShootingRangeScene::InitCamera()
 		{
 			/* 覗き込みで倍率を掛けるため、もとの画角を覚えておく。*/
-			fBaseViewAngle_ = g_camera3D->GetViewAngle();
+			fBaseViewAngle_ = Math::DegToRad(nsData::GraphicsSetting::Get().GetFOV());
 
 			/* ニアクリップ・ファークリップを設定する。*/
 			g_camera3D->SetNear(1.0f);
@@ -357,7 +358,8 @@ namespace nsApp
 			 */
 			const float fAdsRate = pPlayer_->GetAdsRate();
 			const float fZoomRate = 1.0f + (pPlayer_->GetAdsZoomRate() - 1.0f) * fAdsRate;
-			g_camera3D->SetViewAngle(fBaseViewAngle_ * fZoomRate);
+			const bool bSlideFov = nsData::GraphicsSetting::Get().GetCamera().IsON(nsData::CameraItem::SlideFov); // ヴァルプルギスの画角演出を有効にするか。
+			g_camera3D->SetViewAngle(fBaseViewAngle_ * fZoomRate + (bSlideFov ? pPlayer_->GetValpurgis().GetFovOffset() : 0.0f));
 
 			g_camera3D->Update();
 		}
@@ -369,8 +371,7 @@ namespace nsApp
 			 * 物資は配置表から撒く。場所も中身も毎回抽選されるので、
 			 * ニューゲームのたびに配置と落ちている銃の種類が変わる。
 			 *
-			 * 二丁拳銃のように「同じ銃を2丁揃えて初めて手に入る武器」は、
-			 * 配置表に名前を書かなければ出てこない(コード側に除外リストは持たせていない)。
+			 * ヴァルプルギスの専用配置は本編の最高難易度で行う。射撃場ではF2で試射する。
 			 *
 			 * 決め打ちで並べたいときは、表の chance を1.0・radius を0にして
 			 * 1行に1つずつ名前を書けばよい(リビルドは要らない)。

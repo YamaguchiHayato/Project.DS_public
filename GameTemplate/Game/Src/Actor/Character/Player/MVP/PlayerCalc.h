@@ -73,10 +73,15 @@ namespace nsApp
 			void ApplyFireRecoil(nsWeapon::Weapon* pWeapon);
 
 			/**
-			 * @brief レイ上の敵を集める。
-			 * @details 移設元: Player::FindHitEnemies。
+			 * @brief 射程内でレイに触れた敵を手前から集める。
+			 * @param vRayStart レイの始点。
+			 * @param vRayDirection レイの正規化された方向。
+			 * @param fRange 射程（cm）。
+			 * @param iMaxCount 取得する命中の最大数。
+			 * @param vecOutHits 近い順の命中結果を受け取る配列。
+			 * @param skipDeadEnemies 死亡済みの敵を候補から除外するか。
 			 */
-			void FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, int iMaxCount, std::vector<HitEnemy>& vecOutHits);
+			void FindHitEnemies(const Vector3& vRayStart, const Vector3& vRayDirection, float fRange, int iMaxCount, std::vector<HitEnemy>& vecOutHits, bool skipDeadEnemies = false);
 
 			/**
 			 * @brief ヒットスキャン1発を処理する。
@@ -101,10 +106,7 @@ namespace nsApp
 			float workAdsMul_ = 0.0f; //! 覗き込み中の反動倍率の作業用。
 			HitEnemy workHit_; //! 敵1体ぶんの命中記録の作業用。
 			Vector3 workShotDir_ = Vector3::Zero;	//! 拡散後の弾道方向。
-			Vector3 workHitPoint_ = Vector3::Zero;	//! レイ終点／命中点。
 			std::vector<HitEnemy> workHits_; //! 命中した敵の一覧。
-			int workHitIndex_ = 0; //! 命中ループの添字。
-			int workDamage_ = 0; //! 1発ぶんのダメージ。
 		};
 	}
 }

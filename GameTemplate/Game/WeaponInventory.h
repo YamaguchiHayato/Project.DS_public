@@ -46,8 +46,10 @@ namespace nsApp
 			 * @brief 毎フレーム呼ぶ更新処理(現在武器のクールタイム等を進める)。
 			 * @param fDeltaTime       1フレームの経過時間(秒)。
 			 * @param fActionSpeedRate リロードと構えの速さの倍率(アドレナリン中は1より大きくなる)。
+			 * @param fFocusedFireInterval 集中射撃の発射間隔（秒）。0は通常射撃。
+			 * @param fFireSpeedRate 発射クールタイムを進める速度の倍率。
 			 */
-			void Update(float fDeltaTime, float fActionSpeedRate = 1.0f);
+			void Update(float fDeltaTime, float fActionSpeedRate = 1.0f, float fFocusedFireInterval = 0.0f, float fFireSpeedRate = 1.0f);
 
 			/**
 			 * @brief 現在の武器で発射を試みる。
@@ -97,17 +99,6 @@ namespace nsApp
 			 */
 			bool RefillReserveAmmoToAll();
 
-			/**
-			 * @brief 同じ銃を2丁そろえて二丁持ちにまとまったかを、1回だけ受け取る(演出を出すのに使う)。
-			 * @return まとまってから初めて呼んだときだけ true。読むと false に戻る。
-			 */
-			inline bool PopDualMerged()
-			{
-				const bool bIsMerged = bIsDualMerged_;
-				bIsDualMerged_ = false;
-				return bIsMerged;
-			}
-
 
 		/* ゲッター。*/
 		public:
@@ -123,6 +114,8 @@ namespace nsApp
 			 * @return その枠の武器。持っていなければ nullptr。
 			 */
 			Weapon* GetWeapon(EnWeaponSlot enSlot);
+			//! 指定枠の武器を参照する。空き枠なら nullptr を返す。
+			const Weapon* GetWeapon(EnWeaponSlot enSlot) const;
 
 			/**
 			 * @brief 指定した枠に武器が入っているか。
@@ -151,7 +144,7 @@ namespace nsApp
 
 			/**
 			 * @brief 同じ銃が両方の枠に揃っていたら、二丁持ちの武器へまとめる。
-			 *        まとめた銃はサブ枠に入り、メイン枠は空く。
+			 *        まとめた銃はメイン枠に入り、サブ枠には元の銃を残す。
 			 * @return まとめたら true。
 			 */
 			bool TryMergeDualWeapon();
@@ -179,7 +172,6 @@ namespace nsApp
 			Weapon			aWeapons_[iSlotNum_];				//! 枠ごとの所持武器。
 			bool			abHasWeapon_[iSlotNum_] = {};		//! その枠に武器が入っているか。
 			EnWeaponSlot	enCurrentSlot_ = EnWeaponSlot::Sub;	//! いま構えている区分。
-			bool			bIsDualMerged_ = false;				//! 二丁持ちにまとまって、まだ PopDualMerged で受け取られていないか。
 		};
 	}
 }

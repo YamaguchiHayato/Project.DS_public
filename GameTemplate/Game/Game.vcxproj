@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -126,7 +126,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;ENABLE_DEBUG_COMMANDS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
     </ClCompile>
     <Link>
@@ -138,7 +138,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>K2_DEBUG;_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>K2_DEBUG;_DEBUG;_WINDOWS;ENABLE_DEBUG_COMMANDS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderOutputFile>$(Platform)\$(Configuration)\$(TargetName).pch</PrecompiledHeaderOutputFile>
@@ -255,6 +255,7 @@
     <ClCompile Include="Src\Input\CursorLocker\CursorLocker.cpp" />
     <ClCompile Include="Src\Input\CursorLocker\InputMapper.cpp" />
     <ClCompile Include="Src\Input\Context\InputMappingContext.cpp" />
+    <ClCompile Include="Src\Input\Context\PhysicalBinding.cpp" />
     <ClCompile Include="Src\Input\Device\GamePadDevice.cpp" />
     <ClCompile Include="Src\Input\Device\KeyboardDevice.cpp" />
     <ClCompile Include="Src\Input\Device\MouseDevice.cpp" />
@@ -285,6 +286,7 @@
     <ClCompile Include="Src\Actor\Character\Player\LocalPlayerController.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerCalc.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerCombat.cpp" />
+    <ClCompile Include="Src\Actor\Character\Player\Valpurgis.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerItem.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerSystems.cpp" />
     <ClCompile Include="Src\Actor\Character\Player\MVP\PlayerUpdate.cpp" />
@@ -330,6 +332,7 @@
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyChaseState.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\State\EnemyIdleState.cpp" />
     <ClCompile Include="Src\Actor\Character\Enemy\CommonEnemy.cpp" />
+    <ClCompile Include="Src\Actor\Character\Enemy\IEnemy.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameCamera.cpp" />
     <ClCompile Include="Src\Scene\InGameScene.cpp" />
@@ -457,6 +460,7 @@
     <ClInclude Include="Src\Actor\Character\Enemy\Transition\EnemyTransitionEdge.h" />
     <ClInclude Include="Src\Actor\Character\Enemy\Transition\EnEnemyState.h" />
     <ClInclude Include="Src\Actor\Character\Player\IPlayerController.h" />
+    <ClInclude Include="Src\Actor\Character\Player\Valpurgis.h" />
     <ClInclude Include="Src\Actor\Character\Player\LocalPlayerController.h" />
     <ClInclude Include="Src\Actor\Character\Player\MVP\PlayerCalc.h" />
     <ClInclude Include="Src\Actor\Character\Player\MVP\PlayerCombat.h" />

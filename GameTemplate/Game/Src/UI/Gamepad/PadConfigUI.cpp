@@ -311,6 +311,8 @@ namespace nsApp
 				canvas_.DrawString(rc, label, { labelX, slot.boxCenter.y }, LABEL_SCALE, textColor, align);
 			}
 
+			canvas_.DrawString(rc, L"解放  LT + RB", { 0.0f, GUIDE_Y + 37.0f }, GUIDE_SCALE, nsOptionStyle::TEXT_LIGHT, TextAlign::Center);
+
 			/* 下のガイド文字列を描く。*/
 			const wchar_t* guide = waiting_ ? waitingGuide_.GetText() : normalGuide_.GetText();
 			canvas_.DrawString(rc, guide, { 0.0f, GUIDE_Y }, GUIDE_SCALE, nsOptionStyle::TEXT_LIGHT, TextAlign::Center);

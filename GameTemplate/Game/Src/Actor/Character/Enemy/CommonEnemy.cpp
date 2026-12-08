@@ -17,6 +17,13 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		Vector3 CommonEnemy::GetFacingDirection() const
+		{
+			Vector3 forward = Vector3::AxisZ; // 姿勢を適用する前のモデルの前方軸。
+			qLook_.Apply(forward);
+			return forward;
+		}
+
 #define TYPE_COMMON CharacterModelType::Common
 
 		void CommonEnemy::InitCharacterModel()
@@ -93,8 +100,8 @@ namespace nsApp
 			if (bPoolInactive_)
 				return;
 
-			/* ポーズ中は動かさない。*/
-			if (nsSystem::IsGamePaused())
+			/* ポーズ中や、弾が命中して一瞬止まっている間は動かさない。*/
+			if (nsSystem::IsGamePaused() || IsHitStopped(g_gameTime->GetFrameDeltaTime()))
 				return;
 
 			/* 死亡以外は攻撃タイマーを進める。*/
@@ -168,7 +175,12 @@ namespace nsApp
 		bool CommonEnemy::IsTargetInAttackRange()
 		{
 			/* 攻撃距離以内ならtrue。*/
-			return GetDistanceToTarget() <= stStatus_.fAttackRange_;
+			const float fRange = stStatus_.fAttackRange_; // 通常攻撃の届く距離。
+			if (GetDistanceToTarget() <= fRange)
+				return true;
+
+			const bool bAttacking = stTransition_.GetCurrentState() == EnEnemyState::Attack; // 通常攻撃が始まっているか。
+			return pTarget_ != nullptr && bAttacking && pTarget_->IsDodgingAttackInRange(vPosition_, fRange);
 		}
 
 
@@ -285,7 +297,7 @@ namespace nsApp
 		{
 			/* 位置と向きをモデルへ反映する。*/
 			stModel_.SetPosition(vPosition_);
-			stModel_.SettRotation(qLook_);
+			stModel_.SettRotation(HasDeathKnockback() ? GetDeathKnockbackTilt() * qLook_ : qLook_);
 			stModel_.Update();
 		}
 
@@ -336,10 +348,10 @@ namespace nsApp
 			bDeathEffectPlayed_ = false;
 			stModel_.SetAlpha(1.0f);
 
-			/* 死亡時の演出用のアニメーションを再生する。*/
-			const int iRun = stAnimation_.GetBasicAnimationIndex(ANIM_LIST::Run);
-			iPlayingAnimation_ = iRun;
-			stModel_.PlayAnimation(iRun, 0.0f); // 補完はなし。
+			/* 吹き飛ぶときは待機ポーズを使い、モデル全体を着弾方向へ倒す。*/
+			const ANIM_LIST animation = HasDeathKnockback() ? ANIM_LIST::Idle : ANIM_LIST::Run; // 吹き飛びの有無に応じた死亡演出の土台になる姿勢。
+			iPlayingAnimation_ = stAnimation_.GetBasicAnimationIndex(animation);
+			stModel_.PlayAnimation(iPlayingAnimation_, 0.0f);
 		}
 
 
@@ -458,7 +470,9 @@ namespace nsApp
 				return;
 			
 			/* 経過時間を更新する。*/
-			fDeathFadeTimer_ += g_gameTime->GetFrameDeltaTime();
+			const float dt = g_gameTime->GetFrameDeltaTime(); // 今回の死亡演出に使う経過時間（秒）。
+			UpdateDeathKnockback(stMovement_, vPosition_, dt);
+			fDeathFadeTimer_ += dt;
 
 			/* 1 → 0 へ線形補完する。*/
 			fModelAlpha_ = CalcDeathFadeAlpha(fDeathFadeTimer_);
@@ -522,6 +536,7 @@ namespace nsApp
 
 			/* HP を満タンに戻す。*/
 			stCharacterStatus_.stHp_.iCurrentHP_ = stCharacterStatus_.stHp_.iMaxHP_;
+			ResetCombatState();
 
 			/* 表示と死亡演出用の値を復帰させる。*/
 			fModelAlpha_ = 1.0f;

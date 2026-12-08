@@ -121,6 +121,10 @@ namespace nsApp
 			 * @return Trigger の結果。未登録なら false。
 			 */
 			bool IsActionActive(EnAction action) const;
+			//! 論理操作に割り当てられた入力が押され続けているかを返す。
+			bool IsActionHeld(EnAction action) const;
+			//! 成立した組み合わせ入力を記録し、構成ボタンの単独操作を抑止する。
+			void ConsumePadChord(EnAction action);
 
 			/**
 			 * @brief 移動ベクトル。X=左右(右+) Y=前後(前+)。おおむね -1〜1。
@@ -210,6 +214,9 @@ namespace nsApp
 			 * @brief 1つの PhysicalBinding がいま押されているか。
 			 */
 			bool IsPhysicalPress(const PhysicalBinding& binding) const;
+			//! ボタンが消費済みの組み合わせ入力に含まれているかを返す。
+			bool IsConsumedPadButton(const PhysicalBinding& binding) const;
+			PhysicalBinding consumedPadChord_; //! 組み合わせ操作に使用中のパッド入力。
 
 			/**
 			 * @brief 割り当てに書かれた bindings のいずれかか。

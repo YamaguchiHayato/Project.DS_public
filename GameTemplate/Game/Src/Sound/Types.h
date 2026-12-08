@@ -58,6 +58,13 @@ enum enSoundKind
 	enSoundKind_Reset,						//設定初期化
 	enSoundKind_Notify,						//付け替え成功など
 
+	enSoundKind_ValpurgisWhoosh, //! スライドの風切り音。
+	enSoundKind_ValpurgisHeartbeat, //! レリック付近と瘴気ダメージ中の心音。
+	enSoundKind_ValpurgisKill, //! ヴァルプルギスで敵を倒したときの衝撃音。
+	enSoundKind_ValpurgisAwakeningReady, //! 解放ゲージが満タンになったときの通知音。
+	enSoundKind_ValpurgisAwakeningStart, //! 解放した瞬間の発動音。
+	enSoundKind_ValpurgisFire, //! ヴァルプルギスの発砲音。
+
 	enSoundKind_SE_Max,
 
 	enSoundKind_BGM = enSoundKind_SE_Max,
@@ -132,5 +139,11 @@ static SoundInformation soundInformation[enSoundKind_SE_Max] =
 	SoundInformation("Assets/Sounds/System/close.wav"),		// ClosePause
 	SoundInformation("Assets/Sounds/System/toggle.wav"),	// Reset
 	SoundInformation("Assets/Sounds/System/notify.wav"),	// Notify
+	SoundInformation("Assets/Sounds/Valpurgis/Whoosh.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/Heartbeat.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/Kill.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/AwakeningReady.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/AwakeningStart.wav"),
+	SoundInformation("Assets/Sounds/Valpurgis/Fire.wav"),
 };
 

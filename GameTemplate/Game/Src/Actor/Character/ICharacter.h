@@ -102,10 +102,14 @@ namespace nsApp
 					stCharacterStatus_.stHp_.iCurrentHP_ = 0;
 			}
 
+			//! 床などから受ける継続ダメージ。
+			virtual void ApplyHazardDamage(int iDamage) { ApplyDamage(iDamage); }
+			//! 攻撃範囲内から回避中かを判定する。既定のキャラクターは回避しない。
+			virtual bool IsDodgingAttackInRange(const Vector3&, float) const { return false; }
+
 		protected:
 			CharacterStatus stCharacterStatus_; //! キャラクターのステータス。
 			CharacterModel stModel_; //! キャラクターモデル。
-			int iHitStopFrame_; //! ヒットストップのフレーム数。
 		};
 	}
 }

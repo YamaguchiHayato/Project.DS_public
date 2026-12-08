@@ -27,8 +27,10 @@ namespace nsApp
 			/**
 			 * @brief 実入力を1フレーム分ポーリングし、PlayerIntent へ写す。
 			 * @param stOut 充填先の PlayerIntent。
+			 * @param bAllowAds 覗き込み入力を受け付けるか。
+			 * @param bAllowCrouch しゃがみ入力を受け付けるか。
 			 */
-			void PollIntent(PlayerIntent& stOut) override;
+			void PollIntent(PlayerIntent& stOut, bool bAllowAds, bool bAllowCrouch) override;
 
 
 		private:
@@ -60,8 +62,10 @@ namespace nsApp
 			 * @brief ダッシュ・しゃがみ・覗き込みを Intent に写す。
 			 * @param stOut 充填先。
 			 * @param control 操作設定（トグル／ホールド）。
+			 * @param bAllowAds 覗き込み入力を反映するか。
+			 * @param bAllowCrouch しゃがみ入力を反映するか。
 			 */
-			void FillStance(PlayerIntent& stOut, const nsData::ControlSetting& control);
+			void FillStance(PlayerIntent& stOut, const nsData::ControlSetting& control, bool bAllowAds, bool bAllowCrouch);
 
 			/**
 			 * @brief 押している間／切り替えを1か所で解決する。

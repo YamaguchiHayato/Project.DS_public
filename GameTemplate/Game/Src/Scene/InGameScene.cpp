@@ -184,6 +184,8 @@ namespace nsApp
 			/* 撒いた物資と、持ち替えで落とした銃も片付ける(次の試合で二重に並ばないように)。*/
 			for (nsItem::Pickup* pPickup : FindGOs<nsItem::Pickup>("pickup"))
 				DeleteGO(pPickup);
+			if (auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic"))
+				DeleteGO(relic);
 
 			/*
 			 * 地面のコライダを物理ワールドから取り除く。
@@ -258,6 +260,10 @@ namespace nsApp
 			/* ステージ全体へ銃と物資を撒く。床に合わせるレイを使うので、ステージの当たり判定を登録した後に呼ぶ。*/
 			if (!nsSystem::nsLoading::InGameLoader::GetAsset().IsPickupsSpawned())
 				SpawnPickups();
+
+			const auto& settings = nsData::GraphicsSetting::Get(); // レリックの配置と装備に使う難易度・解禁状態。
+			if (settings.IsValpurgisAllowed() && !settings.IsValpurgisUnlocked())
+				stPickupSpawner_.SpawnValpurgisRelic(nsActor::Valpurgis::GetRelicPosition());
 
 			/* プレイヤーを生成する。*/
 			CreatePlayer();
@@ -417,6 +423,9 @@ namespace nsApp
 				UpdateCamera();
 				stSafeRoomModel_.SetRimLight(0.0f, 2.0f, vBeaconLightColor_);
 				nsSystem::SetCinematicActive(false);
+				const auto& settings = nsData::GraphicsSetting::Get(); // レリックの配置と装備に使う難易度・解禁状態。
+				if (pPlayer_ != nullptr && settings.IsValpurgisAllowed() && settings.IsValpurgisUnlocked())
+					pPlayer_->GiveValpurgis();
 				return;
 			}
 
@@ -656,7 +665,8 @@ namespace nsApp
 			/* 覗き込むほど画角を狭めて、拡大されたように見せる。*/
 			const float fAdsRate = pPlayer_->GetAdsRate();
 			const float fZoomRate = 1.0f + (pPlayer_->GetAdsZoomRate() - 1.0f) * fAdsRate;
-			g_camera3D->SetViewAngle(fBaseViewAngle_ * fZoomRate);
+			const bool bSlideFov = nsData::GraphicsSetting::Get().GetCamera().IsON(nsData::CameraItem::SlideFov); // ヴァルプルギスの画角演出を有効にするか。
+			g_camera3D->SetViewAngle(fBaseViewAngle_ * fZoomRate + (bSlideFov ? pPlayer_->GetValpurgis().GetFovOffset() : 0.0f));
 
 			g_camera3D->Update();
 		}

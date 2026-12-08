@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Src/System/GamePause.h"
 #include "OptionUI.h"
 #include "OptionStyle.h"
 #include "Src/UI/KeyConfig/KeyConfigUI.h"
@@ -154,7 +155,9 @@ namespace nsApp
 			for (int index = 0; index < OPTION_ENTRY_COUNT; index++)
 			{
 				/* 今のタブ以外は飛ばす。*/
-				if (OPTION_ENTRIES[index].tab != tab_)
+				const auto& entry = OPTION_ENTRIES[index]; // 表示対象かを調べる設定行。
+				const bool bGameplayLocked = entry.category == nsData::SettingCategory::Gameplay && nsSystem::IsGamePaused(); // プレイ中に変更できない項目か。
+				if (entry.tab != tab_ || bGameplayLocked)
 					continue;
 
 				/* 上限を超えたら打ち切る。*/

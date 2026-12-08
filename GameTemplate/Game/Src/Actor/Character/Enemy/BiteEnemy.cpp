@@ -15,6 +15,13 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		Vector3 BiteEnemy::GetFacingDirection() const
+		{
+			Vector3 forward = Vector3::AxisZ; // 姿勢を適用する前のモデルの前方軸。
+			look_.Apply(forward);
+			return forward;
+		}
+
 #define TYPE_BITE CharacterModelType::Bite
 
 
@@ -96,8 +103,8 @@ namespace nsApp
 			if (poolInactive_)
 				return;
 
-			/* ポーズ中は動かさない。*/
-			if (nsSystem::IsGamePaused())
+			/* ポーズ中や、弾が命中して一瞬止まっている間は動かさない。*/
+			if (nsSystem::IsGamePaused() || IsHitStopped(g_gameTime->GetFrameDeltaTime()))
 				return;
 
 			/* 今フレームの経過時間と今の節を覚える。*/
@@ -467,6 +474,7 @@ namespace nsApp
 				return;
 
 			/* 経過時間を更新する。*/
+			UpdateDeathKnockback(movement_, position_, deltaTime_);
 			deathFadeTimer_ += deltaTime_;
 
 			/* 1 → 0 へ補完する。*/
@@ -518,6 +526,7 @@ namespace nsApp
 
 			/* HP を満タンに戻す。*/
 			stCharacterStatus_.stHp_.iCurrentHP_ = stCharacterStatus_.stHp_.iMaxHP_;
+			ResetCombatState();
 
 			/* 表示と死亡演出用の値を復帰させる。*/
 			modelAlpha_ = 1.0f;
@@ -564,7 +573,11 @@ namespace nsApp
 		bool BiteEnemy::IsTargetInMeleeRange()
 		{
 			/* 近接円以内なら true。*/
-			return GetDistanceToTarget() <= meleeRange_;
+			if (GetDistanceToTarget() <= meleeRange_)
+				return true;
+
+			const bool bMelee = transition_.GetCurrentState() == EnEnemyState::Melee; // 近接攻撃が始まっているか。
+			return target_ != nullptr && bMelee && target_->IsDodgingAttackInRange(position_, meleeRange_);
 		}
 
 
