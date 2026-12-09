@@ -46,7 +46,8 @@ namespace
 	 * 素材は上(Y軸)へ伸びる作りになっているため、そのままだと縦向きに出てしまう。
 	 * 90度倒して、射線の方向へ伸びるようにしている。向きが逆なら符号を反転する。
 	 */
-	const float fEffectAxisFix_ = -1.5708f;
+	constexpr float EFFECT_AXIS_FIX = -1.5708f;			//! 素材の上軸を射線方向へ倒す角度(ラジアン)。
+	constexpr float MUZZLE_FLASH_MIN_INTERVAL = 0.08f;	//! 乱射時の銃口閃光を間引く最小間隔(秒)。
 
 	/**
 	 * @brief 方向ベクトルから、その向きを向く回転を作る。
@@ -78,7 +79,7 @@ namespace
 		qRotation.AddRotationX(-asinf(fSin));
 
 		/* 素材の基準軸(上)を、進む向きへ倒す。*/
-		qRotation.AddRotationX(fEffectAxisFix_);
+		qRotation.AddRotationX(EFFECT_AXIS_FIX);
 
 		return qRotation;
 	}
@@ -108,6 +109,18 @@ namespace nsApp
 
 			/* 弱点(頭)への命中だけは、同じ血しぶきを大きく長く出す。*/
 			const bool bIsCriticalHit = (stEvent.enType_ == nsEvent::EnGameEvent::BulletHit) && stEvent.bIsCritical_;
+
+			/* 乱射時の銃口閃光は間引く（Effekseer エミッタ生成が重い）。*/
+			if (stEvent.enType_ == nsEvent::EnGameEvent::WeaponFired)
+			{
+				/* 前回の閃光から最小間隔に満たなければ再生を省く。*/
+				const float fNow = g_gameTime->GetTotalTime();
+				if (fLastMuzzleFlashTime_ >= 0.0f && (fNow - fLastMuzzleFlashTime_) < MUZZLE_FLASH_MIN_INTERVAL)
+					return;
+
+				/* 次回の間引き判定用に今回の再生時刻を記録する。*/
+				fLastMuzzleFlashTime_ = fNow;
+			}
 
 			/* 設定に従ってエフェクトを再生する。*/
 			const EffectPlaySetting& stSetting = bIsCriticalHit ? CRITICAL_HIT_SETTING : iterator->second;

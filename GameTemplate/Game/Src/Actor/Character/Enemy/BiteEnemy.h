@@ -335,6 +335,11 @@ namespace nsApp
 			void InitCharacterModel();
 
 			/**
+			 * @brief モデル未読込なら InitCharacterModel する（プール遅延ロード用）。
+			 */
+			void EnsureCharacterModelLoaded();
+
+			/**
 			 * @brief 対象への水平ベクトルを更新する。
 			 */
 			void UpdateToTargetVector();
@@ -400,6 +405,7 @@ namespace nsApp
 			bool knockBackPending_ = false; //! ノックバック開始待ち。
 			bool knockBackFinished_ = false; //! ノックバック終了。
 			bool poolInactive_ = true; //! プール待機中か。
+			bool characterModelReady_ = false; //! InitCharacterModel 済みか。
 			bool vomitAnimStarted_ = false; //! 吐くモーションを再生したか。
 			EnemyHitFlash hitFlash_;	//! 流血OFF時の赤点滅。
 		};

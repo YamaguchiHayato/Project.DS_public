@@ -8,6 +8,10 @@ namespace nsApp
 		class Weapon; 
 	}
 
+	namespace nsDirector {
+		class EnemyDirector; //! 前方宣言。
+	}
+
 	namespace nsActor
 	{
 		class Player;
@@ -95,14 +99,30 @@ namespace nsApp
 			void FireHitScan(nsWeapon::Weapon* pWeapon, const Vector3& vEyePos, const Vector3& vMuzzlePos, const Vector3& vAimDir, bool bDrawTracer = true);
 
 			/**
-			 * @brief 
-			 * @param 
+			 * @brief 戦場に出ている敵を集める。
+			 * @details EnemyDirector のプールを優先。無いときだけ FindGOs。
 			 */
 			void CollectActiveEnemies(std::vector<IEnemy*>& outEnemies);
+
+			/**
+			 * @brief 1発ぶんの敵一覧キャッシュを用意する（散弾ペレット間で再利用）。
+			 */
+			void PrepareEnemyHitCache();
+
+			/**
+			 * @brief 敵一覧キャッシュを捨てる。
+			 */
+			void ClearEnemyHitCache();
+
+			/**
+			 * @brief キャッシュしている EnemyDirector 参照を破棄する（シーン終了・再出撃時のぶら下がり防止）。
+			 */
+			void ResetCachedDirector();
 
 
 		private:
 			Player* pPlayer_ = nullptr; //! 所有者（非所有）。
+			nsDirector::EnemyDirector* pCachedDirector_ = nullptr; //! 敵プール参照用のキャッシュ（非所有）。
 			mutable float workAngle_ = 0.0f; //! ランダムな角度。
 			mutable float workRadius_ = 0.0f; //! ランダムな半径。
 			mutable Vector3 workRight_ = Vector3::Zero; //! ランダムな右方向。
@@ -112,6 +132,8 @@ namespace nsApp
 			HitEnemy workHit_; //! 敵1体ぶんの命中記録の作業用。
 			Vector3 workShotDir_ = Vector3::Zero;	//! 拡散後の弾道方向。
 			std::vector<HitEnemy> workHits_; //! 命中した敵の一覧。
+			std::vector<IEnemy*> workEnemies_; //! 稼働中敵の作業バッファ（毎発 new しない）。
+			bool bEnemyCacheValid_ = false; //! PrepareEnemyHitCache 済みなら true。
 		};
 	}
 }

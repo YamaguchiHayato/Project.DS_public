@@ -9,85 +9,164 @@
 
 namespace nsApp {
 
-	SoundManager* SoundManager::instance_ = nullptr; //初期化
+	namespace
+	{
+		constexpr int SOUND_GO_PRIORITY = 0;		//SoundSource生成時の優先度
+		constexpr size_t STEAL_INDEX_STEP = 1;		//全枠再生中時の巡回増分
+		constexpr const char* GO_NAME_BGM = "bgm";	//BGM用SoundSourceのオブジェクト名
+		constexpr const char* GO_NAME_SE = "se";	//SE用SoundSourceのオブジェクト名
+	}
+
+	SoundManager* SoundManager::instance_ = nullptr;
 
 
 	SoundManager::SoundManager()
 	{
-		seList_.clear();
+		//スロット配列と上書き巡回位置を初期化
+		seSlots_.fill(SeSlot{});
+		nextStealIndex_ = INITIAL_STEAL_INDEX;
 
-		// サウンドの登録
-		for (int i = 0; i < ARRAYSIZE(soundInformation); ++i) {
-			const auto& info = soundInformation[i];
-			g_soundEngine->ResistWaveFileBank(i, info.assetPath.c_str());
-		}
+		//サウンド波形をバンクへ事前登録
+		for (int i = 0; i < ARRAYSIZE(soundInformation); ++i)
+			g_soundEngine->ResistWaveFileBank(i, soundInformation[i].assetPath.c_str());
 	}
 
 
 	SoundManager::~SoundManager()
 	{
+		//SoundSourceはGameObjectManager所有のため、終了時の二重解放を避けて参照だけ手放す
+		seSlots_.fill(SeSlot{});
+		bgm_ = nullptr;
+	}
+
+
+	void SoundManager::DestroyInstance()
+	{
+		//未生成なら何もしない
+		if (instance_ == nullptr)
+			return;
+
+		//シングルトンインスタンスを破棄
+		delete instance_;
+		instance_ = nullptr;
 	}
 
 
 	void SoundManager::Update()
 	{
-		// SEリストから再生していないものがあれば削除する
-		std::vector<SoundHandle> eraseList;
-		for (auto& it : seList_) {
-			const auto key = it.first;
-			auto* se = it.second;
-			// 再生が終わっているなら削除
-			if (!se->IsPlaying()) {
-				eraseList.push_back(key);
-			}
-		}
-		for (const auto& key : eraseList) {
-			seList_.erase(key);
-		}
+		//固定12枠の再利用プール運用のため、毎フレームの破棄走査は不要
 	}
 
 
 	void SoundManager::PlayBGM(const int kind)
 	{
-		// BGMが生成されていない
-		if (bgm_ == nullptr) {
-			// 生成
-			bgm_ = NewGO<SoundSource>(0, "bgm");
-		}
-		else {
-			// すでに生成されているならBGMを停止する
+		//未生成なら作り、既存があれば止めてから差し替える
+		if (bgm_ == nullptr)
+			bgm_ = NewGO<SoundSource>(SOUND_GO_PRIORITY, GO_NAME_BGM);
+		else
 			bgm_->Stop();
-		}
-		// 初期化
+
+		//指定BGMを初期化してループ再生する
 		bgm_->Init(kind);
-		bgm_->Play(true);	// BGMなのでループ再生する
+		bgm_->Play(true);
 	}
 
 
 	void SoundManager::StopBGM()
 	{
-		if (bgm_ == nullptr) {
+		//BGM未生成なら何もしない
+		if (bgm_ == nullptr)
 			return;
-		}
+
+		//再生中のBGMを停止
 		bgm_->Stop();
 	}
 
 
-	SoundHandle SoundManager::PlaySE(const int kind, const bool isLood, const bool is3D)
+	SoundManager::SeSlot* SoundManager::FindSameKindIdleSlot(int kind, bool is3D)
 	{
-		// ハンドルが最大数になったら使えない
-		// NOTE: そんなに再生するはずがない
-		if (soundHandleCount_ == INVALID_SOUND_HANDLE) {
+		//全スロットから同種・同3D設定で停止中の枠を探す
+		for (SeSlot& slot : seSlots_)
+		{
+			//未生成または再生中の枠はスキップ
+			if (slot.source_ == nullptr || slot.source_->IsPlaying())
+				continue;
+
+			//種別と3D設定が一致した枠を再利用候補として返す
+			if (slot.kind_ == kind && slot.is3D_ == is3D)
+				return &slot;
+		}
+		return nullptr;
+	}
+
+
+	SoundManager::SeSlot* SoundManager::AcquireSeSlot()
+	{
+		//未使用の空き枠があれば新規生成して埋める
+		for (SeSlot& slot : seSlots_)
+		{
+			if (slot.source_ != nullptr)
+				continue;
+
+			slot.source_ = NewGO<SoundSource>(SOUND_GO_PRIORITY, GO_NAME_SE);
+			return &slot;
+		}
+
+		//再生終了済みの枠があれば再利用する
+		for (SeSlot& slot : seSlots_)
+		{
+			if (slot.source_ != nullptr && !slot.source_->IsPlaying())
+				return &slot;
+		}
+
+		//全枠再生中なら巡回順で1枠を停止して奪う
+		SeSlot& slot = seSlots_[nextStealIndex_];
+		nextStealIndex_ = (nextStealIndex_ + STEAL_INDEX_STEP) % MAX_SE_VOICES;
+		if (slot.source_ != nullptr)
+			slot.source_->Stop();
+
+		return &slot;
+	}
+
+
+	SoundHandle SoundManager::PlayOnSlot(SeSlot& slot, int kind, bool isLoop, bool is3D, bool needsInit)
+	{
+		//音源が未生成なら無効ハンドルを返す
+		if (slot.source_ == nullptr)
+			return INVALID_SOUND_HANDLE;
+
+		//新しいユニークハンドルを払い出す
+		slot.handle_ = soundHandleCount_++;
+
+		//必要時のみ音源種別と3D設定を初期化し直す
+		if (needsInit)
+		{
+			slot.kind_ = kind;
+			slot.is3D_ = is3D;
+			slot.source_->Init(kind, is3D);
+		}
+
+		//SEを再生してハンドルを返す
+		slot.source_->Play(isLoop);
+		return slot.handle_;
+	}
+
+
+	SoundHandle SoundManager::PlaySE(const int kind, const bool isLoop, const bool is3D)
+	{
+		//ハンドル上限に達していたら再生しない
+		if (soundHandleCount_ == INVALID_SOUND_HANDLE)
+		{
 			K2_ASSERT(false, "サウンドの再生が多いです。\n");
 			return INVALID_SOUND_HANDLE;
 		}
-		auto* se = NewGO<SoundSource>(0, "se");
-		se->Init(kind, is3D);
-		se->Play(isLood);
 
-		seList_.emplace(soundHandleCount_++, se);
+		//同種・停止済みの枠があればボイスを作り直さずに再生する
+		if (SeSlot* reuseSlot = FindSameKindIdleSlot(kind, is3D))
+			return PlayOnSlot(*reuseSlot, kind, isLoop, is3D, false);
 
-		return soundHandleCount_;
+		//無ければ空き枠・別種停止枠・巡回上書きの順で確保して再生する
+		return PlayOnSlot(*AcquireSeSlot(), kind, isLoop, is3D, true);
 	}
 
 

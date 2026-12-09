@@ -81,13 +81,15 @@ namespace nsApp
 			subWeaponFrame_ = uiCanvas_->CreateUI<ImageUI>();
 			subWeaponFrame_->Initialize("Assets/image/UI/WeaponFrame/SubWeaponFrame.dds", SUB_FRAME_WIDTH, SUB_FRAME_HEIGHT, SUB_WEAPON_POSITION, Vector3::One, Quaternion::Identity);
 
-			//メイン武器アイコン
+			//メイン武器アイコン（初期は実在テクスチャで初期化し、通知が来るまで非表示）
 			MainWeaponIcon_ = uiCanvas_->CreateUI<ImageUI>();
-			MainWeaponIcon_->Initialize("Assets/image/UI/WeaponFrame/MainWeaponIcon.dds", MAIN_ICON_WIDTH, MAIN_ICON_HEIGHT, MAIN_WEAPON_ICON_POSITION, Vector3::One, Quaternion::Identity);
+			MainWeaponIcon_->Initialize("Assets/image/UI/WeaponFrame/AK-47.dds", MAIN_ICON_WIDTH, MAIN_ICON_HEIGHT, MAIN_WEAPON_ICON_POSITION, Vector3::One, Quaternion::Identity);
+			MainWeaponIcon_->SetIsDraw(false);
 
 			//サブ武器アイコン
 			SubWeaponIcon_ = uiCanvas_->CreateUI<ImageUI>();
-			SubWeaponIcon_->Initialize("Assets/image/UI/WeaponFrame/SubWeaponIcon.dds", SUB_ICON_WIDTH, SUB_ICON_HEIGHT, SUB_WEAPON_ICON_POSITION, Vector3::One, Quaternion::Identity);
+			SubWeaponIcon_->Initialize("Assets/image/UI/WeaponFrame/GZ75.dds", SUB_ICON_WIDTH, SUB_ICON_HEIGHT, SUB_WEAPON_ICON_POSITION, Vector3::One, Quaternion::Identity);
+			SubWeaponIcon_->SetIsDraw(false);
 
 			//メイン武器マガジン内弾数
 			mainCurrentShotVal_ = uiCanvas_->CreateUI<NumberUI>();
@@ -123,30 +125,37 @@ namespace nsApp
 
 		void WeaponFrame::SetWeaponIcon(nsWeapon::EnWeaponSlot slot, nsWeapon::EnWeaponType type)
 		{
-			nsWeapon::EnWeaponType* pEquippedWeapon = nullptr;
-			ImageUI* pWeaponIcon = nullptr;
+			//スロットに応じた装備変数とアイコンUIを取得
+			nsWeapon::EnWeaponType* equippedWeapon = nullptr;
+			ImageUI* weaponIcon = nullptr;
 			if (slot == nsWeapon::EnWeaponSlot::Main) {
-				pEquippedWeapon = &equippedMainWeapon_;
-				pWeaponIcon = MainWeaponIcon_;
+				equippedWeapon = &equippedMainWeapon_;
+				weaponIcon = MainWeaponIcon_;
 			}
 			else if (slot == nsWeapon::EnWeaponSlot::Sub) {
-				pEquippedWeapon = &equippedSubWeapon_;
-				pWeaponIcon = SubWeaponIcon_;
+				equippedWeapon = &equippedSubWeapon_;
+				weaponIcon = SubWeaponIcon_;
 			}
 			else {
 				return;
 			}
 
-			if (*pEquippedWeapon == type)
+			//アイコンUI未生成なら更新しない
+			if (weaponIcon == nullptr)
 				return;
-			*pEquippedWeapon = type;
 
-			/* 空枠(Num)ならアイコンを隠す。 */
+			//同じ武器なら再初期化を避ける
+			if (*equippedWeapon == type)
+				return;
+			*equippedWeapon = type;
+
+			//空枠(Num)ならアイコンを隠す
 			if (type == nsWeapon::EnWeaponType::Num) {
-				pWeaponIcon->SetIsDraw(false);
+				weaponIcon->SetIsDraw(false);
 				return;
 			}
 
+			//対応するアイコン画像パスを検索
 			const auto icon = iconPath_.find(type);
 			if (icon == iconPath_.end())
 				return;
@@ -165,6 +174,12 @@ namespace nsApp
 
 		void WeaponFrame::SetAimingWeapon(nsWeapon::EnWeaponSlot slot)
 		{
+			if (mainWeaponFrame_ == nullptr || subWeaponFrame_ == nullptr ||
+				MainWeaponIcon_ == nullptr || SubWeaponIcon_ == nullptr)
+			{
+				return;
+			}
+
 			//装備した装備に応じて変色する枠を変える
 			if (slot == nsWeapon::EnWeaponSlot::Main) {
 				mainWeaponFrame_->SetMulColor(GREEN_COLOR);

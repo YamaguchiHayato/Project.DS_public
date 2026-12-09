@@ -48,9 +48,8 @@ namespace nsK2EngineLow {
 			effect = it->second;
 		}
 		else {
-			//ロードできない。
-			//ResistEffectでエフェクト読み込んでね！
-			std::abort();
+			/* 未登録でも落とさない。撃った瞬間に abort すると画面が止まったように見える。*/
+			return Effekseer::EffectRef();
 		}
 		return effect;
 	}

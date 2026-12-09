@@ -9,8 +9,8 @@
 
 namespace
 {
-	const float fAnimInterpolateTime_ = 0.2f; //! アニメ切替の補間時間。
-	const Vector3 vPoolParkPosition_ = { 0.0f, -100000.0f, 0.0f }; //! プール待機中の退避先。
+	constexpr float ANIM_INTERPOLATE_TIME = 0.2f;					//! アニメ切替の補間時間。
+	const Vector3 POOL_PARK_POSITION = { 0.0f, -100000.0f, 0.0f };	//! プール待機中の退避先。
 }
 
 namespace nsApp
@@ -19,9 +19,10 @@ namespace nsApp
 	{
 		Vector3 BomberEnemy::GetFacingDirection() const
 		{
-			Vector3 forward = Vector3::AxisZ; // 姿勢を適用する前のモデルの前方軸。
-			qLook_.Apply(forward);
-			return forward;
+			/* モデルの初期前方軸へ現在の向き回転を適用して正面方向を返す。*/
+			Vector3 vForward = Vector3::AxisZ;
+			qLook_.Apply(vForward);
+			return vForward;
 		}
 
 #define TYPE_BOMBER CharacterModelType::Bomber
@@ -65,12 +66,6 @@ namespace nsApp
 			stCharacterStatus_.stHp_.iMaxHP_ = stStatus_.iMaxHp_;
 			stCharacterStatus_.stHp_.iCurrentHP_ = stStatus_.iMaxHp_;
 
-			/* 本番モデルとアニメーションをロードする。*/
-			InitCharacterModel();
-
-			/* 待機アニメから開始する。*/
-			PlayIdle();
-
 			/* 遷移樹を所有者に結び、Bomber 用の枝を組む。*/
 			stTransition_.Bind(this);
 			stTransition_.BuildCommonTree();
@@ -78,14 +73,14 @@ namespace nsApp
 			/* 最初は待機ステートから始める。*/
 			pStateMachine_->ChangeState(new EnemyIdleState());
 			stTransition_.SetCurrentState(EnEnemyState::Idle);
-			stModel_.SetCharacterScale(Vector3::One);
 
-
-			/* プール待機状態にする。*/
+			/* プール待機中はモデルを読まない。*/
 			if (bPoolInactive_)
 				Deactivate();
 			else
 			{
+				EnsureCharacterModelLoaded();
+				stModel_.SetCharacterScale(Vector3::One);
 				fModelAlpha_ = 1.0f;
 				stModel_.SetAlpha(fModelAlpha_);
 				ApplyModelTransform();
@@ -335,7 +330,7 @@ namespace nsApp
 
 			/* 指定アニメを再生する。*/
 			iPlayingAnimation_ = iAnimationNumber;
-			stModel_.PlayAnimation(iAnimationNumber, fAnimInterpolateTime_);
+			stModel_.PlayAnimation(iAnimationNumber, ANIM_INTERPOLATE_TIME);
 		}
 
 
@@ -391,7 +386,7 @@ namespace nsApp
 
 			const int iDeath = stAnimation_.GetBasicAnimationIndex(ANIM_LIST::Death);
 			iPlayingAnimation_ = iDeath;
-			stModel_.PlayAnimation(iDeath, fAnimInterpolateTime_); /* 0 より補間ありの方が安全 */
+			stModel_.PlayAnimation(iDeath, ANIM_INTERPOLATE_TIME); /* 0 より補間ありの方が安全 */
 		}
 
 
@@ -551,10 +546,22 @@ namespace nsApp
 		}
 
 
+		void BomberEnemy::EnsureCharacterModelLoaded()
+		{
+			if (bCharacterModelReady_)
+				return;
+			InitCharacterModel();
+			bCharacterModelReady_ = true;
+		}
+
+
 		void BomberEnemy::Activate(const Vector3& vPos, ICharacter* pTarget)
 		{
 			/* 戦場で動かす。*/
 			bPoolInactive_ = false;
+
+			/* 初出場で初めてモデルを読む。*/
+			EnsureCharacterModelLoaded();
 
 			/* 呼び出し側から渡された位置・標的を使う。*/
 			SetPosition(vPos);
@@ -589,7 +596,7 @@ namespace nsApp
 			bPoolInactive_ = true;
 
 			/* マップ外へ退散させる。*/
-			SetPosition(vPoolParkPosition_);
+			SetPosition(POOL_PARK_POSITION);
 			ApplyModelTransform();
 
 			/* 演出用の値とフラグを初期化する。*/

@@ -56,6 +56,7 @@ namespace nsApp
 
 		private:
 			EffectList* pEffectList_ = nullptr;	//! 再生先のエフェクトリスト。
+			float fLastMuzzleFlashTime_ = -1.0f;	//! 直前の銃口閃光時刻（乱射の NewGO 連発防止）。
 		};
 	}
 }

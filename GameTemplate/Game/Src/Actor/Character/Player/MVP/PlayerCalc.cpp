@@ -5,6 +5,8 @@
 #include "Src/Actor/Character/Enemy/CommonEnemy.h"
 #include "Src/Actor/Character/Enemy/BomberEnemy.h"
 #include "Src/Actor/Character/Enemy/BiteEnemy.h"
+#include "Src/Director/EnemyDirector.h"
+#include "Src/Director/IEnemyPool.h"
 #include "Src/Combat/HitBoxSet.h"
 #include "Src/System/RayTest/RaycastQuery.h"
 #include <algorithm>
@@ -21,7 +23,31 @@ namespace
 	const float RELOAD_RAISE_START = 0.58f;			//! ここから構え直す。
 	const float RELOAD_RAISE_END = 0.96f;			//! ここで構え終わる。
 	const float RELOAD_SETTLE_START = 0.90f;		//! ここから戻りの行き過ぎが出る。
-	const float ADS_RECOIL_RATE = 0.6f; //! 覗き込み中の反動の倍率(構えるほど跳ねが小さくなる)。
+	const float ADS_RECOIL_RATE = 0.6f;				//! 覗き込み中の反動の倍率(構えるほど跳ねが小さくなる)。
+	constexpr const char* GO_NAME_ENEMY_DIRECTOR = "enemyDirector";	//! 敵ディレクターのオブジェクト名。
+	constexpr const char* GO_NAME_COMMON_ENEMY = "commonEnemy";		//! 通常ゾンビのオブジェクト名。
+	constexpr const char* GO_NAME_BOMBER_ENEMY = "bomberEnemy";		//! 自爆ゾンビのオブジェクト名。
+	constexpr const char* GO_NAME_BITE_ENEMY = "bileEnemy";			//! 噛みつき／酸ゾンビのオブジェクト名。
+
+	/**
+	 * @brief 指定種の稼働中ゾンビを一覧へ追加する（Director 不在時のフォールバック）。
+	 * @tparam TEnemy 敵クラス。
+	 * @param outEnemies 追加先の一覧。
+	 * @param pObjectName 検索するゲームオブジェクト名。
+	 */
+	template<typename TEnemy>
+	void AppendActiveEnemiesByName(std::vector<nsApp::nsActor::IEnemy*>& outEnemies, const char* pObjectName)
+	{
+		/* 指定名の敵を走査し、稼働中の個体だけを一覧へ積む。*/
+		for (TEnemy* pEnemy : FindGOs<TEnemy>(pObjectName))
+		{
+			/* 無効またはプール待機中の個体は除外する。*/
+			if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+				continue;
+
+			outEnemies.push_back(pEnemy);
+		}
+	}
 
 	/**
 	 * @brief 両端がなめらかな 0〜1 の補間値を作る。
@@ -67,27 +93,49 @@ namespace nsApp
 {
 	namespace nsActor
 	{
+		void PlayerCalc::PrepareEnemyHitCache()
+		{
+			CollectActiveEnemies(workEnemies_);
+			bEnemyCacheValid_ = true;
+		}
+
+
+		void PlayerCalc::ClearEnemyHitCache()
+		{
+			bEnemyCacheValid_ = false;
+		}
+
+
+		void PlayerCalc::ResetCachedDirector()
+		{
+			/* 破棄された Director を参照し続けないようキャッシュと作業一覧を空にする。*/
+			pCachedDirector_ = nullptr;
+			workEnemies_.clear();
+			bEnemyCacheValid_ = false;
+		}
+
+
 		void PlayerCalc::CollectActiveEnemies(std::vector<IEnemy*>& outEnemies)
 		{
+			/* 出力先を空にしてから収集を始める。*/
 			outEnemies.clear();
-			for (CommonEnemy* pEnemy : FindGOs<CommonEnemy>("commonEnemy"))
+
+			/* 本編は EnemyDirector のプールから取得する（毎発 FindGOs を避ける）。*/
+			if (pCachedDirector_ == nullptr || pCachedDirector_->IsDead())
+				pCachedDirector_ = FindGO<nsDirector::EnemyDirector>(GO_NAME_ENEMY_DIRECTOR);
+
+			/* プールが有効ならそのまま稼働中の敵を回収して終える。*/
+			if (pCachedDirector_ != nullptr && pCachedDirector_->GetPool() != nullptr)
 			{
-				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
-					continue;
-				outEnemies.push_back(pEnemy);
+				pCachedDirector_->GetPool()->CollectActive(outEnemies);
+				return;
 			}
-			for (BomberEnemy* pEnemy : FindGOs<BomberEnemy>("bomberEnemy"))
-			{
-				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
-					continue;
-				outEnemies.push_back(pEnemy);
-			}
-			for (BiteEnemy* pEnemy : FindGOs<BiteEnemy>("bileEnemy"))
-			{
-				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
-					continue;
-				outEnemies.push_back(pEnemy);
-			}
+
+			/* Director 不在時（射撃場など）のみ種類別に回収する。*/
+			pCachedDirector_ = nullptr;
+			AppendActiveEnemiesByName<CommonEnemy>(outEnemies, GO_NAME_COMMON_ENEMY);
+			AppendActiveEnemiesByName<BomberEnemy>(outEnemies, GO_NAME_BOMBER_ENEMY);
+			AppendActiveEnemiesByName<BiteEnemy>(outEnemies, GO_NAME_BITE_ENEMY);
 		}
 
 
@@ -183,13 +231,13 @@ namespace nsApp
 			if (pPlayer_ == nullptr)
 				return;
 			
-			/* いまのヒット情報をクリアして、敵を集める。*/
+			/* いまのヒット情報をクリアして、敵を集める（1発内キャッシュがあれば再利用）。*/
 			vecOutHits.clear();
-			std::vector<IEnemy*> enemies;
-			CollectActiveEnemies(enemies);
+			if (!bEnemyCacheValid_)
+				CollectActiveEnemies(workEnemies_);
 
 			/* 敵の数だけループして、レイに触れる敵を拾う。*/
-			for (IEnemy* pEnemy : enemies)
+			for (IEnemy* pEnemy : workEnemies_)
 			{
 				/* ヴァルプルギスの連射では、倒れ切る前の敵に次の弾を吸われないようにする。 */
 				if (pEnemy == nullptr || (skipDeadEnemies && pEnemy->IsDead()))

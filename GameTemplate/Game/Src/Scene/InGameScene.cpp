@@ -16,11 +16,16 @@
 #include "Src/Item/Pickup.h"
 #include "Src/InputObserver.h"
 #include "Src/UI/Pause/PauseUI.h"
+#include "Src/UI/Title/TitleShared.h"
 #include "Src/Sound/Types.h"
 #include "Src/Build/InGameLoader.h"
+#include "Src/Debug/MenuSmokeTest.h"
+#include "system/system.h"
 #include "GraphicsSetting.h" //! 別ソリューション。
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 
 namespace
 {
@@ -59,8 +64,9 @@ namespace
 	}
 	const char* sGroundModelPath_ = "Assets/modelData/ground.tkm";	//! 地面モデル。
 	const float fGroundScale_ = 200.0f;								//! 地面の拡大率。
-	const char* sGoalBeaconModelPath_ = "Assets/modelData/preset/VolumePointLight.tkm";	//! ゴール目印(発光球)。
-	const float fSafeRoomMarkerScale_ = 80.0f;						//! ゴール目印の拡大率(遠くからでも見える大きさ)。
+	/* VolumePointLight を大きくすると黒画面／固まりになる。通常球＋リムで目印にする。*/
+	const char* sGoalBeaconModelPath_ = "Assets/modelData/zombie/Bite/vomit_sphere.tkm";
+	const float fSafeRoomMarkerScale_ = 1.2f;						//! ゴール目印の拡大率（vomit_sphere 用）。
 	const float fSafeRoomMarkerHeight_ = 120.0f;					//! ゴール目印を目線あたりに浮かせる高さ。
 	const float fSafeRoomHeightTolerance_ = 200.0f;			//! 床と同じ階でのみクリアとする。
 	const char* sPickupSpawnFilePath_ = "Assets/data/pickupSpawn_stage1.tsv";	//! 銃と物資の配置表(射撃場と同じステージなので同じ表を使う)。
@@ -87,6 +93,39 @@ namespace
 		stFont.SetisDrawShadow(true);
 		stFont.SetPosition(-stFont.MeasureText().x * 0.5f, fY, 0.0f);
 	}
+
+	/**
+	 * @struct InGameSmokeState
+	 * @brief  本編スモークテストの進行状態を保持する。
+	 */
+	struct InGameSmokeState
+	{
+		bool bLoggedIntroStart_ = false;						//! Intro 開始ログを出力済みか。
+		bool bLoggedIntroReturn_ = false;						//! Intro 戻り演出ログを出力済みか。
+		bool bLoggedDirector_ = false;							//! EnemyDirector 生成ログを出力済みか。
+		int iPlayingFrames_ = 0;								//! Playing 開始からの経過フレーム数。
+		int iFireFrames_ = 0;									//! 連射検証中の経過フレーム数。
+		int iFireStartAmmo_ = -1;								//! 連射検証開始時の残弾数。
+		double dFireTotalMs_ = 0.0;								//! 連射検証中の合計フレーム時間(ms)。
+		double dFireMaxMs_ = 0.0;								//! 連射検証中の最大フレーム時間(ms)。
+		int iPauseStage_ = 0;									//! ポーズ開閉検証の段階。
+		int iPauseFrames_ = 0;									//! ポーズ検証中の待機フレーム数。
+		std::chrono::steady_clock::time_point stLastTick_{};	//! 前フレームの計測時刻。
+		bool bHasLastTick_ = false;								//! 前フレーム時刻を記録済みか。
+
+		/**
+		 * @brief 検証状態を初期値へ戻す。
+		 */
+		void Reset()
+		{
+			/* スモークテストの計測値と進行フラグを初期状態へ戻す。*/
+			*this = InGameSmokeState{};
+
+			/* 自動射撃の押しっぱなし状態も解除する。*/
+			nsApp::nsDebug::IsInGameSmokeFireHeld() = false;
+		}
+	};
+	InGameSmokeState stInGameSmoke_; //! 本編スモークテストの進行状態。
 }
 
 
@@ -146,9 +185,10 @@ namespace nsApp
 			 * キャラクターと重なって見えない壁になってしまうため、ここでは作らない。
 			 */
 
-			/* ゴール(セーフルーム)の目印を置く。ここへ到達で勝利。発光球を目線高さに浮かせて視認性を確保する。*/
+			/* ゴール(セーフルーム)の目印を置く。ここへ到達で勝利。*/
 			stSafeRoomModel_.Init(sGoalBeaconModelPath_, nullptr, 0, enModelUpAxisY);
 			stSafeRoomModel_.SetScale(Vector3(fSafeRoomMarkerScale_, fSafeRoomMarkerScale_, fSafeRoomMarkerScale_));
+			stSafeRoomModel_.SetRimLight(1.6f, 2.0f, vBeaconLightColor_);
 			{
 				Vector3 vMarkerPos = vSafeRoomPos_;
 				vMarkerPos.y += fSafeRoomMarkerHeight_;
@@ -168,11 +208,20 @@ namespace nsApp
 			/* プレイヤーを生成する。*/
 			CreatePlayer();
 
-			/* 敵の湧き係(EnemyDirector)を生成する。時間・同時数上限に応じて雑魚敵を湧かせ続ける。*/
-			pEnemyDirector_ = NewGO<nsDirector::EnemyDirector>(0, "enemyDirector");
-			pEnemyDirector_->SetTarget(pPlayer_);
+			/*
+			 * タイトル立ち絵は隠して更新を止める（破棄はしない。join で固まるため）。
+			 * 放置すると Intro カメラを上書きし、手が画面に残って固まったように見える。
+			 */
+			if (nsUI::TitleStage* pTitleStage = FindGO<nsUI::TitleStage>(nsUI::nsTitleShared::GO_NAME_TITLE_STAGE))
+			{
+				pTitleStage->SetVisible(false);
+				pTitleStage->Deactivate();
+			}
 
-			/* HUD / Pause も演出終了まで後回し。*/
+			/*
+			 * 敵ディレクターは Intro 中に作らない。
+			 * プール NewGO＋スポナー一式が演出と重なると黒画面で固まる。
+			 */
 
 			stCinematicOverlay_.Init("Assets/sprite/white.dds", FRAME_BUFFER_W, FRAME_BUFFER_H);
 			SetCenteredCaption(stCinematicCaption_, L"ステージ最奥のセーフルームへ向かえ", 1.05f, fStartCaptionY_);
@@ -181,8 +230,14 @@ namespace nsApp
 			/* 開始直後は黒幕。Start のヒッチを黒で隠し、最初の Update でカメラ演出へ入る。*/
 			stCinematicOverlay_.SetMulColor({ 0.0f, 0.0f, 0.0f, 1.0f });
 			stCinematicOverlay_.Update();
+			bDrawIntroText_ = false;
 			fPhaseTime_ = 0.0f;
 			enPhase_ = EnPhase::Intro;
+			if (nsDebug::IsInGameSmokeTest())
+			{
+				stInGameSmoke_.Reset();
+				nsDebug::AppendInGameSmokeLog("ingame_start_ok");
+			}
 			return true;
 		}
 
@@ -203,6 +258,10 @@ namespace nsApp
 				return;
 			}
 
+			/* Intro 明けに敵湧きを後付け（プール Init を演出と重ねない）。*/
+			if (pEnemyDirector_ == nullptr && fPlayTime_ >= 0.8f)
+				EnsureEnemyDirector();
+
 			/* 前フレームの移動・ダメージで決着していれば、戦績を確定する。*/
 			UpdateResultJudge();
 			if (enPhase_ != EnPhase::Playing)
@@ -219,6 +278,17 @@ namespace nsApp
 					if (command == nsUI::EnPauseCommand::Title)
 						BeginReturnToTitle();
 				}
+				if (nsDebug::IsInGameSmokeTest() && stInGameSmoke_.iPauseStage_ == 1)
+				{
+					stInGameSmoke_.iPauseFrames_++;
+					if (stInGameSmoke_.iPauseFrames_ >= 5)
+					{
+						nsDebug::AppendInGameSmokeLog("pause_open_ok");
+						nsSystem::SetGamePaused(false);
+						stInGameSmoke_.iPauseStage_ = 2;
+						stInGameSmoke_.iPauseFrames_ = 0;
+					}
+				}
 				return;
 			}
 
@@ -228,52 +298,95 @@ namespace nsApp
 			/* 再生中エフェクトの寿命を進める。*/
 			stEffectList_.Update(fDeltaTime);
 
-			/** 各UIに情報を引き渡す */
-			{
-				/** プレイヤーHPバー */
-				{
-					const uint8_t playerMaxHP = pPlayer_->GetMaxHP();		//プレイヤーの最大HPを取得
-					const uint8_t playerCurrentHP = pPlayer_->GetCurrentHP();	//プレイヤーの現在HPを取得
-
-					HPBarNotify* hpBarNotify = new HPBarNotify();
-					hpBarNotify->prayerMaxHP_ = playerMaxHP;
-					hpBarNotify->prayerHP_ = playerCurrentHP;
-
-					nsUI::InGameUIManager::GetInstance()->AddNotify(hpBarNotify);
-				}
-
-				/** 装備枠 */
-				{
-					auto& weaponInventory = pPlayer_->GetWeaponInventory();
-					const nsWeapon::Weapon* pMainWeapon = weaponInventory.GetWeapon(nsWeapon::EnWeaponSlot::Main);
-					const nsWeapon::Weapon* pSubWeapon = weaponInventory.GetWeapon(nsWeapon::EnWeaponSlot::Sub);
-					/* 二丁拳銃への統合後など、メイン枠が空でもUI更新を継続できるようにする。 */
-					const uint8_t mainCurrentShots = pMainWeapon != nullptr ? pMainWeapon->GetCurrentAmmo() : 0;	//メイン武器マガジン内弾数
-					const uint16_t mainReserveShots = pMainWeapon != nullptr ? pMainWeapon->GetReserveAmmo() : 0;	//メイン武器予備弾数
-					const uint8_t subCurrentShots = pSubWeapon != nullptr ? pSubWeapon->GetCurrentAmmo() : 0;	//サブ武器マガジン内弾数
-					const nsWeapon::EnWeaponType mainWeapon = pMainWeapon != nullptr ? pMainWeapon->GetType() : nsWeapon::EnWeaponType::Num;	//メイン武器
-					const nsWeapon::EnWeaponType subWeapon = pSubWeapon != nullptr ? pSubWeapon->GetType() : nsWeapon::EnWeaponType::Num;	//サブ武器
-					const nsWeapon::EnWeaponSlot aimingWeapon = pPlayer_->GetWeaponInventory().GetCurrentSlot();	//構えている武器種を取得
-					
-					WeaponFrameNotify* weaponFrameNotify = new WeaponFrameNotify();
-					weaponFrameNotify->changeMainWeapon_ = mainWeapon;
-					weaponFrameNotify->changeSubWeapon_ = subWeapon;
-					weaponFrameNotify->changeAimingWeapon_ = aimingWeapon;
-					weaponFrameNotify->mainCurrentShots_ = mainCurrentShots;
-					weaponFrameNotify->mainReserveShots_ = mainReserveShots;
-					weaponFrameNotify->subCurrentShots_ = subCurrentShots;
-
-					nsUI::InGameUIManager::GetInstance()->AddNotify(weaponFrameNotify);
-				}
-			}
-
-			nsUI::InGameUIManager::GetInstance()->Update();
+			/* 各UIに情報を引き渡す。*/
+			PushGameplayUiNotify();
 
 			/* 一人称と三人称を切り替える(デバッグ用)。*/
 			UpdateViewModeSwitch();
 
 			/* カメラをプレイヤーへ追従させる。*/
 			UpdateCamera();
+
+			/* 本編自動動作チェック（-inGameSmokeTest）。*/
+			if (nsDebug::IsInGameSmokeTest())
+			{
+				const auto now = std::chrono::steady_clock::now();
+				double frameMs = 0.0;
+				if (stInGameSmoke_.bHasLastTick_)
+					frameMs = std::chrono::duration<double, std::milli>(now - stInGameSmoke_.stLastTick_).count();
+				stInGameSmoke_.stLastTick_ = now;
+				stInGameSmoke_.bHasLastTick_ = true;
+
+				stInGameSmoke_.iPlayingFrames_++;
+				if (stInGameSmoke_.iPlayingFrames_ == 1)
+					nsDebug::AppendInGameSmokeLog("playing_frame_1");
+				else if (stInGameSmoke_.iPlayingFrames_ == 5)
+					nsDebug::AppendInGameSmokeLog("playing_frame_5");
+
+				if (pEnemyDirector_ != nullptr && !stInGameSmoke_.bLoggedDirector_)
+				{
+					stInGameSmoke_.bLoggedDirector_ = true;
+					nsDebug::AppendInGameSmokeLog("director_created");
+				}
+
+				/* 1) Playing開始後、フルオート射撃を90フレーム計測（連射の重さ検証）。*/
+				if (stInGameSmoke_.iPlayingFrames_ >= 10 && stInGameSmoke_.iFireFrames_ < 90 && pPlayer_ != nullptr)
+				{
+					if (stInGameSmoke_.iFireFrames_ == 0)
+					{
+						pPlayer_->GetWeaponInventory().SwitchToSlot(nsWeapon::EnWeaponSlot::Main);
+						if (auto* pWep = pPlayer_->GetWeaponInventory().GetCurrentWeapon())
+							stInGameSmoke_.iFireStartAmmo_ = static_cast<int>(pWep->GetCurrentAmmo());
+						nsDebug::IsInGameSmokeFireHeld() = true;
+						nsDebug::AppendInGameSmokeLog("fire_burst_start");
+					}
+					else
+					{
+						stInGameSmoke_.dFireTotalMs_ += frameMs;
+						if (frameMs > stInGameSmoke_.dFireMaxMs_)
+							stInGameSmoke_.dFireMaxMs_ = frameMs;
+					}
+					stInGameSmoke_.iFireFrames_++;
+					if (stInGameSmoke_.iFireFrames_ == 90)
+					{
+						nsDebug::IsInGameSmokeFireHeld() = false;
+						int endAmmo = -1;
+						if (auto* pWep = pPlayer_->GetWeaponInventory().GetCurrentWeapon())
+							endAmmo = static_cast<int>(pWep->GetCurrentAmmo());
+						const int fired = (stInGameSmoke_.iFireStartAmmo_ >= 0 && endAmmo >= 0)
+							? (stInGameSmoke_.iFireStartAmmo_ - endAmmo)
+							: -1;
+						const double avgMs = stInGameSmoke_.dFireTotalMs_ / 89.0;
+						char buf[160];
+						sprintf_s(buf, "fire_burst_done shots=%d avg_ms=%.2f max_ms=%.2f", fired, avgMs, stInGameSmoke_.dFireMaxMs_);
+						nsDebug::AppendInGameSmokeLog(buf);
+					}
+				}
+				/* 2) 敵プール段階初期化＆更新が十分回った後にポーズ開閉を検証。*/
+				else if (stInGameSmoke_.iFireFrames_ >= 90 && stInGameSmoke_.bLoggedDirector_ && fPlayTime_ >= 3.5f)
+				{
+					if (stInGameSmoke_.iPauseStage_ == 0)
+					{
+						char buf[128];
+						sprintf_s(buf, "enemy_pool_and_update_ok play_time=%.2f", fPlayTime_);
+						nsDebug::AppendInGameSmokeLog(buf);
+						nsSystem::SetGamePaused(true);
+						stInGameSmoke_.iPauseStage_ = 1;
+						stInGameSmoke_.iPauseFrames_ = 0;
+					}
+					else if (stInGameSmoke_.iPauseStage_ == 2)
+					{
+						stInGameSmoke_.iPauseFrames_++;
+						if (stInGameSmoke_.iPauseFrames_ >= 5)
+						{
+							nsDebug::AppendInGameSmokeLog("pause_close_ok");
+							nsDebug::AppendInGameSmokeLog("PASS");
+							stInGameSmoke_.iPauseStage_ = 3;
+							g_gameLoop.m_isLoop = false;
+						}
+					}
+				}
+			}
 		}
 
 
@@ -299,9 +412,18 @@ namespace nsApp
 				return;
 
 			stCinematicOverlay_.Draw(rc);
-			stCinematicCaption_.Draw(rc);
 			if (enPhase_ == EnPhase::Intro)
-				stSkipHint_.Draw(rc);
+			{
+				if (bDrawIntroText_)
+				{
+					stCinematicCaption_.Draw(rc);
+					stSkipHint_.Draw(rc);
+				}
+			}
+			else
+			{
+				stCinematicCaption_.Draw(rc);
+			}
 		}
 
 
@@ -332,6 +454,65 @@ namespace nsApp
 		}
 
 
+		void InGameScene::PushGameplayUiNotify()
+		{
+			if (pPlayer_ == nullptr)
+				return;
+
+			nsUI::InGameUIManager* pUiManager = nsUI::InGameUIManager::GetInstance();
+			if (pUiManager == nullptr)
+				return;
+
+			/* プレイヤーHPバー。*/
+			{
+				const uint8_t playerMaxHP = pPlayer_->GetMaxHP();
+				const uint8_t playerCurrentHP = pPlayer_->GetCurrentHP();
+
+				HPBarNotify* hpBarNotify = new HPBarNotify();
+				hpBarNotify->prayerMaxHP_ = playerMaxHP;
+				hpBarNotify->prayerHP_ = playerCurrentHP;
+
+				pUiManager->AddNotify(hpBarNotify);
+			}
+
+			/* 装備枠。*/
+			{
+				auto& weaponInventory = pPlayer_->GetWeaponInventory();
+				const nsWeapon::Weapon* pMainWeapon = weaponInventory.GetWeapon(nsWeapon::EnWeaponSlot::Main);
+				const nsWeapon::Weapon* pSubWeapon = weaponInventory.GetWeapon(nsWeapon::EnWeaponSlot::Sub);
+				/* 二丁拳銃への統合後など、メイン枠が空でもUI更新を継続できるようにする。 */
+				const uint8_t mainCurrentShots = pMainWeapon != nullptr ? pMainWeapon->GetCurrentAmmo() : 0;
+				const uint16_t mainReserveShots = pMainWeapon != nullptr ? pMainWeapon->GetReserveAmmo() : 0;
+				const uint8_t subCurrentShots = pSubWeapon != nullptr ? pSubWeapon->GetCurrentAmmo() : 0;
+				const nsWeapon::EnWeaponType mainWeapon = pMainWeapon != nullptr ? pMainWeapon->GetType() : nsWeapon::EnWeaponType::Num;
+				const nsWeapon::EnWeaponType subWeapon = pSubWeapon != nullptr ? pSubWeapon->GetType() : nsWeapon::EnWeaponType::Num;
+				const nsWeapon::EnWeaponSlot aimingWeapon = weaponInventory.GetCurrentSlot();
+
+				WeaponFrameNotify* weaponFrameNotify = new WeaponFrameNotify();
+				weaponFrameNotify->changeMainWeapon_ = mainWeapon;
+				weaponFrameNotify->changeSubWeapon_ = subWeapon;
+				weaponFrameNotify->changeAimingWeapon_ = aimingWeapon;
+				weaponFrameNotify->mainCurrentShots_ = mainCurrentShots;
+				weaponFrameNotify->mainReserveShots_ = mainReserveShots;
+				weaponFrameNotify->subCurrentShots_ = subCurrentShots;
+
+				pUiManager->AddNotify(weaponFrameNotify);
+			}
+
+			pUiManager->Update();
+		}
+
+
+		void InGameScene::EnsureEnemyDirector()
+		{
+			if (pEnemyDirector_ != nullptr)
+				return;
+
+			pEnemyDirector_ = NewGO<nsDirector::EnemyDirector>(0, "enemyDirector");
+			pEnemyDirector_->SetTarget(pPlayer_);
+		}
+
+
 		void InGameScene::TearDownWorld()
 		{
 			DeleteGO(pCinematicSound_);
@@ -354,7 +535,10 @@ namespace nsApp
 
 			/* 一人称腕は描画エンジン直登録なので、DeleteGO 前に外す。*/
 			if (pPlayer_ != nullptr)
+			{
 				pPlayer_->HideVisuals();
+				pPlayer_->ResetCachedEnemyDirector();
+			}
 
 			/* 敵の湧き係と敵本体。*/
 			if (pEnemyDirector_ != nullptr)
@@ -418,11 +602,18 @@ namespace nsApp
 
 			nsSystem::SetGamePaused(false);
 			nsSystem::SetCinematicActive(false);
+			nsDebug::IsInGameSmokeFireHeld() = false;
 		}
 
 
 		void InGameScene::UpdateIntro(float fDeltaTime)
 		{
+			if (nsDebug::IsInGameSmokeTest() && !stInGameSmoke_.bLoggedIntroStart_)
+			{
+				stInGameSmoke_.bLoggedIntroStart_ = true;
+				nsDebug::AppendInGameSmokeLog("intro_first_frame");
+			}
+
 			const float fPreviousTime = fPhaseTime_;
 			fPhaseTime_ += fDeltaTime;
 			if (fPreviousTime >= 0.2f && fPhaseTime_ < fIntroReturnTime_ &&
@@ -431,9 +622,18 @@ namespace nsApp
 				fPhaseTime_ = fIntroReturnTime_;
 			}
 
+			if (nsDebug::IsInGameSmokeTest() && !stInGameSmoke_.bLoggedIntroReturn_ && fPhaseTime_ >= fIntroReturnTime_)
+			{
+				stInGameSmoke_.bLoggedIntroReturn_ = true;
+				nsDebug::AppendInGameSmokeLog("intro_return_phase");
+			}
+
 			if (fPhaseTime_ >= fIntroEndTime_)
 			{
+				if (nsDebug::IsInGameSmokeTest())
+					nsDebug::AppendInGameSmokeLog("intro_end_enter");
 				enPhase_ = EnPhase::Playing;
+				bDrawIntroText_ = false;
 				UpdateCamera();
 				stSafeRoomModel_.SetRimLight(0.0f, 2.0f, vBeaconLightColor_);
 				nsSystem::SetCinematicActive(false);
@@ -441,6 +641,9 @@ namespace nsApp
 				const auto& settings = nsData::GraphicsSetting::Get(); // レリックの配置と装備に使う難易度・解禁状態。
 				if (pPlayer_ != nullptr && settings.IsValpurgisAllowed() && settings.IsValpurgisUnlocked())
 					pPlayer_->GiveValpurgis();
+				PushGameplayUiNotify();
+				if (nsDebug::IsInGameSmokeTest())
+					nsDebug::AppendInGameSmokeLog("intro_end_done");
 				return;
 			}
 
@@ -463,6 +666,7 @@ namespace nsApp
 			const float fTextAlpha = fPhaseTime_ < fIntroReturnTime_
 				? SmoothStep(fPhaseTime_ / 0.35f) * (1.0f - fFadeAlpha)
 				: 0.0f;
+			bDrawIntroText_ = (fTextAlpha > 0.001f);
 			stCinematicCaption_.SetColor(1.0f, 0.93f, 0.77f, fTextAlpha);
 			stSkipHint_.SetColor(0.85f, 0.85f, 0.85f, fTextAlpha);
 			stCinematicOverlay_.SetMulColor({ 0.0f, 0.0f, 0.0f, fFadeAlpha });

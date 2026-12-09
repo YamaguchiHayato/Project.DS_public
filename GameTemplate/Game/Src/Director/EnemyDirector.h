@@ -77,6 +77,10 @@ namespace nsApp
 			nsActor::Player* pTarget_ = nullptr; //! 追跡対象のプレイヤー(非所有)。
 			EnemyPool enemyPool_; //! 敵を生成するためのスポナー用プール。
 			std::vector<EnemySpawner*> vecSpawners_; //! 配置表の行ごとに置いたスポナー。
+			bool bPoolReady_ = false; //! プール InitStep 完了か。
+			bool bSpawnersReady_ = false; //! スポナー配置済みか。
+			int iSpawnerBuildIndex_ = 0; //! スポナーを少しずつ立てる添字。
+			std::vector<EnemySpawnSetting> vecPendingSettings_; //! SpawnFromTable 用の読み込み結果。
 		};
 	}
 }

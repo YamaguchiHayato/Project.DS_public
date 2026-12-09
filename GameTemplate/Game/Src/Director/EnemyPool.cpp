@@ -29,20 +29,63 @@ namespace nsApp
 	{
 		void EnemyPool::Init()
 		{
-			/* すでに初期化済みなら何もしない。*/
+			/* 一括で埋める（デバッグ用）。本編は InitStep を使う。*/
+			while (!InitStep(64))
+			{
+			}
+		}
+
+
+		bool EnemyPool::InitStep(int iMaxNewThisFrame)
+		{
 			if (bInited_)
-				return;
+				return true;
 
-			/* プールのサイズ分、敵キャラクターを生成する。*/
-			for (int i = 0; i < iPoolSize_; i++)
+			if (iMaxNewThisFrame < 1)
+				iMaxNewThisFrame = 1;
+
+			int iCreated = 0;
+			for (int i = 0; i < COMMON_POOL_SIZE && iCreated < iMaxNewThisFrame; ++i)
+			{
+				if (pCommonPoolNum_[i] != nullptr)
+					continue;
 				pCommonPoolNum_[i] = NewGO<nsActor::CommonEnemy>(0, "commonEnemy");
-			for (int i = 0; i < iBomberPoolSize_; i++)
+				++iCreated;
+			}
+			for (int i = 0; i < BOMBER_POOL_SIZE && iCreated < iMaxNewThisFrame; ++i)
+			{
+				if (pBomberPoolNum_[i] != nullptr)
+					continue;
 				pBomberPoolNum_[i] = NewGO<nsActor::BomberEnemy>(0, "bomberEnemy");
-			for (int i = 0; i < iBitePoolSize_; i++)
+				++iCreated;
+			}
+			for (int i = 0; i < BITE_POOL_SIZE && iCreated < iMaxNewThisFrame; ++i)
+			{
+				if (pBitePoolNum_[i] != nullptr)
+					continue;
 				pBitePoolNum_[i] = NewGO<nsActor::BiteEnemy>(0, "bileEnemy");
+				++iCreated;
+			}
 
-			/* 初期化済みフラグを立てる。*/
+			/* 全枠が埋まっていれば完了。*/
+			for (int i = 0; i < COMMON_POOL_SIZE; ++i)
+			{
+				if (pCommonPoolNum_[i] == nullptr)
+					return false;
+			}
+			for (int i = 0; i < BOMBER_POOL_SIZE; ++i)
+			{
+				if (pBomberPoolNum_[i] == nullptr)
+					return false;
+			}
+			for (int i = 0; i < BITE_POOL_SIZE; ++i)
+			{
+				if (pBitePoolNum_[i] == nullptr)
+					return false;
+			}
+
 			bInited_ = true;
+			return true;
 		}
 
 
@@ -56,7 +99,7 @@ namespace nsApp
 			if (enType == CharacterModelType::Common)
 			{
 				/* プールのサイズ分、敵キャラクターを探す。*/
-				for (int i = 0; i < iPoolSize_; ++i)
+				for (int i = 0; i < COMMON_POOL_SIZE; ++i)
 				{
 					/* プールの敵キャラクターが非アクティブであれば、生成する。*/
 					if (pCommonPoolNum_[i] == nullptr || !pCommonPoolNum_[i]->IsPoolInactive())
@@ -75,7 +118,7 @@ namespace nsApp
 			if (enType == CharacterModelType::Bomber)
 			{
 				/* プールのサイズ分、敵キャラクターを探す。*/
-				for (int i = 0; i < iBomberPoolSize_; ++i)
+				for (int i = 0; i < BOMBER_POOL_SIZE; ++i)
 				{
 					/* プールの敵キャラクターが非アクティブであれば、生成する。*/
 					if (pBomberPoolNum_[i] == nullptr || !pBomberPoolNum_[i]->IsPoolInactive())
@@ -91,7 +134,7 @@ namespace nsApp
 			/* バイルゾンビの生成。*/
 			if (enType == CharacterModelType::Bite)
 			{
-				for (int i = 0; i < iBitePoolSize_; ++i)
+				for (int i = 0; i < BITE_POOL_SIZE; ++i)
 				{
 					if (pBitePoolNum_[i] == nullptr || !pBitePoolNum_[i]->IsPoolInactive())
 						continue;
@@ -128,20 +171,20 @@ namespace nsApp
 				return false;
 
 			/* Common プールを順に見て、Start 前の個体があれば待つ。*/
-			for (int i = 0; i < iPoolSize_; ++i)
+			for (int i = 0; i < COMMON_POOL_SIZE; ++i)
 			{
 				if (pCommonPoolNum_[i] == nullptr || !pCommonPoolNum_[i]->IsStart())
 					return false;
 			}
 
 			/* Bomber プールも同様。*/
-			for (int i = 0; i < iBomberPoolSize_; ++i)
+			for (int i = 0; i < BOMBER_POOL_SIZE; ++i)
 			{
 				if (pBomberPoolNum_[i] == nullptr || !pBomberPoolNum_[i]->IsStart())
 					return false;
 			}
 
-			for (int i = 0; i < iBitePoolSize_; ++i)
+			for (int i = 0; i < BITE_POOL_SIZE; ++i)
 			{
 				if (pBitePoolNum_[i] == nullptr || !pBitePoolNum_[i]->IsStart())
 					return false;
@@ -156,7 +199,7 @@ namespace nsApp
 			int iCount = 0; //! 付近の敵の数をカウントする変数。	
 
 			/* Common: アクティブかつ範囲内だけ数える。*/
-			for (int i = 0; i < iPoolSize_; ++i)
+			for (int i = 0; i < COMMON_POOL_SIZE; ++i)
 			{
 				nsActor::CommonEnemy* pEnemy = pCommonPoolNum_[i];
 				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
@@ -167,9 +210,20 @@ namespace nsApp
 			}
 
 			/* Bomber: 同上。種類を分けず「付近の敵」としてまとめて数える。*/
-			for (int i = 0; i < iBomberPoolSize_; ++i)
+			for (int i = 0; i < BOMBER_POOL_SIZE; ++i)
 			{
 				nsActor::BomberEnemy* pEnemy = pBomberPoolNum_[i];
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				if (DistanceXZ(pEnemy->GetPosition(), vCenter) > fRange)
+					continue;
+				++iCount;
+			}
+
+			/* Bite も付近上限に含める。*/
+			for (int i = 0; i < BITE_POOL_SIZE; ++i)
+			{
+				nsActor::BiteEnemy* pEnemy = pBitePoolNum_[i];
 				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
 					continue;
 				if (DistanceXZ(pEnemy->GetPosition(), vCenter) > fRange)
@@ -188,12 +242,42 @@ namespace nsApp
 		}
 
 
+		void EnemyPool::CollectActive(std::vector<nsActor::IEnemy*>& outEnemies) const
+		{
+			outEnemies.clear();
+			if (!bInited_)
+				return;
+
+			for (int i = 0; i < COMMON_POOL_SIZE; ++i)
+			{
+				nsActor::CommonEnemy* pEnemy = pCommonPoolNum_[i];
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				outEnemies.push_back(pEnemy);
+			}
+			for (int i = 0; i < BOMBER_POOL_SIZE; ++i)
+			{
+				nsActor::BomberEnemy* pEnemy = pBomberPoolNum_[i];
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				outEnemies.push_back(pEnemy);
+			}
+			for (int i = 0; i < BITE_POOL_SIZE; ++i)
+			{
+				nsActor::BiteEnemy* pEnemy = pBitePoolNum_[i];
+				if (pEnemy == nullptr || pEnemy->IsPoolInactive())
+					continue;
+				outEnemies.push_back(pEnemy);
+			}
+		}
+
+
 		int EnemyPool::ActiveCount() const
 		{
 			int iCount = 0;
 
 			/* Common の戦場に出ている数。*/
-			for (int i = 0; i < iPoolSize_; ++i)
+			for (int i = 0; i < COMMON_POOL_SIZE; ++i)
 			{
 				if (pCommonPoolNum_[i] == nullptr || pCommonPoolNum_[i]->IsPoolInactive())
 					continue;
@@ -201,9 +285,17 @@ namespace nsApp
 			}
 
 			/* Bomber も戦場に出ている分を足す。*/
-			for (int i = 0; i < iBomberPoolSize_; ++i)
+			for (int i = 0; i < BOMBER_POOL_SIZE; ++i)
 			{
 				if (pBomberPoolNum_[i] == nullptr || pBomberPoolNum_[i]->IsPoolInactive())
+					continue;
+				++iCount;
+			}
+
+			/* Bite も同様。*/
+			for (int i = 0; i < BITE_POOL_SIZE; ++i)
+			{
+				if (pBitePoolNum_[i] == nullptr || pBitePoolNum_[i]->IsPoolInactive())
 					continue;
 				++iCount;
 			}
@@ -221,17 +313,17 @@ namespace nsApp
 				DeleteGO(pPuddle);
 
 			/* 種類ごとに配列を回して破棄する。ポインタは消して、二重破棄を防ぐ。*/
-			for (int size = 0; size < iPoolSize_; ++size)
+			for (int size = 0; size < COMMON_POOL_SIZE; ++size)
 			{
 				DeleteGO(pCommonPoolNum_[size]);
 				pCommonPoolNum_[size] = nullptr;
 			}
-			for (int size = 0; size < iBomberPoolSize_; ++size)
+			for (int size = 0; size < BOMBER_POOL_SIZE; ++size)
 			{
 				DeleteGO(pBomberPoolNum_[size]);
 				pBomberPoolNum_[size] = nullptr;
 			}
-			for (int size = 0; size < iBitePoolSize_; ++size)
+			for (int size = 0; size < BITE_POOL_SIZE; ++size)
 			{
 				DeleteGO(pBitePoolNum_[size]);
 				pBitePoolNum_[size] = nullptr;

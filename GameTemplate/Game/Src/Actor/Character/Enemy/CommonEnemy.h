@@ -338,6 +338,11 @@ namespace nsApp
 			void InitCharacterModel();
 
 			/**
+			 * @brief モデル未読込なら InitCharacterModel する（プール遅延ロード用）。
+			 */
+			void EnsureCharacterModelLoaded();
+
+			/**
 			 * @brief 対象への水平ベクトルを更新する。
 			 */
 			void UpdateToTargetVector();
@@ -419,6 +424,7 @@ namespace nsApp
 			float fModelAlpha_ = 1.0f; //! 表示用のα値。
 			bool bDeathEffectPlayed_ = false; //! 死亡エフェクトを出したか。
 			bool bPoolInactive_ = true;	//! true ならプール待機中。
+			bool bCharacterModelReady_ = false;	//! InitCharacterModel 済みか（待機中は遅延ロード）。
 			nsData::EnemyStatus stStatus_; //! TSV の Common 行。		
 			EnemyHitFlash hitFlash_;	//! 流血OFF時の赤点滅。
 		};

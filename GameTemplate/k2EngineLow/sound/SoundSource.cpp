@@ -34,7 +34,9 @@ namespace nsK2EngineLow {
 
 	void SoundSource::Init(const int number, bool is3DSound)
 	{
-		m_isAvailable = false;
+		/* 再利用で Init し直すとき、既存のソースボイスを破棄してリークを防ぐ。*/
+		ReleaseVoice();
+
 		m_waveFile = g_soundEngine->GetWaveFileBank().FindWaveFile(number);
 		if (!m_waveFile) {
 			//TODO ここにエラーメッセージ。
@@ -43,6 +45,9 @@ namespace nsK2EngineLow {
 		}
 		//サウンドボイスソースを作成。
 		m_sourceVoice = g_soundEngine->CreateXAudio2SourceVoice(m_waveFile.get(), is3DSound);
+		if (m_sourceVoice == nullptr) {
+			return;
+		}
 		if (is3DSound) {
 			g_soundEngine->Add3DSoundSource(this);
 		}
@@ -89,14 +94,22 @@ namespace nsK2EngineLow {
 		m_isLoop = isLoop;
 	}
 
-	void SoundSource::Release()
+	void SoundSource::ReleaseVoice()
 	{
 		if (m_sourceVoice != nullptr) {
+			m_sourceVoice->Stop();
 			m_sourceVoice->DestroyVoice();
 			m_sourceVoice = nullptr;
 		}
+		m_isPlaying = false;
+		m_isAvailable = false;
 		Remove3DSound();
-		DeleteGO(this);
+	}
+
+	void SoundSource::Release()
+	{
+		/* GO 破棄（DeleteGO）は所有側へ委ね、ここではボイスと3D登録の解放だけに徹する。*/
+		ReleaseVoice();
 	}
 	void SoundSource::Play(char* buff, unsigned int bufferSize)
 	{
@@ -137,8 +150,10 @@ namespace nsK2EngineLow {
 				Play(m_isLoop);
 			}
 			else {
-				m_isAvailable = false;//ADD
-				//DeleteGO(this);//自動削除はしない。
+				/*
+				 * Available を落とすと PlaySE 再利用ができず、
+				 * 撃つたびに CreateSourceVoice して固まる。
+				 */
 				Remove3DSound();
 			}
 		}

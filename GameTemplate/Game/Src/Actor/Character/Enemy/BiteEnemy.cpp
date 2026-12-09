@@ -17,9 +17,10 @@ namespace nsApp
 	{
 		Vector3 BiteEnemy::GetFacingDirection() const
 		{
-			Vector3 forward = Vector3::AxisZ; // 姿勢を適用する前のモデルの前方軸。
-			look_.Apply(forward);
-			return forward;
+			/* モデルの初期前方軸へ現在の向き回転を適用して正面方向を返す。*/
+			Vector3 vForward = Vector3::AxisZ;
+			look_.Apply(vForward);
+			return vForward;
 		}
 
 #define TYPE_BITE CharacterModelType::Bite
@@ -65,12 +66,6 @@ namespace nsApp
 			stCharacterStatus_.stHp_.iMaxHP_ = status_.iMaxHp_;
 			stCharacterStatus_.stHp_.iCurrentHP_ = status_.iMaxHp_;
 
-			/* 本番モデルとアニメーションをロードする。*/
-			InitCharacterModel();
-
-			/* 待機アニメから開始する。*/
-			PlayIdle();
-
 			/* 遷移樹を所有者に結び、Bite の枝を組む。*/
 			transition_.Bind(this);
 			transition_.BuildBiteTree();
@@ -78,16 +73,16 @@ namespace nsApp
 			/* 最初は待機ステートから始める。*/
 			pStateMachine_->ChangeState(new EnemyIdleState());
 			transition_.SetCurrentState(EnEnemyState::Idle);
-			stModel_.SetCharacterScale(Vector3::One);
 
-			/* プール待機状態にする。*/
+			/* プール待機中はモデルを読まない。*/
 			if (poolInactive_)
 			{
 				Deactivate();
 			}
 			else
 			{
-				/* 戦場に出す場合は不透明で出す。*/
+				EnsureCharacterModelLoaded();
+				stModel_.SetCharacterScale(Vector3::One);
 				modelAlpha_ = 1.0f;
 				stModel_.SetAlpha(modelAlpha_);
 				ApplyModelTransform();
@@ -515,10 +510,22 @@ namespace nsApp
 		}
 
 
+		void BiteEnemy::EnsureCharacterModelLoaded()
+		{
+			if (characterModelReady_)
+				return;
+			InitCharacterModel();
+			characterModelReady_ = true;
+		}
+
+
 		void BiteEnemy::Activate(const Vector3& pos, ICharacter* target)
 		{
 			/* 戦場で動かす。*/
 			poolInactive_ = false;
+
+			/* 初出場で初めてモデルを読む。*/
+			EnsureCharacterModelLoaded();
 
 			/* 呼び出し側から渡された位置・標的を使う。*/
 			SetPosition(pos);

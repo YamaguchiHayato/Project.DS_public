@@ -157,6 +157,24 @@ namespace nsApp
 				systems_.GetCalc().CollectActiveEnemies(outEnemies);
 			}
 
+			inline void PrepareEnemyHitCache()
+			{
+				systems_.GetCalc().PrepareEnemyHitCache();
+			}
+
+			inline void ClearEnemyHitCache()
+			{
+				systems_.GetCalc().ClearEnemyHitCache();
+			}
+
+			/**
+			 * @brief 敵ディレクターのキャッシュ参照を無効化する（シーン破棄時用）。
+			 */
+			inline void ResetCachedEnemyDirector()
+			{
+				systems_.GetCalc().ResetCachedDirector();
+			}
+
 			/**
 			 * @brief メディキットの使用進行度(0〜1)を設定する。
 			 * @param fValue 設定する進行度。
