@@ -221,7 +221,7 @@ namespace nsApp
 		}
 
 
-		void PlayerCalc::FireHitScan(nsWeapon::Weapon* pWeapon, const Vector3& vEyePos, const Vector3& vMuzzlePos, const Vector3& vAimDir)
+		void PlayerCalc::FireHitScan(nsWeapon::Weapon* pWeapon, const Vector3& vEyePos, const Vector3& vMuzzlePos, const Vector3& vAimDir, bool bDrawTracer)
 		{
 			/* nullの場合、処理しない。*/
 			if (pPlayer_ == nullptr || pWeapon == nullptr)
@@ -259,7 +259,10 @@ namespace nsApp
 			/* 解放弾は貫通数を使い切るまで奥へ伸びる。*/
 			if (!workHits_.empty() && (!bAwakened || static_cast<int>(workHits_.size()) == iMaxCount))
 				vRayEnd = workHits_.back().stResult_.vHitPoint_;
-			NewGO<nsWeapon::Tracer>(0, "tracer")->Setup(vMuzzlePos, vRayEnd, bAwakened);
+
+			/* 散弾は見た目の線を1本にまとめる（命中はペレットごと）。*/
+			if (bDrawTracer)
+				nsWeapon::Tracer::Spawn(vMuzzlePos, vRayEnd, bAwakened);
 		}	
 	}
 }

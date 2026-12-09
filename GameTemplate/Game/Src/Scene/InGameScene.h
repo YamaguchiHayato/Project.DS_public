@@ -91,6 +91,21 @@ namespace nsApp
 			 */
 			void UpdateResultJudge();
 
+			/**
+			 * @brief ポーズからタイトルへ戻る。Loading（戻り用）へ即切替する。
+			 */
+			void BeginReturnToTitle();
+
+			/**
+			 * @brief 本編のオブジェクト・UI・描画登録をすべて片付ける（何度呼んでも安全）。
+			 */
+			void TearDownWorld();
+
+			/**
+			 * @brief カメラ演出終了後に HUD / Pause / InGameUI を用意する（二重生成しない）。
+			 */
+			void EnsureGameplayUi();
+
 
 		public:
 			/**

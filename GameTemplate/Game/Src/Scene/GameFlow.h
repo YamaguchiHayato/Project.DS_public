@@ -14,6 +14,16 @@ namespace nsApp
 {
 	namespace nsScene
 	{
+		/**
+		 * @enum EnLoadingExit
+		 * @brief LoadingScene の行き先。
+		 */
+		enum class EnLoadingExit : uint8_t
+		{
+			InGame,	//! 本編へ（通常の読み込み）。
+			Title,	//! タイトルへ（ポーズからの戻り。読み込みはしない）。
+		};
+
 		class GameFlow : public IGameObject
 		{
 		public:
@@ -38,6 +48,34 @@ namespace nsApp
 				/* 次フレームで反映する切替先を予約。*/
 				enReserveSceneID_ = enSceneID;
 				enReserveDebugSceneID_ = EnDebugSceneID::None;
+			}
+
+			/**
+			 * @brief シーンを今フレームで切り替える（予約して即 Apply）。
+			 * @param enSceneID 切り替え先のシーンID。
+			 */
+			inline void ChangeSceneNow(EnSceneID enSceneID)
+			{
+				enReserveSceneID_ = enSceneID;
+				enReserveDebugSceneID_ = EnDebugSceneID::None;
+				ApplyReservedSceneChange();
+			}
+
+			/**
+			 * @brief LoadingScene 終了後の行き先を設定する。
+			 * @param enExit 本編またはタイトル。
+			 */
+			inline void SetLoadingExit(EnLoadingExit enExit)
+			{
+				enLoadingExit_ = enExit;
+			}
+
+			/**
+			 * @brief LoadingScene 終了後の行き先を取得する。
+			 */
+			inline EnLoadingExit GetLoadingExit() const
+			{
+				return enLoadingExit_;
 			}
 
 			/**
@@ -158,6 +196,7 @@ namespace nsApp
 			IScene* pCurrentScene_ = nullptr; //! 現在のシーン。
 			EnSceneID enReserveSceneID_ = EnSceneID::None; //! 予約された通常シーンID。
 			EnDebugSceneID enReserveDebugSceneID_ = EnDebugSceneID::None; //! 予約されたDebugシーンID。
+			EnLoadingExit enLoadingExit_ = EnLoadingExit::InGame; //! Loading の出口。
 			bool bMatchWon_ = false; //! 直近の試合結果(勝ち=true)。ResultSceneへ渡す。
 			int iMatchKillCount_ = 0; //! 直近の試合の撃破数。
 			float fMatchClearTime_ = 0.0f; //! 直近の試合にかかった時間(秒)。

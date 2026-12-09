@@ -68,9 +68,21 @@ namespace nsApp
 	{
 		PlayerView::~PlayerView()
 		{
-			/* 瘴気のもやを描画エンジンに残さない(消えたオブジェクトを描こうとして落ちないように)。*/
-			if (bIsSmokeRegistered_)
+			HideVisuals();
+		}
+
+
+		void PlayerView::HideVisuals()
+		{
+			/* 一人称の腕(PMX)を描画エンジンから外す。Deactivate だけでは残る。*/
+			viewModel_.SetVisible(false);
+
+			/* 瘴気のもやを描画エンジンに残さない。*/
+			if (bIsSmokeRegistered_ && g_renderingEngine != nullptr)
+			{
 				g_renderingEngine->SetStageLightObject(nullptr);
+				bIsSmokeRegistered_ = false;
+			}
 		}
 
 

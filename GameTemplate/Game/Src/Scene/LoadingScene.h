@@ -14,6 +14,7 @@ namespace nsApp
 		 * @date   2026/11/16: 銃＋円の光＋読＋数値バーの演出に差し替え。
 		 * @date   2026/11/17: InGameLoader の進捗を見積もるように変更。
 		 * @date   2026/12/05: 先行ロードの引き継ぎと、開始時・完了時の暗転フェードを追加。
+		 * @date   2026/12/09: ポーズからタイトルへ戻る用モード（読み込みなし）を追加。
 		 */
 		class LoadingScene : public IScene
 		{
@@ -102,8 +103,9 @@ namespace nsApp
 			float fadeElapsed_ = 0.0f;						//! 完了フェード開始からの秒数。
 			float fadeAlpha_ = 1.0f;						//! 黒幕の現在の不透明度(0〜1)。
 			bool isFadingOut_ = false;						//! 100%到達後の暗転フェード中か。
-			bool isFinished_ = false;						//! InGame への切替を予約済みか。
+			bool isFinished_ = false;						//! 次シーンへの切替を予約済みか。
 			bool isRevealStarted_ = false;					//! 黒待ちを終え、フェードインを開始したか。
+			bool bReturnToTitle_ = false;					//! ポーズからのタイトル戻りか（InGameLoader を使わない）。
 		};
 	}
 }

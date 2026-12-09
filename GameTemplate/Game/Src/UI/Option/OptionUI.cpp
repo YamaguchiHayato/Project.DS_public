@@ -3,10 +3,10 @@
 #include "OptionUI.h"
 #include "OptionStyle.h"
 #include "Src/UI/KeyConfig/KeyConfigUI.h"
-#include "Src/Input/CursorLocker/InputMapper.h"
 #include "Src/Input/MenuRawInput.h"
 #include "Src/UI/Gamepad/PadConfigUI.h"
 #include "Src/Sound/SoundManager.h"
+#include "Src/UI/Title/TitleShared.h"
 
 namespace
 {
@@ -37,7 +37,7 @@ namespace
 	constexpr float ORIGIN_X = 0.0f; //! 画面中央 X（スプライト空間）。
 	constexpr float ORIGIN_Y = 0.0f; //! 画面中央 Y（スプライト空間）。
 
-	constexpr float HOLD_STEP_FIRST_DELAY = 0.35f; //! 押し始めから連打開始までの秒。
+	constexpr float HOLD_STEP_FIRST_DELAY = 0.15f; //! 押し始めから連打開始までの秒。
 	constexpr float HOLD_STEP_REPEAT = 0.05f; //! 連打の間隔（秒）。
 }
 
@@ -70,7 +70,55 @@ namespace nsApp
 			canvas_.Start();
 			FillRows();
 
-			/* 開放直後に押されている入力。*/
+			/* Pause の NewGO 経路は最初から開いている。Title オーバーレイは PrepareAsOverlay 後に Open。*/
+			if (bIsOpen_)
+			{
+				HideTitleStage();
+				SeedWasFromCurrent();
+			}
+
+			return true;
+		}
+
+
+		void OptionUI::PrepareAsOverlay()
+		{
+			/* Title/Menu 事前生成。表示・入力は OpenOverlay まで止める。*/
+			bIsOpen_ = false;
+			close_ = false;
+		}
+
+
+		void OptionUI::OpenOverlay()
+		{
+			/* すでに開いていれば種まきだけやり直す。*/
+			bIsOpen_ = true;
+			close_ = false;
+			holdStepDir_ = 0;
+			holdStepTimer_ = 0.0f;
+			holdCursorDir_ = 0;
+			holdCursorTimer_ = 0.0f;
+			HideTitleStage();
+			SeedWasFromCurrent();
+			FillRows();
+		}
+
+
+		void OptionUI::CloseOverlay()
+		{
+			/* 破棄せず待機に戻す。*/
+			bIsOpen_ = false;
+			close_ = false;
+			holdStepDir_ = 0;
+			holdStepTimer_ = 0.0f;
+			holdCursorDir_ = 0;
+			holdCursorTimer_ = 0.0f;
+		}
+
+
+		void OptionUI::SeedWasFromCurrent()
+		{
+			/* 開放直後に押されているキーボード。*/
 			wasW_ = nsMenuRawInput::IsKeyDown('W') || nsMenuRawInput::IsKeyDown(VK_UP);
 			wasS_ = nsMenuRawInput::IsKeyDown('S') || nsMenuRawInput::IsKeyDown(VK_DOWN);
 			wasA_ = nsMenuRawInput::IsKeyDown('A') || nsMenuRawInput::IsKeyDown(VK_LEFT);
@@ -81,14 +129,13 @@ namespace nsApp
 			wasEnter_ = nsMenuRawInput::IsKeyDown(VK_RETURN);
 			wasEscape_ = nsMenuRawInput::IsKeyDown(VK_ESCAPE);
 
-			/* 開放直後に押されているパッド入力。*/
+			/* 開放直後に押されているパッド。*/
 			bool stickUp = false;
 			bool stickDown = false;
 			bool stickLeft = false;
 			bool stickRight = false;
 			nsMenuRawInput::ReadPadStickMenu(stickUp, stickDown, stickLeft, stickRight);
 
-			/* パッドの押下状態を記録する。*/
 			wasPadUp_ = nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonUp) || stickUp;
 			wasPadDown_ = nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonDown) || stickDown;
 			wasPadLeft_ = nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonLeft) || stickLeft;
@@ -98,37 +145,53 @@ namespace nsApp
 			wasPadLB_ = nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonLB1);
 			wasPadRB_ = nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonRB1);
 			wasPadY_ = nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonY);
+		}
 
-			return true;
+
+		void OptionUI::HideTitleStage()
+		{
+			/* オプション中は立ち絵を出さない。*/
+			nsUI::TitleStage* pStage = FindGO<nsUI::TitleStage>(nsUI::nsTitleShared::GO_NAME_TITLE_STAGE);
+			if (pStage != nullptr)
+				pStage->SetVisible(false);
 		}
 
 
 		void OptionUI::Update()
 		{
-			/* 画面の更新前に、行の内容を最新にする。*/
+			/* オーバーレイ待機中は何もしない。*/
+			if (!bIsOpen_)
+				return;
+
+			/* 毎フレーム立ち絵を隠し直す（他が SetVisible(true) しても戻す）。*/
+			HideTitleStage();
+
+			/* 今のタブの行を集める（描画では呼ばない）。*/
 			FillRows();
 
-			/* キー設定が開いているあいだは、設定画面の入力を止める。*/
+			/* サブ UI 中も was だけ追従（Title と同じ。閉じた直後の sticky を防ぐ）。*/
 			if (UpdateKeyConfig())
+			{
+				UpdateMenuInput(false);
 				return;
+			}
 			if (UpdatePadConfig())
+			{
+				UpdateMenuInput(false);
 				return;
-
+			}
 
 			/* 論理入力（KB/パッド）→ マウスの順。*/
-			UpdateMenuInput();
+			UpdateMenuInput(true);
 			UpdateMouse();
 		}
 
 
 		void OptionUI::Render(RenderContext& rc)
 		{
-			/* キー設定が開いているあいだは、設定画面の描画を止める。*/
-			if (pKeyConfig_ != nullptr || pPadConfig_ != nullptr)
+			/* 閉じている、またはキー設定中は描かない。*/
+			if (!bIsOpen_ || pKeyConfig_ != nullptr || pPadConfig_ != nullptr)
 				return;
-
-			/* 描画直前にも行を最新にする。*/
-			FillRows();
 
 			canvas_.Begin();
 
@@ -276,71 +339,94 @@ namespace nsApp
 		}
 
 
-		void OptionUI::UpdateMenuInput()
+		void OptionUI::UpdateMenuInput(bool bApplyActions)
 		{
-			/* --- キーボード --- */
-			const bool keyUp = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('W') || nsMenuRawInput::IsKeyDown(VK_UP), wasW_);
-			const bool keyDown = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('S') || nsMenuRawInput::IsKeyDown(VK_DOWN), wasS_);
-			const bool keyLeft = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('A') || nsMenuRawInput::IsKeyDown(VK_LEFT), wasA_);
-			const bool keyRight = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('D') || nsMenuRawInput::IsKeyDown(VK_RIGHT), wasD_);
-			const bool keyPrevTab = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('Q'), wasQ_);
-			const bool keyNextTab = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('E'), wasE_);
-			const bool keyReset = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('R'), wasR_);
-			const bool keyEnter = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown(VK_RETURN), wasEnter_);
-			const bool keyEsc = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown(VK_ESCAPE), wasEscape_);
+			/* 上下・決定・戻るは Pause / Title と同じ PollSimple（KB とパッドの was を分ける）。*/
+			MenuEdge edges;
+			nsMenuRawInput::PollSimpleMenuEdges(wasW_, wasS_, wasEnter_, wasEscape_, wasPadUp_, wasPadDown_, wasPadA_, wasPadB_, edges);
 
-			/* --- パッド（生）＋スティック --- */
+			/* 左右・タブ・Reset 用にスティックを読む（PollSimple とは別 was）。*/
 			bool stickUp = false;
 			bool stickDown = false;
 			bool stickLeft = false;
 			bool stickRight = false;
 			nsMenuRawInput::ReadPadStickMenu(stickUp, stickDown, stickLeft, stickRight);
 
-			/* パッドの押下状態を記録する。*/
-			const bool padUp = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonUp) || stickUp, wasPadUp_);
-			const bool padDown = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonDown) || stickDown, wasPadDown_);
+			const bool keyLeft = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('A') || nsMenuRawInput::IsKeyDown(VK_LEFT), wasA_);
+			const bool keyRight = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('D') || nsMenuRawInput::IsKeyDown(VK_RIGHT), wasD_);
+			const bool keyPrevTab = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('Q'), wasQ_);
+			const bool keyNextTab = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('E'), wasE_);
+			const bool keyReset = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsKeyDown('R'), wasR_);
 			const bool padLeft = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonLeft) || stickLeft, wasPadLeft_);
 			const bool padRight = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonRight) || stickRight, wasPadRight_);
 			const bool padPrevTab = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonLB1), wasPadLB_);
 			const bool padNextTab = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonRB1), wasPadRB_);
 			const bool padReset = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonY), wasPadY_);
-			const bool padConfirm = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonA), wasPadA_);
-			const bool padCancel = nsMenuRawInput::IsKeyTrigger(nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonB), wasPadB_);
 
-			/* 戻る。*/
-			if (keyEsc || padCancel)
+			/* サブ UI 中は was 更新だけ（アクションは取らない）。*/
+			if (!bApplyActions)
+				return;
+
+			/* 戻る。KeyConfig 閉鎖直後の Cancel は1回捨てる。*/
+			if (edges.cancel)
 			{
-				/* キー設定画面とオプション画面を同時に閉じないようにする。*/
 				if (consumeMenuCancelOnce_)
 					consumeMenuCancelOnce_ = false;
 				else
 				{
-					/* 設定を保存して閉じる。*/
 					PlaySystemSE(enSoundKind_BackMenu);
 					nsData::GraphicsSetting::Get().Save();
 					close_ = true;
 				}
 			}
 
-			/* 上下で行移動。*/
-			if ((keyUp || padUp) && cursor_ > CURSOR_MIN_INDEX)
-			{
-				/* 上下移動量は CURSOR_STEP。*/
-				cursor_ -= CURSOR_STEP;
-				ClampCursor();
-				PlaySystemSE(enSoundKind_MoveCursor);
-			}
-			if ((keyDown || padDown) && cursor_ < rowCount_ - CURSOR_STEP)
-			{
-				/* 上下移動量は CURSOR_STEP。*/
-				cursor_ += CURSOR_STEP;
-				ClampCursor();
-				PlaySystemSE(enSoundKind_MoveCursor);
-			}
-
-			 /* 今フレームも左右が押されているか（リピート判定用。エッジではない）。*/
+			/* 今フレームも上下左右が押されているか（リピート判定用。エッジではない）。*/
+			const bool upDown = nsMenuRawInput::IsKeyDown('W') || nsMenuRawInput::IsKeyDown(VK_UP) || nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonUp) || stickUp;
+			const bool downDown = nsMenuRawInput::IsKeyDown('S') || nsMenuRawInput::IsKeyDown(VK_DOWN) || nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonDown) || stickDown;
 			const bool leftDown = nsMenuRawInput::IsKeyDown('A') || nsMenuRawInput::IsKeyDown(VK_LEFT) || nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonLeft) || stickLeft;
 			const bool rightDown = nsMenuRawInput::IsKeyDown('D') || nsMenuRawInput::IsKeyDown(VK_RIGHT) || nsMenuRawInput::IsPadButtonDown(nsK2EngineLow::enButtonRight) || stickRight;
+
+			/* 上下で行移動（押した瞬間＋押しっぱなし連打）。*/
+			int cursorDir = 0;
+			if (edges.up)
+				cursorDir = -CURSOR_STEP;
+			else if (edges.down)
+				cursorDir = CURSOR_STEP;
+
+			if (cursorDir != 0)
+			{
+				cursor_ += cursorDir;
+				ClampCursor();
+				PlaySystemSE(enSoundKind_MoveCursor);
+				holdCursorDir_ = cursorDir;
+				holdCursorTimer_ = HOLD_STEP_FIRST_DELAY;
+			}
+			else if (holdCursorDir_ != 0)
+			{
+				const bool stillHeld = (holdCursorDir_ < 0 && upDown) || (holdCursorDir_ > 0 && downDown);
+				if (!stillHeld)
+				{
+					holdCursorDir_ = 0;
+					holdCursorTimer_ = 0.0f;
+				}
+				else
+				{
+					holdCursorTimer_ -= g_gameTime->GetFrameDeltaTime();
+					while (holdCursorTimer_ <= 0.0f)
+					{
+						const int next = cursor_ + holdCursorDir_;
+						if (next < CURSOR_MIN_INDEX || next >= rowCount_)
+						{
+							holdCursorDir_ = 0;
+							holdCursorTimer_ = 0.0f;
+							break;
+						}
+						cursor_ = next;
+						ClampCursor();
+						holdCursorTimer_ += HOLD_STEP_REPEAT;
+					}
+				}
+			}
 
 			/* 今の行がゲージかどうか。*/
 			const OptionEntry* cur = nullptr;
@@ -348,7 +434,7 @@ namespace nsApp
 				cur = rows_[cursor_];
 			const bool isGauge = (cur != nullptr && cur->type == OptionRowType::Gauge);
 
-			/* 押した瞬間の方向。keyLeft/padLeft はエッジ。*/
+			/* 押した瞬間の左右方向。*/
 			int stepDir = 0;
 			if (keyLeft || padLeft)
 				stepDir = STEP_LEFT;
@@ -377,41 +463,33 @@ namespace nsApp
 			else if (isGauge && holdStepDir_ != 0)
 			{
 				/* ゲージを押しっぱなし中。*/
-				const bool stillHeld =
-					(holdStepDir_ < 0 && leftDown) || (holdStepDir_ > 0 && rightDown);
-
+				const bool stillHeld = (holdStepDir_ < 0 && leftDown) || (holdStepDir_ > 0 && rightDown);
 				if (!stillHeld)
 				{
-					/* 離したら連打を止める。*/
 					holdStepDir_ = 0;
 					holdStepTimer_ = 0.0f;
 				}
 				else
 				{
-					/* 初回ディレイ／間隔が切れたら、また1ノッチ。*/
+					/* 初回ディレイ／間隔が切れたら、また1ノッチ。連打中は SE なし。*/
 					holdStepTimer_ -= g_gameTime->GetFrameDeltaTime();
 					while (holdStepTimer_ <= 0.0f)
 					{
 						StepCurrent(holdStepDir_);
 						holdStepTimer_ += HOLD_STEP_REPEAT;
-						/* 連打中はSEを鳴らさない（耳障り防止）。*/
 					}
 				}
 			}
 			else
 			{
-
-
-				
-				
 				/* 左右入力なし。連打状態を捨てる。*/
 				holdStepDir_ = 0;
 				holdStepTimer_ = 0.0f;
 			}
-			/* タブ切替（既存 API: ChangeTab(OptionTab)）。*/
+
+			/* タブ切替。*/
 			if (keyPrevTab || padPrevTab)
 			{
-				/* タブを1つ戻す。*/
 				const int now = static_cast<int>(tab_);
 				const int count = static_cast<int>(OptionTab::Count);
 				ChangeTab(static_cast<OptionTab>((now + count + TAB_STEP_PREV) % count));
@@ -419,7 +497,6 @@ namespace nsApp
 			}
 			if (keyNextTab || padNextTab)
 			{
-				/* タブを1つ進める。*/
 				const int now = static_cast<int>(tab_);
 				const int count = static_cast<int>(OptionTab::Count);
 				ChangeTab(static_cast<OptionTab>((now + count + TAB_STEP_NEXT) % count));
@@ -429,27 +506,18 @@ namespace nsApp
 			/* 初期化（キーボード R / パッド Y）。今の行だけ。*/
 			if ((keyReset || padReset) && cursor_ >= CURSOR_MIN_INDEX && cursor_ < rowCount_)
 			{
-				/* 今の行の値を初期化する。*/
 				model_.Reset(*rows_[cursor_]);
 				PlaySystemSE(enSoundKind_Reset);
 			}
 
-			/* 決定。Command の KeyConfig なら開く（マウスと同じ）。*/
-			if ((keyEnter || padConfirm) && cursor_ >= CURSOR_MIN_INDEX && cursor_ < rowCount_)
+			/* 決定。Command の KeyConfig / PadConfig なら開く。*/
+			if (edges.enter && cursor_ >= CURSOR_MIN_INDEX && cursor_ < rowCount_)
 			{
-				/* 今の行が Command でなければ何もしない。*/
 				const OptionEntry& entry = *rows_[cursor_];
-				if (entry.type != OptionRowType::Command)
-					return; /* または何もしない。関数が void なら return せずスキップ。*/
-
-				/* Command の種類を調べる。KeyConfig なら開く。*/
-				const OptionCommand command = static_cast<OptionCommand>(entry.item);
-
-				/* 同じ行をもう一度クリック。Choice は1つ進め、コマンドは開く。*/
 				if (entry.type != OptionRowType::Command)
 					return;
 
-				/* Command の種類を調べる。KeyConfig なら開く。*/
+				const OptionCommand command = static_cast<OptionCommand>(entry.item);
 				if (command == OptionCommand::KeyConfig)
 				{
 					OpenKeyConfig();
@@ -459,7 +527,6 @@ namespace nsApp
 				{
 					OpenPadConfig();
 					PlaySystemSE(enSoundKind_Decision);
-
 				}
 			}
 		}

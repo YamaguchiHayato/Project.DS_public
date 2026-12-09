@@ -84,9 +84,10 @@ namespace nsApp
 			/* 射撃イベントを発行する。*/
 			pPlayer->PublishGameEvent(nsEvent::EnGameEvent::WeaponFired, workMuzzlePos_, workAimDir_);
 
-			/* 弾を撃つ。散弾は複数回呼ぶ。*/
-			for (workPelletIndex_ = 0; workPelletIndex_ < pWeapon->GetPelletCount(); workPelletIndex_++)
-				pPlayer->FireHitScan(pWeapon, workEyePos_, workMuzzlePos_, workAimDir_);
+			/* 弾を撃つ。散弾は命中を複数回、見た目のトレーサーは先頭の1本だけ。*/
+			const int iPelletCount = pWeapon->GetPelletCount();
+			for (workPelletIndex_ = 0; workPelletIndex_ < iPelletCount; workPelletIndex_++)
+				pPlayer->FireHitScan(pWeapon, workEyePos_, workMuzzlePos_, workAimDir_, workPelletIndex_ == 0);
 		}
 	}
 }

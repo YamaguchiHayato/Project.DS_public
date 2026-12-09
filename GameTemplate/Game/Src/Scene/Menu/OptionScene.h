@@ -13,9 +13,11 @@ namespace nsApp
 	{
 		/**
 		 * @file   OptionScene.h
-		 * @brief  設定シーン。タイトルのモデルの上に OptionUI を開く。
+		 * @brief  設定シーン（単独入場・旧経路用）。通常の Title/Menu はオーバーレイで開く。
+		 * @details オプション中は TitleStage を非表示にする。
 		 * @author Yamaguchi Hayato
-		 * @date   2026/11/04: 最終更新日。背景に TitleStage を残すようにした。
+		 * @date   2026/11/04: 背景に TitleStage を残すようにした。
+		 * @date   2026/12/09: オプション中は立ち絵を隠す。Title/Menu はオーバーレイ優先。
 		 */
 		class OptionScene : public IScene
 		{
@@ -34,7 +36,7 @@ namespace nsApp
 
 		private:
 			nsUI::OptionUI* pOptionUI_ = nullptr; //! 設定の表示。
-			nsUI::TitleStage* pTitleStage_ = nullptr; //! タイトルのモデル。暗い膜の下に残す。
+			nsUI::TitleStage* pTitleStage_ = nullptr; //! タイトルの立ち絵。オプション中は非表示。
 		};
 	}
 }

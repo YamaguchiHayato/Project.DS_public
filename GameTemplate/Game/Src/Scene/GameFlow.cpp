@@ -106,15 +106,16 @@ namespace nsApp
 				return;
 			}
 
-			/* 現在シーンを破棄する。*/
+			/* 先に次シーンを作り、そのあとで現シーンを破棄する（戻りローディングを先に出せる）。*/
+			IScene* pNextScene = mapSceneFactory_[uKey](this);
+
 			if (pCurrentScene_ != nullptr)
 			{
 				DeleteGO(pCurrentScene_);
 				pCurrentScene_ = nullptr;
 			}
 
-			/* 新しいシーンを生成する。*/
-			pCurrentScene_ = mapSceneFactory_[uKey](this);
+			pCurrentScene_ = pNextScene;
 
 			/* 予約をクリアする。*/
 			enReserveSceneID_ = EnSceneID::None;
