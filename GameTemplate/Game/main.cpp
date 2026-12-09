@@ -17,7 +17,149 @@ K2EngineLow* g_k2EngineLow = nullptr;
 
 namespace
 {
-	const auto THREAD_NUM = 2;	// 今回あつかうスレッド数。 
+	constexpr int THREAD_NUM = 2;					//! ジョブシステムで使うワーカースレッド数。
+	constexpr float INITIAL_BRIGHTNESS = 0.0f;		//! 未適用キャッシュ用の明るさ初期値。
+	constexpr float UNSET_VOLUME = -1.0f;			//! 未適用キャッシュ用の音量初期値。
+	constexpr float MUTE_VOLUME = 0.0f;				//! ミュート時の音量。
+	constexpr int UNSET_FRAME_RATE_INDEX = -1;		//! 未適用キャッシュ用のフレームレート初期値。
+	constexpr int FRAME_RATE_INDEX_30 = 0;			//! フレームレート設定インデックス：30fps 固定。
+	constexpr int FRAME_RATE_INDEX_60 = 1;			//! フレームレート設定インデックス：60fps 固定。
+	constexpr int FRAME_RATE_FPS_30 = 30;			//! 30fps 固定時の目標 FPS。
+	constexpr int FRAME_RATE_FPS_60 = 60;			//! 60fps 固定時の目標 FPS。
+	constexpr int FRAME_RATE_FPS_VARIABLE = 240;	//! 可変フレームレート時の上限 FPS。
+	constexpr int FIRST_PAD_INDEX = 0;				//! ゲームパッド走査の開始ポート番号。
+
+	/**
+	 * @struct AppliedRuntimeSettings
+	 * @brief  毎フレーム同じ設定を反映し続けないための前回適用値キャッシュ。
+	 */
+	struct AppliedRuntimeSettings
+	{
+		bool bInitialized_ = false;						//! 初回反映済みか。
+		float fBrightness_ = INITIAL_BRIGHTNESS;		//! 前回反映した画面の明るさ。
+		bool bMotionBlur_ = false;						//! 前回反映したモーションブラー有効状態。
+		float fMasterVolume_ = UNSET_VOLUME;			//! 前回反映したマスター音量。
+		float fBgmVolume_ = UNSET_VOLUME;				//! 前回反映した BGM 音量。
+		float fSeVolume_ = UNSET_VOLUME;				//! 前回反映した SE 音量。
+		bool bVibrationOn_ = true;						//! 前回反映した振動設定。
+		int iFrameRateIndex_ = UNSET_FRAME_RATE_INDEX;	//! 前回反映したフレームレート設定インデックス。
+	};
+
+	/**
+	 * @brief 映像設定（明るさ・モーションブラー）を変化時のみ描画エンジンへ反映する。
+	 * @param setting 現在の設定。
+	 * @param cache   前回適用値キャッシュ。
+	 */
+	void ApplyVideoSettings(const nsApp::nsData::GraphicsSetting& setting, AppliedRuntimeSettings& cache)
+	{
+		/* 明るさが初回または変更時だけ描画エンジンへ反映する。*/
+		if (!cache.bInitialized_ || setting.GetBrightness() != cache.fBrightness_)
+		{
+			cache.fBrightness_ = setting.GetBrightness();
+			g_renderingEngine->SetSceneBrightness(cache.fBrightness_);
+		}
+
+		/* モーションブラーが初回または変更時だけ描画エンジンへ反映する。*/
+		if (!cache.bInitialized_ || setting.GetVideo().IsON(nsApp::nsData::VideoItem::MotionBlur) != cache.bMotionBlur_)
+		{
+			cache.bMotionBlur_ = setting.GetVideo().IsON(nsApp::nsData::VideoItem::MotionBlur);
+			g_renderingEngine->isMotionBlurEnabled = cache.bMotionBlur_;
+		}
+	}
+
+	/**
+	 * @brief 音量設定（Master / BGM / SE）を変化時のみサウンドエンジンへ反映する。
+	 * @param setting 現在の設定。
+	 * @param cache   前回適用値キャッシュ。
+	 */
+	void ApplySoundSettings(const nsApp::nsData::GraphicsSetting& setting, AppliedRuntimeSettings& cache)
+	{
+		/* サウンドエンジン未初期化なら何もしない。*/
+		if (g_soundEngine == nullptr)
+			return;
+
+		/* ミュートを加味したマスター音量を変化時のみ反映する。*/
+		const float fMaster = setting.GetSound().IsON(nsApp::nsData::SoundItem::Mute)
+			? MUTE_VOLUME
+			: setting.GetSound().Get(nsApp::nsData::SoundItem::Master);
+		if (!cache.bInitialized_ || fMaster != cache.fMasterVolume_)
+		{
+			cache.fMasterVolume_ = fMaster;
+			g_soundEngine->SetMasterVolume(cache.fMasterVolume_);
+		}
+
+		/* BGM 音量を変化時のみ反映する。*/
+		if (!cache.bInitialized_ || setting.GetSound().Get(nsApp::nsData::SoundItem::Bgm) != cache.fBgmVolume_)
+		{
+			cache.fBgmVolume_ = setting.GetSound().Get(nsApp::nsData::SoundItem::Bgm);
+			g_soundEngine->SetBgmVolume(cache.fBgmVolume_);
+		}
+
+		/* SE 音量を変化時のみ反映する。*/
+		if (!cache.bInitialized_ || setting.GetSound().Get(nsApp::nsData::SoundItem::Se) != cache.fSeVolume_)
+		{
+			cache.fSeVolume_ = setting.GetSound().Get(nsApp::nsData::SoundItem::Se);
+			g_soundEngine->SetSeVolume(cache.fSeVolume_);
+		}
+	}
+
+	/**
+	 * @brief 振動設定がオフになった瞬間（または起動時オフ）だけ全ポートのモーターを止める。
+	 * @param setting 現在の設定。
+	 * @param cache   前回適用値キャッシュ。
+	 */
+	void ApplyVibrationSettings(const nsApp::nsData::GraphicsSetting& setting, AppliedRuntimeSettings& cache)
+	{
+		/* 振動がオフになった瞬間（または起動時オフ）だけ全ポートのモーターを止める。*/
+		const bool bVibrationOn = setting.GetControl().IsON(nsApp::nsData::ControlItem::Vibration);
+		if (!bVibrationOn && (!cache.bInitialized_ || cache.bVibrationOn_))
+		{
+			XINPUT_VIBRATION vibration = {};
+			for (int pad = FIRST_PAD_INDEX; pad < nsK2EngineLow::GamePad::CONNECT_PAD_MAX; ++pad)
+				XInputSetState(pad, &vibration);
+		}
+
+		/* 次フレームの差分比較用に現在値を残す。*/
+		cache.bVibrationOn_ = bVibrationOn;
+	}
+
+	/**
+	 * @brief フレームレート設定を変化時のみエンジンへ反映する。
+	 * @param setting 現在の設定。
+	 * @param cache   前回適用値キャッシュ。
+	 */
+	void ApplyFrameRateSettings(const nsApp::nsData::GraphicsSetting& setting, AppliedRuntimeSettings& cache)
+	{
+		/* 前回と同じフレームレート設定なら再適用しない。*/
+		if (cache.bInitialized_ && setting.GetVideo().GetIndex(nsApp::nsData::VideoItem::FrameRate) == cache.iFrameRateIndex_)
+			return;
+
+		/* 設定インデックスに応じたフレームレートモードをエンジンへ反映する。*/
+		cache.iFrameRateIndex_ = setting.GetVideo().GetIndex(nsApp::nsData::VideoItem::FrameRate);
+		if (cache.iFrameRateIndex_ == FRAME_RATE_INDEX_30)
+			g_k2EngineLow->SetFrameRateMode(K2EngineLow::enFrameRateMode_Fix, FRAME_RATE_FPS_30);
+		else if (cache.iFrameRateIndex_ == FRAME_RATE_INDEX_60)
+			g_k2EngineLow->SetFrameRateMode(K2EngineLow::enFrameRateMode_Fix, FRAME_RATE_FPS_60);
+		else
+			g_k2EngineLow->SetFrameRateMode(K2EngineLow::enFrameRateMode_Variable, FRAME_RATE_FPS_VARIABLE);
+	}
+
+	/**
+	 * @brief 設定画面の値が前回から変わった項目だけを各エンジンへ反映する。
+	 * @param cache 前回適用値キャッシュ。
+	 */
+	void ApplyRuntimeSettingsIfChanged(AppliedRuntimeSettings& cache)
+	{
+		/* 現在の設定を取得し、各カテゴリで差分がある項目だけ反映する。*/
+		const nsApp::nsData::GraphicsSetting& setting = nsApp::nsData::GraphicsSetting::Get();
+		ApplyVideoSettings(setting, cache);
+		ApplySoundSettings(setting, cache);
+		ApplyVibrationSettings(setting, cache);
+		ApplyFrameRateSettings(setting, cache);
+
+		/* 初回反映完了を記録する。*/
+		cache.bInitialized_ = true;
+	}
 }
 
 
@@ -73,6 +215,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 		nsApp::nsDebug::BeginMenuSmokeLog();
 	}
 
+	/* 本編の一連動作チェック（Title→Loading→Intro→Playing→射撃→敵湧き→ポーズ）。*/
+	if (lpCmdLine != nullptr && wcsstr(lpCmdLine, L"-inGameSmokeTest") != nullptr)
+	{
+		nsApp::nsDebug::IsInGameSmokeTest() = true;
+		nsApp::nsDebug::BeginInGameSmokeLog();
+	}
+
 	// 拡張分。
 	// グラフィックスの設定をロードする。
 	nsApp::nsData::GraphicsSetting::Get().Load();
@@ -84,10 +233,14 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 
 	// ゲームの初期化。
 	InitGame(hInstance, hPrevInstance, lpCmdLine, nCmdShow, TEXT("RUST GUN BULLET REQUIEM_Window"));
+	if (nsApp::nsDebug::IsInGameSmokeTest())
+		nsApp::nsDebug::AppendInGameSmokeLog("init_game_ok");
 
 	// k2EngineLowの初期化。
 	g_k2EngineLow = new K2EngineLow();
 	g_k2EngineLow->Init(g_hWnd, FRAME_BUFFER_W, FRAME_BUFFER_H);
+	if (nsApp::nsDebug::IsInGameSmokeTest())
+		nsApp::nsDebug::AppendInGameSmokeLog("k2_init_ok");
 
 	// ジョブシステムの初期化。
 	// 今回のスレッド数は4本で起動する。
@@ -101,6 +254,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 	NewGO<nsApp::SoundManagerObject>(0, "soundManager");
 
 
+	AppliedRuntimeSettings appliedSettings;
 	while (DispatchWindowMessage() && g_gameLoop.m_isLoop == true)
 	{
 		// フレームの開始時に呼び出す必要がある処理を実行
@@ -131,36 +285,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 		// ゲームオブジェクトマネージャーの更新処理を呼び出す。
 		g_k2EngineLow->ExecuteUpdate();
 
-		/* 設定画面で変えた値を、その場で画面と音へ反映する。 */
-		nsApp::nsData::GraphicsSetting& setting = nsApp::nsData::GraphicsSetting::Get();
-		g_renderingEngine->SetSceneBrightness(setting.GetBrightness());
-		g_renderingEngine->isMotionBlurEnabled = setting.GetVideo().IsON(nsApp::nsData::VideoItem::MotionBlur);
-
-		// 音量設定を反映する。
-		if (g_soundEngine != nullptr)
-		{
-			const float master = setting.GetSound().IsON(nsApp::nsData::SoundItem::Mute) ? 0.0f : setting.GetSound().Get(nsApp::nsData::SoundItem::Master);
-			g_soundEngine->SetMasterVolume(master);
-			g_soundEngine->SetBgmVolume(setting.GetSound().Get(nsApp::nsData::SoundItem::Bgm));
-			g_soundEngine->SetSeVolume(setting.GetSound().Get(nsApp::nsData::SoundItem::Se));
-		}
-
-		/* 振動オフのときはモーターを止める。オンでも、今は振動を出す処理がゲーム側に無い。 */
-		if (!setting.GetControl().IsON(nsApp::nsData::ControlItem::Vibration))
-		{
-			XINPUT_VIBRATION vibration = {};
-			for (int pad = 0; pad < nsK2EngineLow::GamePad::CONNECT_PAD_MAX; pad++)
-				XInputSetState(pad, &vibration);
-		}
-
-		// フレームレート設定を反映する。
-		const int frameRate = setting.GetVideo().GetIndex(nsApp::nsData::VideoItem::FrameRate);
-		if (frameRate == 0)
-			g_k2EngineLow->SetFrameRateMode(K2EngineLow::enFrameRateMode_Fix, 30);
-		else if (frameRate == 1)
-			g_k2EngineLow->SetFrameRateMode(K2EngineLow::enFrameRateMode_Fix, 60);
-		else
-			g_k2EngineLow->SetFrameRateMode(K2EngineLow::enFrameRateMode_Variable, 240);
+		/* 設定画面で変えた値を、変化があった項目だけ画面と音へ反映する。 */
+		ApplyRuntimeSettingsIfChanged(appliedSettings);
 
 		// ゲームオブジェクトマネージャーの描画処理を呼び出す。
 		g_k2EngineLow->ExecuteRender();
@@ -175,6 +301,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 	// ゲームの終了処理。
 	nsApp::nsJob::JobQueue::GetInstance().Shutdown();
 	delete g_k2EngineLow;
+	nsK2EngineLow::Shader::ReleaseCache();
 
 	return 0;
 }

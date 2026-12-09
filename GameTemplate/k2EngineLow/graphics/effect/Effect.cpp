@@ -23,6 +23,10 @@ namespace nsK2EngineLow {
 	}
 	void Effect::Play()
 	{
+		/* 未登録エフェクトは再生しない（LoadEffect が空を返した場合）。*/
+		if (m_effect == nullptr)
+			return;
+
 		//再生中のエフェクトを停止する。
 		EffectEngine::GetInstance()->Stop(m_handle);
 		//新しく再生。

@@ -16,14 +16,31 @@ namespace nsK2EngineLow {
     }
     void Sprite::InitTextures(const SpriteInitData& initData)
     {
+        for (int i = 0; i < MAX_TEXTURE; ++i) {
+            m_textureExternal[i] = nullptr;
+        }
         //スプライトで使用するテクスチャを準備する。
         if (initData.m_ddsFilePath[0] != nullptr) {
-            //ddsファイルのパスが指定されてるのなら、ddsファイルからテクスチャを作成する。
+            //ddsファイルのパスが指定されてるのなら、バンク経由で共有テクスチャを取得する（毎回ディスク読込＆GPU同期を避ける）。
             int texNo = 0;
             while (initData.m_ddsFilePath[texNo] && texNo < MAX_TEXTURE) {
-                wchar_t wddsFilePath[1024];
-                mbstowcs(wddsFilePath, initData.m_ddsFilePath[texNo], 1023);
-                m_textures[texNo].InitFromDDSFile(wddsFilePath);
+                const char* path = initData.m_ddsFilePath[texNo];
+                if (g_engine != nullptr) {
+                    Texture* cached = g_engine->GetTextureFromBank(path);
+                    if (cached == nullptr) {
+                        wchar_t wddsFilePath[1024];
+                        mbstowcs(wddsFilePath, path, 1023);
+                        cached = new Texture();
+                        cached->InitFromDDSFile(wddsFilePath);
+                        g_engine->RegistTextureToBank(path, cached);
+                    }
+                    m_textureExternal[texNo] = cached;
+                }
+                else {
+                    wchar_t wddsFilePath[1024];
+                    mbstowcs(wddsFilePath, path, 1023);
+                    m_textures[texNo].InitFromDDSFile(wddsFilePath);
+                }
                 texNo++;
             }
             m_numTexture = texNo;
@@ -224,8 +241,10 @@ namespace nsK2EngineLow {
         if (m_numTexture <= 0) return; // テクスチャがない場合は何もしない
 
         // 元画像の幅と高さを取得する
-        float texW = static_cast<float>(GetTextureWidth(0));
-        float texH = static_cast<float>(GetTextureHeight(0));
+        const float texW = static_cast<float>(GetTextureWidth(0));
+        const float texH = static_cast<float>(GetTextureHeight(0));
+        constexpr float MIN_VALID_TEXTURE_SIZE = 0.0f; // ゼロ除算防止の下限サイズ。
+        if (texW <= MIN_VALID_TEXTURE_SIZE || texH <= MIN_VALID_TEXTURE_SIZE) return;
 
         // ピクセル座標を UV座標 (0.0f 〜 1.0f) に変換
         float u = x / texW;

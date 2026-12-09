@@ -106,6 +106,16 @@ namespace nsApp
 			 */
 			void EnsureGameplayUi();
 
+			/**
+			 * @brief HPバー・武器枠へ現在のプレイヤー状態を通知して反映する。
+			 */
+			void PushGameplayUiNotify();
+
+			/**
+			 * @brief 敵ディレクターを Playing 後に用意する（Intro 中の一括 NewGO 固まり防止）。
+			 */
+			void EnsureEnemyDirector();
+
 
 		public:
 			/**
@@ -145,6 +155,7 @@ namespace nsApp
 			SpriteRender stCinematicOverlay_;
 			FontRender stCinematicCaption_;
 			FontRender stSkipHint_;
+			bool bDrawIntroText_ = false;
 			SoundSource* pCinematicSound_ = nullptr;
 
 			nsEvent::EventBus* pEventBus_ = nullptr;		//! イベントバス(発行/購読の仲介)。

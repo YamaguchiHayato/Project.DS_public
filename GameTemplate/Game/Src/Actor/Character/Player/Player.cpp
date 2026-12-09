@@ -18,37 +18,38 @@
 #include "Src/Actor/Character/Player/State/PlayerAttackState.h"
 #include "Src/Actor/Character/Player/State/PlayerIdleState.h"
 #include "Src/UI/Pause/PauseUI.h"
+#include "Src/Debug/MenuSmokeTest.h"
 #include "GraphicsSetting.h"
 
 
 
 namespace
 {
-	const float kMuzzleForward = 50.0f; //! 銃口の前方オフセット(照準方向)。
-	const float kMuzzleRight = 40.0f; //! トレーサー始点を目線から右へずらす量(線を斜めに見せる)。
-	const float kMuzzleDown = -32.0f; //! トレーサー始点を目線から下へずらす量(負で下)。
-	const float kEnemyCenterHeightForShove = 85.0f;	//! 突き飛ばしの手応えを出す高さ(敵の体の中心)。
-	const int kShoveDamage = 10;			//! 突き飛ばしで与えるダメージ。押し返しが主で、削るのはおまけ。
-	const float kCapsuleRadius = 25.0f;		//! 移動用カプセルの半径(壁との押し戻しに使う)。
-	const float kCapsuleHeight = 120.0f;	//! 移動用カプセルの高さ。
-	const float kHealEffectHeight = 80.0f;	//! 回復の演出を出す高さ(胸のあたり)。
+	constexpr float MUZZLE_FORWARD = 50.0f;					//! 銃口の前方オフセット(照準方向)。
+	constexpr float MUZZLE_RIGHT = 40.0f;					//! トレーサー始点を目線から右へずらす量(線を斜めに見せる)。
+	constexpr float MUZZLE_DOWN = -32.0f;					//! トレーサー始点を目線から下へずらす量(負で下)。
+	constexpr float ENEMY_CENTER_HEIGHT_FOR_SHOVE = 85.0f;	//! 突き飛ばしの手応えを出す高さ(敵の体の中心)。
+	constexpr int SHOVE_DAMAGE = 10;						//! 突き飛ばしで与えるダメージ。押し返しが主で、削るのはおまけ。
+	constexpr float CAPSULE_RADIUS = 25.0f;					//! 移動用カプセルの半径(壁との押し戻しに使う)。
+	constexpr float CAPSULE_HEIGHT = 120.0f;				//! 移動用カプセルの高さ。
+	constexpr float HEAL_EFFECT_HEIGHT = 80.0f;				//! 回復の演出を出す高さ(胸のあたり)。
 
 	/*
 	 * 二丁持ちになった瞬間の演出の時間割り(秒。演出が始まってからの時間)。
-	 *   0      〜 kDualGlowFull   : 今の銃が光に包まれていく
-	 *   kDualFlashStart 〜 kDualFlashFull : 画面が紫がかった黒に沈んでいく(沈みきった所で左手の銃を出す)
-	 *   kDualFlashFull 〜 kDualFlashHoldEnd : 沈んだまま
-	 *   kDualFlashHoldEnd 〜 kDualEnd : 画面が戻り、銃の光も引いて、二丁拳銃が見えてくる
+	 *   0                〜 DUAL_GLOW_FULL      : 今の銃が光に包まれていく
+	 *   DUAL_FLASH_START 〜 DUAL_FLASH_FULL     : 画面が紫がかった黒に沈んでいく(沈みきった所で左手の銃を出す)
+	 *   DUAL_FLASH_FULL  〜 DUAL_FLASH_HOLD_END : 沈んだまま
+	 *   DUAL_FLASH_HOLD_END 〜 DUAL_END         : 画面が戻り、銃の光も引いて、二丁拳銃が見えてくる
 	 */
-	const float kDualGlowFull = 0.35f;		//! 銃が光に包まれきる時刻。
-	const float kDualFlashStart = 0.25f;	//! 画面が沈み始める時刻。
-	const float kDualFlashFull = 0.42f;		//! 画面が沈みきる時刻。ここで左手の銃を出す(闇の中で二丁に変わる)。
-	const float kDualFlashHoldEnd = 0.52f;	//! 画面が沈んだままでいる最後の時刻。
-	const float kDualEnd = 1.0f;			//! 演出が終わる時刻。
+	constexpr float DUAL_GLOW_FULL = 0.35f;			//! 銃が光に包まれきる時刻。
+	constexpr float DUAL_FLASH_START = 0.25f;		//! 画面が沈み始める時刻。
+	constexpr float DUAL_FLASH_FULL = 0.42f;		//! 画面が沈みきる時刻。ここで左手の銃を出す(闇の中で二丁に変わる)。
+	constexpr float DUAL_FLASH_HOLD_END = 0.52f;	//! 画面が沈んだままでいる最後の時刻。
+	constexpr float DUAL_END = 1.0f;				//! 演出が終わる時刻。
 
 	/* 即効アイテムの名前(player.json の startQuickItem に書く文字列)。*/
-	const char* sQuickItemPillsName_ = "Pills";				//! 鎮痛剤。
-	const char* sQuickItemAdrenalineName_ = "Adrenaline";	//! アドレナリン。
+	constexpr const char* QUICK_ITEM_PILLS_NAME = "Pills";				//! 鎮痛剤。
+	constexpr const char* QUICK_ITEM_ADRENALINE_NAME = "Adrenaline";	//! アドレナリン。
 
 	/**
 	 * @brief 値を上限と下限の内側に収める。
@@ -75,9 +76,9 @@ namespace
 	nsApp::nsActor::EnQuickItem ParseQuickItem(const std::string& sName)
 	{
 		/* 名前が一致するものを返す。*/
-		if (sName == sQuickItemPillsName_)
+		if (sName == QUICK_ITEM_PILLS_NAME)
 			return nsApp::nsActor::EnQuickItem::Pills;
-		if (sName == sQuickItemAdrenalineName_)
+		if (sName == QUICK_ITEM_ADRENALINE_NAME)
 			return nsApp::nsActor::EnQuickItem::Adrenaline;
 
 		/* どれでもなければ None を返す。*/
@@ -123,7 +124,7 @@ namespace nsApp
 			pController_ = new LocalPlayerController();
 
 			/* 移動処理を初期化する。カプセルで壁(PhysicsStaticObject)と当たる。*/
-			stMovement_.Init(kCapsuleRadius, kCapsuleHeight, vPosition_);
+			stMovement_.Init(CAPSULE_RADIUS, CAPSULE_HEIGHT, vPosition_);
 			/*
 			 * 重力は床のあるステージが入ってから有効にする。
 			 * 床が無い状態で有効にすると、接地できず落ち続けてしまう。
@@ -184,6 +185,11 @@ namespace nsApp
 				nsInput::InputMapper::GetInputManager().ConsumePadChord(nsInput::EnAction::Awakening);
 			}
 			pController_->PollIntent(stIntent_, !bValpurgisEquipped, !stValpurgis_.IsSliding() && !stValpurgis_.SlidThisFrame());
+			if (nsDebug::IsInGameSmokeFireHeld())
+			{
+				stIntent_.bFirePress_ = true;
+				stIntent_.bFireTrigger_ = true;
+			}
 			/* ポーズ処理。*/
 			if (stIntent_.bPauseTrigger_)
 			{
@@ -209,7 +215,7 @@ namespace nsApp
 			if (fDualTransformTime_ >= 0.0f)
 			{
 				fDualTransformTime_ += fDeltaTime;
-				if (fDualTransformTime_ > kDualEnd)
+				if (fDualTransformTime_ > DUAL_END)
 					fDualTransformTime_ = -1.0f;
 			}
 
@@ -303,33 +309,33 @@ namespace nsApp
 				return 0.0f;
 
 			/* 光に包まれていく → 画面が沈んでいる間はそのまま → 画面が戻るのと一緒に消える。*/
-			if (t < kDualGlowFull)
-				return t / kDualGlowFull;
-			if (t < kDualFlashHoldEnd)
+			if (t < DUAL_GLOW_FULL)
+				return t / DUAL_GLOW_FULL;
+			if (t < DUAL_FLASH_HOLD_END)
 				return 1.0f;
-			return (std::max)(0.0f, 1.0f - (t - kDualFlashHoldEnd) / (kDualEnd - kDualFlashHoldEnd));
+			return (std::max)(0.0f, 1.0f - (t - DUAL_FLASH_HOLD_END) / (DUAL_END - DUAL_FLASH_HOLD_END));
 		}
 
 
 		float Player::GetDualFlashRate() const
 		{
 			const float t = fDualTransformTime_;
-			if (t < kDualFlashStart)
+			if (t < DUAL_FLASH_START)
 				return 0.0f;
 
 			/* 沈んでいく → 沈んだまま → 戻っていく。*/
-			if (t < kDualFlashFull)
-				return (t - kDualFlashStart) / (kDualFlashFull - kDualFlashStart);
-			if (t < kDualFlashHoldEnd)
+			if (t < DUAL_FLASH_FULL)
+				return (t - DUAL_FLASH_START) / (DUAL_FLASH_FULL - DUAL_FLASH_START);
+			if (t < DUAL_FLASH_HOLD_END)
 				return 1.0f;
-			return (std::max)(0.0f, 1.0f - (t - kDualFlashHoldEnd) / (kDualEnd - kDualFlashHoldEnd));
+			return (std::max)(0.0f, 1.0f - (t - DUAL_FLASH_HOLD_END) / (DUAL_END - DUAL_FLASH_HOLD_END));
 		}
 
 
 		bool Player::IsDualSwapHidden() const
 		{
 			/* 画面が沈みきるまでは、左手の銃を出さない。*/
-			return fDualTransformTime_ >= 0.0f && fDualTransformTime_ < kDualFlashFull;
+			return fDualTransformTime_ >= 0.0f && fDualTransformTime_ < DUAL_FLASH_FULL;
 		}
 
 

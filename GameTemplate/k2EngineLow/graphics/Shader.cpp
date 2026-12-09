@@ -3,6 +3,9 @@
 #include <stierr.h>
 #include <sstream>
 #include <fstream>
+#include <mutex>
+#include <string>
+#include <unordered_map>
 #include <atlbase.h>
 
 namespace nsK2EngineLow {
@@ -11,20 +14,53 @@ namespace nsK2EngineLow {
 		const char* g_vsShaderModelName = "vs_5_0";	//頂点シェーダーのシェーダーモデル名。
 		const char* g_psShaderModelName = "ps_5_0";	//ピクセルシェーダーのシェーダモデル名。
 		const char* g_csShaderModelName = "cs_5_0";	//コンピュートシェーダーのシェーダーモデル名。
+		constexpr const char* CACHE_KEY_SEPARATOR = "|";	//! キャッシュキーの区切り文字。
+		constexpr const char* EMPTY_KEY_PART = "";			//! nullptr 引数時の代替キー文字列。
+
+		std::mutex g_shaderBlobCacheMutex;
+		std::unordered_map<std::string, ID3DBlob*> g_shaderBlobCache;
 	}
 	Shader::~Shader()
 	{
 		Release();
 	}
+	void Shader::ReleaseCache()
+	{
+		std::lock_guard<std::mutex> lock(g_shaderBlobCacheMutex);
+		for (auto& kv : g_shaderBlobCache) {
+			if (kv.second != nullptr) {
+				kv.second->Release();
+			}
+		}
+		g_shaderBlobCache.clear();
+	}
 	void Shader::Release()
 	{
 		ReleaseD3D12Object(m_blob);
+		m_blob = nullptr;
 		ReleaseD3D12Object(m_dxcBlob);
+		m_dxcBlob = nullptr;
+		m_isInited = false;
 	}
 	void Shader::Load(const char* filePath, const char* entryFuncName, const char* shaderModel)
 	{
 		Release();
-		ID3DBlob* errorBlob;
+
+		const std::string cacheKey = std::string(filePath != nullptr ? filePath : EMPTY_KEY_PART)
+			+ CACHE_KEY_SEPARATOR + (entryFuncName != nullptr ? entryFuncName : EMPTY_KEY_PART)
+			+ CACHE_KEY_SEPARATOR + (shaderModel != nullptr ? shaderModel : EMPTY_KEY_PART);
+		{
+			std::lock_guard<std::mutex> lock(g_shaderBlobCacheMutex);
+			auto it = g_shaderBlobCache.find(cacheKey);
+			if (it != g_shaderBlobCache.end() && it->second != nullptr) {
+				m_blob = it->second;
+				m_blob->AddRef();
+				m_isInited = true;
+				return;
+			}
+		}
+
+		ID3DBlob* errorBlob = nullptr;
 #ifdef K2_DEBUG
 		// Enable better shader debugging with the graphics debugging tools.
 		UINT compileFlags = D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
@@ -46,8 +82,21 @@ namespace nsK2EngineLow {
 			if (errorBlob) {
 				static char errorMessage[10 * 1024];
 				sprintf_s(errorMessage, "filePath : %ws, %s", wfxFilePath, (char*)errorBlob->GetBufferPointer());
+				errorBlob->Release();
 				MessageBoxA(NULL, errorMessage, "シェーダーコンパイルエラー", MB_OK);
 				return;
+			}
+			return;
+		}
+		if (errorBlob) {
+			errorBlob->Release();
+		}
+		if (m_blob != nullptr) {
+			std::lock_guard<std::mutex> lock(g_shaderBlobCacheMutex);
+			auto it = g_shaderBlobCache.find(cacheKey);
+			if (it == g_shaderBlobCache.end()) {
+				m_blob->AddRef();
+				g_shaderBlobCache.emplace(cacheKey, m_blob);
 			}
 		}
 		m_isInited = true;

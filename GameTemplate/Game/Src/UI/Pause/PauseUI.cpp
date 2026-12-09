@@ -100,8 +100,7 @@ namespace nsApp
 			canvas_.Start();
 			guideText_.SetTexts(GUIDE_TEXT_KB, GUIDE_TEXT_PAD);
 
-			/* Option を事前生成し、開くまで非表示にする（同フレーム入力のため）。*/
-			EnsureOptionOverlay();
+			/* OptionUI は OpenOption まで作らない（Intro 終了直後の同時 Start 固まり防止）。*/
 			return true;
 		}
 

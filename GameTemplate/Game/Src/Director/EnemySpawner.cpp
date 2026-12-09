@@ -15,7 +15,7 @@ namespace
 	const float SPAWN_RAY_UP = 500.0f; //! 床レイの始点を候補より上へずらす量(cm)。
 	const float SPAWN_RAY_DOWN = 1000.0f; //! 床レイの終点を候補より下へずらす量(cm)。
 	const float SPAWN_GROUND_OFFSET = 2.0f; //! 床めり込み防止で足元を少し上げる量(cm)。
-	const float SPAWN_PLAYER_CLEAR = 80.0f; //! プレイヤーとの最短XZ距離(cm)。
+	const float SPAWN_PLAYER_CLEAR = 220.0f; //! プレイヤーとの最短XZ距離(cm)。目前湧きを避ける。
 	const float SPAWN_ENEMY_CLEAR = 40.0f; //! 他の敵との最短XZ距離(cm)。
 	const float SPAWN_CLEAR_UP = 10.0f; //! 頭上レイの始点を足元から上げる量。
 	const float SPAWN_HEAD_ROOM = 160.0f; //! 頭上クリアランスの長さ。

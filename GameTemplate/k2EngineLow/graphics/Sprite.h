@@ -111,7 +111,9 @@ namespace nsK2EngineLow {
 		/// <returns></returns>
 		int GetTextureWidth(int texNo) const
 		{
-			return m_textures[texNo].GetWidth();
+			return m_textureExternal[texNo] != nullptr
+				? m_textureExternal[texNo]->GetWidth()
+				: m_textures[texNo].GetWidth();
 		}
 		/// <summary>
 		/// テクスチャの幅を取得。
@@ -120,7 +122,9 @@ namespace nsK2EngineLow {
 		/// <returns></returns>
 		int GetTextureHeight(int texNo) const
 		{
-			return m_textures[texNo].GetHeight();
+			return m_textureExternal[texNo] != nullptr
+				? m_textureExternal[texNo]->GetHeight()
+				: m_textures[texNo].GetHeight();
 		}
 	private:
 		/// <summary>

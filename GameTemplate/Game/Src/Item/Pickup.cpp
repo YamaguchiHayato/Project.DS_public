@@ -10,10 +10,14 @@
 
 namespace
 {
-	const char* sPickupModelPath_ = "Assets/modelData/preset/VolumePointLight.tkm";	//! 仮モデル(発光球)。
-	const float kPickupRange = 120.0f;		//! 拾える距離。
-	const float kPickupHeight = 40.0f;		//! 目立つよう少し浮かせる高さ。
-	const float kSpinSpeed = 1.5f;			//! 回転の速さ(ラジアン/秒)。
+	/*
+	 * VolumePointLight は画面に数個あるだけで GPU が止まり Intro が固まる。
+	 * 物資の仮モデルは通常メッシュの球にする。
+	 */
+	constexpr const char* PICKUP_MODEL_PATH = "Assets/modelData/zombie/Bite/vomit_sphere.tkm"; //! 物資の仮モデルパス。
+	constexpr float PICKUP_RANGE = 120.0f;	//! 拾える距離。
+	constexpr float PICKUP_HEIGHT = 28.0f;	//! 目立つよう少し浮かせる高さ。
+	constexpr float SPIN_SPEED = 1.5f;		//! 回転の速さ(ラジアン/秒)。
 
 	/**
 	 * @brief 物資の種類ごとの表示サイズを返す。
@@ -22,22 +26,24 @@ namespace
 	 */
 	float GetPickupScale(nsApp::nsItem::EnPickupType enType)
 	{
-		/* 弾薬は数が多いので小さめ、回復は目立つよう大きめにする。*/
+		/*
+		 * vomit_sphere は VolumePointLight より元メッシュが大きい。
+		 * 旧スケール(12〜18)のままだと床に半球の山ができる。
+		 */
 		switch (enType)
 		{
 		case nsApp::nsItem::EnPickupType::Medkit:
-			return 26.0f;
+			return 0.55f;
 
 		case nsApp::nsItem::EnPickupType::PipeBomb:
-			return 20.0f;
+			return 0.45f;
 
 		case nsApp::nsItem::EnPickupType::Pills:
 		case nsApp::nsItem::EnPickupType::Adrenaline:
-			/* 瓶や注射器なので小さめ。*/
-			return 16.0f;
+			return 0.38f;
 
 		default:
-			return 22.0f;
+			return 0.48f;
 		}
 	}
 }
@@ -48,14 +54,16 @@ namespace nsApp
 	{
 		Pickup::~Pickup()
 		{
+			/* 遺物でなければ専用演出の後片付けは不要。*/
 			if (!bRelic_)
 				return;
 
+			/* 遺物用の空気感設定を解除する。*/
 			g_renderingEngine->SetAtmosphere(nullptr, 0.0f);
+
+			/* 遺物の環境音が残っていれば破棄する。*/
 			if (pRelicSound_ != nullptr)
-			{
 				DeleteGO(pRelicSound_);
-			}
 		}
 
 
@@ -84,7 +92,7 @@ namespace nsApp
 		bool Pickup::AdvanceRelicHold(const Vector3& playerPosition, bool held, float dt)
 		{
 			const bool bInReach = (vPosition_ - playerPosition).Length() <= nsActor::Valpurgis::GetRelicPickupRadius(); // レリックを拾える距離まで近づいたか。
-			const Vector3 height(0.0f, kPickupHeight, 0.0f); // 壁越しの拾得を防ぐレイを床面から上げる量。
+			const Vector3 height(0.0f, PICKUP_HEIGHT, 0.0f); // 壁越しの拾得を防ぐレイを床面から上げる量。
 			if (!held || !bInReach || nsSystem::RaycastQuery().Trace(playerPosition + height, vPosition_ + height).bHit_)
 			{
 				ResetRelicHold();
@@ -176,10 +184,11 @@ namespace nsApp
 
 		void Pickup::InitItemModel()
 		{
-			/* 仮モデル(発光球)。種類で大きさだけ変える。*/
+			/* 仮モデル(通常メッシュの球)。種類で大きさだけ変える。*/
 			const float fScale = GetPickupScale(enType_);
-			stModel_.Init(sPickupModelPath_, nullptr, 0, enModelUpAxisY);
+			stModel_.Init(PICKUP_MODEL_PATH, nullptr, 0, enModelUpAxisY);
 			stModel_.SetScale(Vector3(fScale, fScale, fScale));
+			stModel_.SetRimLight(1.1f, 2.0f, Vector3(0.45f, 0.95f, 1.0f));
 			vModelOffset_ = Vector3::Zero;
 		}
 
@@ -214,7 +223,7 @@ namespace nsApp
 			qRotation.Apply(vOffset);
 
 			Vector3 vViewPos = vPosition_;
-			vViewPos.y += kPickupHeight;
+			vViewPos.y += PICKUP_HEIGHT;
 			vViewPos -= vOffset;
 
 			stModel_.SetPosition(vViewPos);
@@ -238,7 +247,7 @@ namespace nsApp
 
 			/* 落ちているのが分かるよう、その場で回し続ける。*/
 			const float dt = g_gameTime->GetFrameDeltaTime(); // レリック演出を進める1フレームの時間。
-			fSpinAngle_ += kSpinSpeed * dt;
+			fSpinAngle_ += SPIN_SPEED * dt;
 			if (bRelic_)
 				UpdateRelicAura(dt);
 
@@ -261,7 +270,7 @@ namespace nsApp
 			vDiff.y = 0.0f;
 
 			/* 拾える距離の内側にいるかを返す。*/
-			return vDiff.Length() <= kPickupRange;
+			return vDiff.Length() <= PICKUP_RANGE;
 		}
 	}
 }

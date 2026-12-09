@@ -288,14 +288,10 @@ namespace nsApp
 
             number_ = drawNumber;
            
-            //桁数を調べる
-            uint8_t digit = 0; 
-            uint16_t num = 1;
-            while(true){
-                if (static_cast<float>(drawNumber / num) >= 1.0f) digit++;
-                else break;
-                num *= 10;
-            }
+            //桁数を調べる（uint16 の num *= 10 溢れで無限ループしないよう割って数える）
+            uint8_t digit = 0;
+            for (uint16_t n = drawNumber; n > 0; n = static_cast<uint16_t>(n / 10))
+                digit++;
 
             //桁数が0の場合
             if (digit == 0) digit = 1;
@@ -323,14 +319,9 @@ namespace nsApp
 
             number_ = drawNumber;
             uint8_t digit = 0;
-            uint16_t num = 1;
-            if (drawNumber == 0)digit = 1;
-
-            while (true) {
-                if (static_cast<float>(drawNumber / num) >= 1.0f)digit++;
-                else break;
-                num *= 10;
-            }
+            for (uint16_t n = drawNumber; n > 0; n = static_cast<uint16_t>(n / 10))
+                digit++;
+            if (digit == 0) digit = 1;
 
             while (numbers_.size() < digit) {
                 numbers_.push_back(new SpriteRender);

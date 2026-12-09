@@ -73,7 +73,7 @@ namespace nsApp
 			
 			//HP数値を生成
 			hpValue_ = uiCanvas_->CreateUI<NumberUI>();
-			hpValue_->Initialize("Assets/image/UI/Numbers/Classic/UI", 0, NUMBER_WIDE_SIZE, NUMBER_VERTICAL_SIZE, RATE_POSITION, Vector3::One, Quaternion::Identity);
+			hpValue_->Initialize("Assets/image/UI/Numbers/Classic", 0, NUMBER_WIDE_SIZE, NUMBER_VERTICAL_SIZE, RATE_POSITION, Vector3::One, Quaternion::Identity);
 			hpValue_->SetColor(RATE_COLOR);
 
 			uiCanvas_->Update();
@@ -94,7 +94,7 @@ namespace nsApp
 			else if (rate >= YELLOW_RATE) HPBar_->SetMulColor(BAR_COLOR);
 
 			//HP数値を更新
-			hpValue_->NumberUpdate("Assets/image/UI/Numbers/Classic/", static_cast<uint8_t>(rate * 100), NUMBER_WIDE_SIZE, NUMBER_VERTICAL_SIZE);
+			hpValue_->NumberUpdate("Assets/image/UI/Numbers/Classic", static_cast<uint8_t>(rate * 100), NUMBER_WIDE_SIZE, NUMBER_VERTICAL_SIZE);
 			hpValue_->SetColor(RATE_COLOR);
 
 			uiCanvas_->Update();

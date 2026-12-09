@@ -53,7 +53,9 @@ namespace nsK2EngineLow {
 		/// </summary>
 		void Stop()
 		{
-			m_sourceVoice->Stop();
+			if (m_sourceVoice != nullptr) {
+				m_sourceVoice->Stop();
+			}
 			m_isPlaying = false;
 		}
 		/// <summary>
@@ -61,7 +63,9 @@ namespace nsK2EngineLow {
 		/// </summary>
 		void Pause()
 		{
-			m_sourceVoice->Stop(/*XAUDIO2_PLAY_TAILS*/);
+			if (m_sourceVoice != nullptr) {
+				m_sourceVoice->Stop(/*XAUDIO2_PLAY_TAILS*/);
+			}
 		}
 		/// <summary>
 		/// 再生中？。
@@ -221,6 +225,10 @@ namespace nsK2EngineLow {
 		void UpdateOnMemory();
 		void Play(char* buff, unsigned int bufferSize);
 		void Remove3DSound();
+		/// <summary>
+		/// ソースボイスと3D音源登録だけを破棄する（DeleteGOは呼ばない）。
+		/// </summary>
+		void ReleaseVoice();
 		/// <summary>
 		/// 更新。
 		/// </summary>

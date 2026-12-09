@@ -1,5 +1,6 @@
 #pragma once
 #include "Src/Actor/Character/Common/CharacterModel.h"
+#include <vector>
 
 namespace nsApp
 {
@@ -30,9 +31,16 @@ namespace nsApp
 			virtual nsActor::IEnemy* Spawn(CharacterModelType enType, const Vector3& vPosition, nsActor::ICharacter* pTarget) = 0;
 
 			/**
-			 * @brief 生成対象のキャラクターの生成数を確保する。
+			 * @brief 生成対象のキャラクターの生成数を確保する（一括。互換用）。
 			 */
 			virtual void Init() = 0;
+
+			/**
+			 * @brief プール枠を少しずつ NewGO する（1フレームの固まり防止）。
+			 * @param iMaxNewThisFrame この呼び出しで新規に作る上限。
+			 * @return 全枠が揃ったら true。
+			 */
+			virtual bool InitStep(int iMaxNewThisFrame) = 0;
 
 			/**
 			 * @brief 敵キャラクターを解放する。
@@ -70,6 +78,12 @@ namespace nsApp
 			 * @return 近すぎる敵がいれば true。
 			 */
 			virtual bool HasEnemyNear(const Vector3& vPos, float fClearDistance) const = 0;
+
+			/**
+			 * @brief 戦場に出ている敵を outEnemies へ集める（ヒットスキャン用）。
+			 * @details プール待機中は入れない。FindGOs を避ける。
+			 */
+			virtual void CollectActive(std::vector<nsActor::IEnemy*>& outEnemies) const = 0;
 		};
 	}
 }

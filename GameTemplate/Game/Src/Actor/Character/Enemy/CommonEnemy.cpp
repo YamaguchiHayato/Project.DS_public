@@ -9,8 +9,8 @@
 
 namespace
 {
-	const float fAnimInterpolateTime_ = 0.2f; //! アニメ切替の補間時間。
-	const Vector3 vPoolParkPosition_ = { 0.0f, -100000.0f, 0.0f };	//! プール待機中の退避先。どの射程・判定半径も届かない位置。
+	constexpr float ANIM_INTERPOLATE_TIME = 0.2f;					//! アニメ切替の補間時間。
+	const Vector3 POOL_PARK_POSITION = { 0.0f, -100000.0f, 0.0f };	//! プール待機中の退避先。どの射程・判定半径も届かない位置。
 }
 
 namespace nsApp
@@ -19,9 +19,10 @@ namespace nsApp
 	{
 		Vector3 CommonEnemy::GetFacingDirection() const
 		{
-			Vector3 forward = Vector3::AxisZ; // 姿勢を適用する前のモデルの前方軸。
-			qLook_.Apply(forward);
-			return forward;
+			/* モデルの初期前方軸へ現在の向き回転を適用して正面方向を返す。*/
+			Vector3 vForward = Vector3::AxisZ;
+			qLook_.Apply(vForward);
+			return vForward;
 		}
 
 #define TYPE_COMMON CharacterModelType::Common
@@ -64,12 +65,6 @@ namespace nsApp
 			stCharacterStatus_.stHp_.iMaxHP_ = stStatus_.iMaxHp_;
 			stCharacterStatus_.stHp_.iCurrentHP_ = stStatus_.iMaxHp_;
 
-			/* 本番モデルとアニメーションをロードする。*/
-			InitCharacterModel();
-
-			/* 待機アニメから開始する。*/
-			PlayIdle();
-
 			/* 遷移樹を所有者に結び、Common 用の枝を組む。*/
 			stTransition_.Bind(this);
 			stTransition_.BuildCommonTree();
@@ -78,16 +73,19 @@ namespace nsApp
 			pStateMachine_->ChangeState(new EnemyIdleState());
 			stTransition_.SetCurrentState(EnEnemyState::Idle);
 
-			/* プール待機状態にする。*/
+			/*
+			 * プール待機中はモデルを読まない。
+			 * Init で数十体まとめて Load すると起動が固まる。
+			 * 戦場へ出す Activate で初めて読む（上限付きでも湧きは破綻しない）。
+			 */
 			if (bPoolInactive_)
 				Deactivate();
-
 			else
 			{
+				EnsureCharacterModelLoaded();
 				fModelAlpha_ = 1.0f;
 				stModel_.SetAlpha(fModelAlpha_);
 				ApplyModelTransform();
-
 			}
 
 			return true;
@@ -310,7 +308,7 @@ namespace nsApp
 
 			/* 指定アニメを再生する。*/
 			iPlayingAnimation_ = iAnimationNumber;
-			stModel_.PlayAnimation(iAnimationNumber, fAnimInterpolateTime_);
+			stModel_.PlayAnimation(iAnimationNumber, ANIM_INTERPOLATE_TIME);
 		}
 
 
@@ -525,10 +523,22 @@ namespace nsApp
 		}
 
 
+		void CommonEnemy::EnsureCharacterModelLoaded()
+		{
+			if (bCharacterModelReady_)
+				return;
+			InitCharacterModel();
+			bCharacterModelReady_ = true;
+		}
+
+
 		void CommonEnemy::Activate(const Vector3& vPos, ICharacter* pTarget)
 		{
 			/* 戦場で動かす。*/
 			bPoolInactive_ = false;
+
+			/* 初出場で初めてモデルを読む。*/
+			EnsureCharacterModelLoaded();
 
 			/* 呼び出し側から渡された位置・標的を使う。*/
 			SetPosition(vPos);
@@ -562,7 +572,7 @@ namespace nsApp
 			bPoolInactive_ = true;
 
 			/* マップ外へ退散させる。*/
-			SetPosition(vPoolParkPosition_);
+			SetPosition(POOL_PARK_POSITION);
 			ApplyModelTransform();
 
 			/* 演出用の値とフラグを初期化する。*/

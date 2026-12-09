@@ -47,6 +47,11 @@ namespace nsK2EngineLow {
 		}
 
 		~Shader();
+
+		/// <summary>
+		/// コンパイル済みシェーダーの共有キャッシュをすべて解放する（アプリ終了時用）。
+		/// </summary>
+		static void ReleaseCache();
 		
 	private:
 		/// <summary>

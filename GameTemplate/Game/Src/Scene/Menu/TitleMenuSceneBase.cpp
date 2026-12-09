@@ -6,6 +6,7 @@
 #include "Src/UI/Option/OptionUI.h"
 #include "Src/Build/InGameLoader.h"
 #include "Src/InputObserver.h"
+#include "Src/Debug/MenuSmokeTest.h"
 #pragma comment(lib, "Shell32.lib")
 
 namespace nsApp
@@ -35,15 +36,24 @@ namespace nsApp
 
 		bool TitleMenuSceneBase::Start()
 		{
+			if (nsDebug::IsInGameSmokeTest())
+				nsDebug::AppendInGameSmokeLog("title_start_enter");
+
 			/* 派生ごとの UI・立ち絵の用意。*/
 			OnInitScene();
+			if (nsDebug::IsInGameSmokeTest())
+				nsDebug::AppendInGameSmokeLog("title_on_init_done");
 
 			/* Option を事前生成し、開くまで非表示にする（同フレーム入力のため）。*/
 			EnsureOptionOverlay();
+			if (nsDebug::IsInGameSmokeTest())
+				nsDebug::AppendInGameSmokeLog("title_option_done");
 
 			/* 画面割れ演出の初期化。再生は BeginStartSequence で行う。*/
 			screenShatter_.Init();
 			bWaitingShatter_ = false;
+			if (nsDebug::IsInGameSmokeTest())
+				nsDebug::AppendInGameSmokeLog("title_start_done");
 			return true;
 		}
 
@@ -69,6 +79,25 @@ namespace nsApp
 			/* オプション中はメニュー入力を止める（Pause と同じオーバーレイ）。*/
 			if (UpdateOption())
 				return;
+
+			/* 本編スモーク時は立ち絵ロード完了後に実ルートで本編開始へ進む。*/
+			if (nsDebug::IsInGameSmokeTest())
+			{
+				static bool sLoggedUpdate = false;
+				if (!sLoggedUpdate)
+				{
+					sLoggedUpdate = true;
+					nsDebug::AppendInGameSmokeLog("title_update_first");
+				}
+				if (pTitleStage_ == nullptr)
+					pTitleStage_ = FindGO<nsUI::TitleStage>(nsUI::nsTitleShared::GO_NAME_TITLE_STAGE);
+				if (pTitleStage_ != nullptr && pTitleStage_->IsLoaded())
+				{
+					nsDebug::AppendInGameSmokeLog("title_begin_start_sequence");
+					BeginStartSequence();
+				}
+				return;
+			}
 
 			/* 派生側がメニュー入力を止めたい期間（例: デモ動画再生中）。*/
 			if (OnPreMenuUpdate())

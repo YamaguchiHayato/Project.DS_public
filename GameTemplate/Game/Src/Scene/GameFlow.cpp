@@ -17,7 +17,7 @@
 
 namespace
 {
-	const uint32_t uSceneShift_ = 8;
+	constexpr uint32_t SCENE_SHIFT = 8; //! SceneID を上位ビットへ詰めるシフト量。
 }
 
 namespace nsApp
@@ -29,8 +29,8 @@ namespace nsApp
 			/* シーン生成関数を登録する。*/
 			RegisterSceneFactory();
 
-			/* 通常はシェーダー事前コンパイル。スモーク時はタイトル直で入力経路だけ検証する。*/
-			enReserveSceneID_ = nsDebug::IsMenuSmokeTest() ? EnSceneID::Title : EnSceneID::ShaderPreload;
+			/* 通常はシェーダー事前コンパイル。スモーク時はタイトル直で経路を検証する。*/
+			enReserveSceneID_ = (nsDebug::IsMenuSmokeTest() || nsDebug::IsInGameSmokeTest())? EnSceneID::Title: EnSceneID::ShaderPreload;
 			ApplyReservedSceneChange();
 			return true;
 		}
@@ -50,7 +50,7 @@ namespace nsApp
 		uint32_t GameFlow::MakeSceneKey(EnSceneID enSceneID, EnDebugSceneID enDebugSceneID) const
 		{
 			/* SceneID と DebugSceneID からキーを作る。*/
-			return (static_cast<uint32_t>(enSceneID) << uSceneShift_) | static_cast<uint32_t>(enDebugSceneID);
+			return (static_cast<uint32_t>(enSceneID) << SCENE_SHIFT) | static_cast<uint32_t>(enDebugSceneID);
 		}
 
 
@@ -96,6 +96,7 @@ namespace nsApp
 
 		void GameFlow::ApplyReservedSceneChange()
 		{
+			/* 予約されたシーン切替を反映する。*/
 			const uint32_t uKey = MakeSceneKey(enReserveSceneID_, enReserveDebugSceneID_);
 
 			/* 未登録キーなら予約だけクリアする。*/
@@ -109,12 +110,14 @@ namespace nsApp
 			/* 先に次シーンを作り、そのあとで現シーンを破棄する（戻りローディングを先に出せる）。*/
 			IScene* pNextScene = mapSceneFactory_[uKey](this);
 
+			/* 現在シーンがあれば破棄する。*/
 			if (pCurrentScene_ != nullptr)
 			{
 				DeleteGO(pCurrentScene_);
 				pCurrentScene_ = nullptr;
 			}
 
+			/* 次シーンを現シーンにする。*/
 			pCurrentScene_ = pNextScene;
 
 			/* 予約をクリアする。*/
