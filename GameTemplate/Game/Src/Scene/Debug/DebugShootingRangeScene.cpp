@@ -10,6 +10,7 @@
 #include "Src/Director/EnemySpawner.h"
 #include "Src/Director/EnemySpawnSetting.h"
 #include "Src/Item/PickupSpawner.h"
+#include "Tracer.h"
 
 namespace
 {
@@ -93,6 +94,9 @@ namespace nsApp
 				DeleteGO(pPickup);
 			for (nsItem::PipeBomb* pPipeBomb : FindGOs<nsItem::PipeBomb>("pipeBomb"))
 				DeleteGO(pPipeBomb);
+
+			/* 撃った弾筋のプールもシーンごと片付ける。*/
+			nsWeapon::Tracer::ClearPool();
 
 			if (pPlayer_ != nullptr)
 			{

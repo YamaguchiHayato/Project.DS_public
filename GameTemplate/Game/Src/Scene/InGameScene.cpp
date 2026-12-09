@@ -96,107 +96,8 @@ namespace nsApp
 	{
 		InGameScene::~InGameScene()
 		{
-			DeleteGO(pCinematicSound_);
-
-			/* カメラの傾きを戻す(g_camera3Dは他のシーンと共用なので傾いたままにしない)。*/
-			if (g_camera3D != nullptr)
-			{
-				g_camera3D->SetUp(Vector3::AxisY);
-				if (fBaseViewAngle_ > 0.0f)
-					g_camera3D->SetViewAngle(fBaseViewAngle_);
-			}
-
-			/* エフェクトを片付け、リストを無効化する。*/
-			nsEffect::EffectList::SetActiveList(nullptr);
-			stEffectList_.Clear();
-
-			/** インゲームのUIを削除 */
-			nsUI::InGameUIManager::DeleteInstance();
-
-			/* 敵の湧き係を破棄する(以降の生成を止める)。*/
-			/* スポナーを破棄する。*/
-			if (pEnemyDirector_ != nullptr)
-			{
-				pEnemyDirector_->DeleteAllEnemies();
-				DeleteGO(pEnemyDirector_);
-				pEnemyDirector_ = nullptr;
-			}
-
-			/* 生成したプレイヤーを破棄する。*/
-			if (pPlayer_ != nullptr)
-			{
-				DeleteGO(pPlayer_);
-				pPlayer_ = nullptr;
-			}
-
-			/** ステージ破棄 */
-			if (pStage_ != nullptr)
-			{
-				DeleteGO(pStage_);
-				pStage_ = nullptr;
-			}
-
-			/* HUDを破棄する。*/
-			if (pHud_ != nullptr)
-			{
-				DeleteGO(pHud_);
-				pHud_ = nullptr;
-			}
-
-			/* ポーズメニューを破棄する。*/
-			if (pPauseUI_ != nullptr)
-			{
-				DeleteGO(pPauseUI_);
-				pPauseUI_ = nullptr;
-			}
-
-			/* エフェクト再生係の購読を解除する。*/
-			if (pEventBus_ != nullptr)
-				pEventBus_->Unsubscribe(&stEffectListener_);
-
-			/* 戦績を数えるための購読も解除する。*/
-			if (pEventBus_ != nullptr)
-				pEventBus_->Unsubscribe(this);
-
-			/* ルールをバスから購読解除してから、ルール・バスを破棄する(解放後アクセス防止)。*/
-			if (pEventBus_ != nullptr && pGameRule_ != nullptr)
-				pEventBus_->Unsubscribe(pGameRule_);
-			if (pGameRule_ != nullptr)
-			{
-				DeleteGO(pGameRule_);
-				pGameRule_ = nullptr;
-			}
-			if (pEventBus_ != nullptr)
-			{
-				DeleteGO(pEventBus_);
-				pEventBus_ = nullptr;
-			}
-
-			/*
-			 * シーンをまたいで残らないよう、撃った弾筋と投げたパイプ爆弾も片付ける。
-			 * 爆弾は敵の追跡対象になっているが、敵も一緒に消しているので指され続けることはない。
-			 */
-			for (nsWeapon::Tracer* pTracer : FindGOs<nsWeapon::Tracer>("tracer"))
-				DeleteGO(pTracer);
-			for (nsItem::PipeBomb* pPipeBomb : FindGOs<nsItem::PipeBomb>("pipeBomb"))
-				DeleteGO(pPipeBomb);
-
-			/* 撒いた物資と、持ち替えで落とした銃も片付ける(次の試合で二重に並ばないように)。*/
-			for (nsItem::Pickup* pPickup : FindGOs<nsItem::Pickup>("pickup"))
-				DeleteGO(pPickup);
-			if (auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic"))
-				DeleteGO(relic);
-
-			/*
-			 * 地面のコライダを物理ワールドから取り除く。
-			 * PhysicsStaticObject はデストラクタで剛体を外さないため、
-			 * ここで明示的に解放しないと解放済みの剛体が物理ワールドに残ってしまう。
-			 */
-			stGroundCollider_.Release();
-
-			/* オブジェクトの更新を止めてからポーズと演出の状態を解除する。*/
-			nsSystem::SetGamePaused(false);
-			nsSystem::SetCinematicActive(false);
+			/* BeginReturnToTitle 済みなら中は空振りする。*/
+			TearDownWorld();
 		}
 
 
@@ -221,11 +122,10 @@ namespace nsApp
 			stEffectListener_.Initialize(&stEffectList_);
 			pEventBus_->Subscribe(&stEffectListener_);
 
-			/** インゲームのUIを生成 */
-			nsUI::InGameUIManager::CreateInstance();			
-
 			/* 戦績を数えるため、シーン自身も通知を購読する。*/
 			pEventBus_->Subscribe(this);
+
+			/* HP/武器 UI はカメラ演出が終わるまで作らない（Intro 前に出ないようにする）。*/
 
 			/** ステージ生成 */
 			pStage_ = FindGO<nsActor::Stage>("stage");
@@ -272,16 +172,17 @@ namespace nsApp
 			pEnemyDirector_ = NewGO<nsDirector::EnemyDirector>(0, "enemyDirector");
 			pEnemyDirector_->SetTarget(pPlayer_);
 
-			/* HUDを生成する(毎フレーム player を参照して数値を表示)。*/
-			pHud_ = NewGO<nsUI::InGameHud>(0, "inGameHud");
-
-			/* ポーズメニューを作成する。*/
-			pPauseUI_ = NewGO<nsUI::PauseUI>(0, "pauseUI");
+			/* HUD / Pause も演出終了まで後回し。*/
 
 			stCinematicOverlay_.Init("Assets/sprite/white.dds", FRAME_BUFFER_W, FRAME_BUFFER_H);
 			SetCenteredCaption(stCinematicCaption_, L"ステージ最奥のセーフルームへ向かえ", 1.05f, fStartCaptionY_);
 			SetCenteredCaption(stSkipHint_, L"ENTER  スキップ", 0.65f, fStartCaptionY_ - 56.0f);
-			UpdateIntro(0.0f);
+
+			/* 開始直後は黒幕。Start のヒッチを黒で隠し、最初の Update でカメラ演出へ入る。*/
+			stCinematicOverlay_.SetMulColor({ 0.0f, 0.0f, 0.0f, 1.0f });
+			stCinematicOverlay_.Update();
+			fPhaseTime_ = 0.0f;
+			enPhase_ = EnPhase::Intro;
 			return true;
 		}
 
@@ -290,6 +191,7 @@ namespace nsApp
 		{
 			/* フレーム時間を取得する。*/
 			const float fDeltaTime = g_gameTime->GetFrameDeltaTime();
+
 			if (enPhase_ == EnPhase::Intro)
 			{
 				UpdateIntro(fDeltaTime);
@@ -314,12 +216,8 @@ namespace nsApp
 				{
 					/* ポーズメニューのコマンドを取得する。*/
 					const nsUI::EnPauseCommand command = pPauseUI_->PopCommand();
-					if (command == nsUI::EnPauseCommand::Title && pGameFlow_ != nullptr)
-					{
-						/* シーンの破棄が始まるまで、ポーズ中のままタイトルへの切替を待つ。*/
-						pPauseUI_->Deactivate();
-						pGameFlow_->ChangeScene(EnSceneID::Title);
-					}
+					if (command == nsUI::EnPauseCommand::Title)
+						BeginReturnToTitle();
 				}
 				return;
 			}
@@ -407,6 +305,122 @@ namespace nsApp
 		}
 
 
+		void InGameScene::BeginReturnToTitle()
+		{
+			/* 本編の片付けはシーン破棄（Loading 切替時）に任せ、先に戻り用ローディングへ進む。*/
+			if (pPauseUI_ != nullptr)
+				pPauseUI_->Deactivate();
+			nsSystem::SetGamePaused(false);
+
+			if (pGameFlow_ == nullptr)
+				return;
+
+			pGameFlow_->SetLoadingExit(EnLoadingExit::Title);
+			pGameFlow_->ChangeSceneNow(EnSceneID::Loading);
+		}
+
+
+		void InGameScene::EnsureGameplayUi()
+		{
+			nsUI::InGameUIManager::CreateInstance();
+
+			if (pHud_ == nullptr)
+				pHud_ = NewGO<nsUI::InGameHud>(0, "inGameHud");
+
+			if (pPauseUI_ == nullptr)
+				pPauseUI_ = NewGO<nsUI::PauseUI>(0, "pauseUI");
+		}
+
+
+		void InGameScene::TearDownWorld()
+		{
+			DeleteGO(pCinematicSound_);
+			pCinematicSound_ = nullptr;
+
+			/* カメラの傾きを戻す。*/
+			if (g_camera3D != nullptr)
+			{
+				g_camera3D->SetUp(Vector3::AxisY);
+				if (fBaseViewAngle_ > 0.0f)
+					g_camera3D->SetViewAngle(fBaseViewAngle_);
+			}
+
+			/* エフェクトを片付ける。*/
+			nsEffect::EffectList::SetActiveList(nullptr);
+			stEffectList_.Clear();
+
+			/* HP／武器枠 UI（GO）を消す。Deactivate だけでは残る。*/
+			nsUI::InGameUIManager::DeleteInstance();
+
+			/* 一人称腕は描画エンジン直登録なので、DeleteGO 前に外す。*/
+			if (pPlayer_ != nullptr)
+				pPlayer_->HideVisuals();
+
+			/* 敵の湧き係と敵本体。*/
+			if (pEnemyDirector_ != nullptr)
+			{
+				pEnemyDirector_->DeleteAllEnemies();
+				DeleteGO(pEnemyDirector_);
+				pEnemyDirector_ = nullptr;
+			}
+
+			if (pPlayer_ != nullptr)
+			{
+				DeleteGO(pPlayer_);
+				pPlayer_ = nullptr;
+			}
+
+			if (pStage_ != nullptr)
+			{
+				DeleteGO(pStage_);
+				pStage_ = nullptr;
+			}
+
+			if (pHud_ != nullptr)
+			{
+				DeleteGO(pHud_);
+				pHud_ = nullptr;
+			}
+
+			if (pPauseUI_ != nullptr)
+			{
+				DeleteGO(pPauseUI_);
+				pPauseUI_ = nullptr;
+			}
+
+			if (pEventBus_ != nullptr)
+				pEventBus_->Unsubscribe(&stEffectListener_);
+			if (pEventBus_ != nullptr)
+				pEventBus_->Unsubscribe(this);
+			if (pEventBus_ != nullptr && pGameRule_ != nullptr)
+				pEventBus_->Unsubscribe(pGameRule_);
+
+			if (pGameRule_ != nullptr)
+			{
+				DeleteGO(pGameRule_);
+				pGameRule_ = nullptr;
+			}
+			if (pEventBus_ != nullptr)
+			{
+				DeleteGO(pEventBus_);
+				pEventBus_ = nullptr;
+			}
+
+			nsWeapon::Tracer::ClearPool();
+			for (nsItem::PipeBomb* pPipeBomb : FindGOs<nsItem::PipeBomb>("pipeBomb"))
+				DeleteGO(pPipeBomb);
+			for (nsItem::Pickup* pPickup : FindGOs<nsItem::Pickup>("pickup"))
+				DeleteGO(pPickup);
+			if (auto* relic = FindGO<nsItem::Pickup>("valpurgisRelic"))
+				DeleteGO(relic);
+
+			stGroundCollider_.Release();
+
+			nsSystem::SetGamePaused(false);
+			nsSystem::SetCinematicActive(false);
+		}
+
+
 		void InGameScene::UpdateIntro(float fDeltaTime)
 		{
 			const float fPreviousTime = fPhaseTime_;
@@ -423,6 +437,7 @@ namespace nsApp
 				UpdateCamera();
 				stSafeRoomModel_.SetRimLight(0.0f, 2.0f, vBeaconLightColor_);
 				nsSystem::SetCinematicActive(false);
+				EnsureGameplayUi();
 				const auto& settings = nsData::GraphicsSetting::Get(); // レリックの配置と装備に使う難易度・解禁状態。
 				if (pPlayer_ != nullptr && settings.IsValpurgisAllowed() && settings.IsValpurgisUnlocked())
 					pPlayer_->GiveValpurgis();
@@ -433,7 +448,10 @@ namespace nsApp
 			if (fPhaseTime_ < fIntroReturnTime_)
 			{
 				UpdateIntroCamera();
-				fFadeAlpha = SmoothStep((fPhaseTime_ - fIntroFadeOutStart_) / (fIntroReturnTime_ - fIntroFadeOutStart_));
+				/* Start 直後の黒を短く開け、その後は従来どおり終盤で暗転する。*/
+				const float fOpenBlack = SmoothStep(fPhaseTime_ / 0.08f);
+				const float fCloseBlack = SmoothStep((fPhaseTime_ - fIntroFadeOutStart_) / (fIntroReturnTime_ - fIntroFadeOutStart_));
+				fFadeAlpha = (1.0f - fOpenBlack) + fCloseBlack * fOpenBlack;
 			}
 			else
 			{

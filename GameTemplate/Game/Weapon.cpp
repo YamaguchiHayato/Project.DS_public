@@ -233,17 +233,9 @@ namespace nsApp
 			/* 撃ったので、パターンが戻るまでの時間を数え直す。*/
 			fRecoilResetTimer_ = 0.0f;
 
-			/*
-			 * 命中判定はここでは行わない。散弾数・貫通数を見て弾を飛ばすのは持ち主(Player)の役目。
-			 * DebugPrintW は第1引数の「書式文字列」を内部で整形して直接出力する。
-			 * 書式はワイド文字列(L"...")で書き、ナロー文字列(const char* の pName_)は
-			 * ワイド書式では %hs を使う(%s だと wchar_t* 扱いになり文字化けする)。
-			 */
-			DebugPrintW(L"[Weapon] %hs Fire! ammo=%d pos(%.1f,%.1f,%.1f) dir(%.2f,%.2f,%.2f)\n",
-				stStatus_.pName_, iCurrentAmmo_,
-				vPosition.x, vPosition.y, vPosition.z,
-				vDirection.x, vDirection.y, vDirection.z);
-
+			/* 命中判定はここでは行わない。散弾数・貫通数を見て弾を飛ばすのは持ち主(Player)の役目。*/
+			UNREFERENCED_PARAMETER(vPosition);
+			UNREFERENCED_PARAMETER(vDirection);
 			return true;
 		}
 

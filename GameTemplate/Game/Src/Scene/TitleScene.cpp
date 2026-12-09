@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "TitleScene.h"
 #include "Src/UI/Title/TitleShared.h"
+#include "Src/UI/Title/TitleUI.h"
 #include "Src/UI/VideoScreen.h"
 
 namespace nsApp
@@ -19,12 +20,38 @@ namespace nsApp
 
 		void TitleScene::OnInitScene()
 		{
-			/* 2D 表示（タイトル画像・メニュー）を生成する。*/
+			/* InGame 戻りで残っている TitleUI を優先して引き継ぐ（NewGO すると二重になり操作が遅くなる）。*/
+			pMenuUI_ = FindGO<nsUI::TitleUI>(nsUI::nsTitleShared::GO_NAME_TITLE_UI);
 			if (pMenuUI_ == nullptr)
-				pMenuUI_ = NewGO<nsUI::TitleUI>(nsUI::nsTitleShared::GO_PRIORITY_TITLE_UI, nsUI::nsTitleShared::GO_NAME_TITLE_UI);
+				pMenuUI_ = FindGO<nsUI::TitleUI>(nsUI::nsTitleShared::GO_NAME_MENU_UI);
 
-			/* 立ち絵は ShaderPreload で先に作られるが、無いときはここで用意する。*/
+			/* 同名の余剰 TitleUI があれば破棄する（過去の二重生成の掃除）。*/
+			for (nsUI::TitleUI* pExtra : FindGOs<nsUI::TitleUI>(nsUI::nsTitleShared::GO_NAME_TITLE_UI))
+			{
+				if (pExtra != nullptr && pExtra != pMenuUI_)
+					DeleteGO(pExtra);
+			}
+			for (nsUI::TitleUI* pExtra : FindGOs<nsUI::TitleUI>(nsUI::nsTitleShared::GO_NAME_MENU_UI))
+			{
+				if (pExtra != nullptr && pExtra != pMenuUI_)
+					DeleteGO(pExtra);
+			}
+
+			if (pMenuUI_ == nullptr)
+			{
+				/* 初回起動など、既存が無いときだけ作る。*/
+				pMenuUI_ = NewGO<nsUI::TitleUI>(nsUI::nsTitleShared::GO_PRIORITY_TITLE_UI, nsUI::nsTitleShared::GO_NAME_TITLE_UI);
+			}
+			else
+			{
+				/* InGame から戻った UI を即操作可能にする。*/
+				pMenuUI_->ResumeAfterInGame();
+			}
+
+			/* 立ち絵は ShaderPreload で先に作られるが、無いときはここで用意する。PRESS ANY KEY 中は隠す。*/
 			pTitleStage_ = nsUI::nsTitleShared::FindOrCreateTitleStage();
+			if (pTitleStage_ != nullptr)
+				pTitleStage_->SetVisible(false);
 		}
 
 		bool TitleScene::OnPreMenuUpdate()

@@ -63,11 +63,14 @@ namespace
 	const Vector4 KANJI_COLOR = { 0.95f, 0.97f, 1.0f, 1.0f };				//! 「読」。
 	const Vector4 PERCENT_COLOR = { 0.9f, 0.92f, 0.95f, 1.0f };				//! 数値。
 
-	const float MIN_DISPLAY_SECONDS = 0.5f;									//! 一瞬で消える表示を防ぐ最短時間(秒)。
-	const float REVEAL_HOLD_SECONDS = 0.35f;								//! ChangeScene直後は黒のまま置き、Startスパイクを隠す時間(秒)。
-	const float FADE_IN_SECONDS = 0.35f;									//! 黒待ちのあと、黒幕を開ける時間(秒)。
-	const float FADE_OUT_SECONDS = 0.25f;									//! 100%到達後の暗転所要時間(秒)。
-	const float PROGRESS_FOLLOW_SPEED = 2.0f;								//! 表示進捗が実進捗へ寄る速さ（視認後だけ使う）。
+	const float MIN_DISPLAY_SECONDS = 0.35f;								//! 一瞬で消える表示を防ぐ最短時間(秒)。
+	const float RETURN_TO_TITLE_MIN_SECONDS = 0.28f;						//! タイトル戻りローディングの最短表示(秒)。
+	const float RETURN_TO_TITLE_PROGRESS_SPEED = 4.0f;						//! タイトル戻り時、バーを満タンへ進める速さ。
+	const float REVEAL_HOLD_SECONDS = 0.08f;								//! ChangeScene直後は黒のまま置き、Startスパイクを隠す時間(秒)。
+	const float RETURN_TO_TITLE_REVEAL_HOLD = 0.0f;							//! タイトル戻りは黒待ちしない。
+	const float FADE_IN_SECONDS = 0.2f;										//! 黒待ちのあと、黒幕を開ける時間(秒)。
+	const float FADE_OUT_SECONDS = 0.18f;									//! タイトル戻り完了時の暗転所要時間(秒)。
+	const float PROGRESS_FOLLOW_SPEED = 2.5f;								//! 表示進捗が実進捗へ寄る速さ（視認後だけ使う）。
 
 	const Vector2 PIVOT_CENTER = { 0.5f, 0.5f };							//! スプライト中央。
 	const Vector2 PIVOT_LEFT_CENTER = { 0.0f, 0.5f };						//! 左中心(左から伸ばす用)。
@@ -95,15 +98,21 @@ namespace nsApp
 	{
 		bool LoadingScene::Start()
 		{
+			/* ポーズからのタイトル戻りか。*/
+			bReturnToTitle_ = (pGameFlow_ != nullptr && pGameFlow_->GetLoadingExit() == EnLoadingExit::Title);
+
 			/* ロード中に生成するプレイヤーも、開始演出が終わるまで止める。*/
 			nsSystem::SetCinematicActive(true);
 
-			/* タイトル演出中に先行スタートしていなければ、ここで読み込みを始める。*/
-			nsSystem::nsLoading::InGameLoader& loader = nsSystem::nsLoading::InGameLoader::GetAsset();
-			if (!loader.IsStarted())
+			/* 本編入りだけ InGameLoader を進める。タイトル戻りは片付け済みなので読まない。*/
+			if (!bReturnToTitle_)
 			{
-				loader.ResetProgress();
-				loader.Start();
+				nsSystem::nsLoading::InGameLoader& loader = nsSystem::nsLoading::InGameLoader::GetAsset();
+				if (!loader.IsStarted())
+				{
+					loader.ResetProgress();
+					loader.Start();
+				}
 			}
 
 			/* 見た目の初期化（このフレームは黒幕の裏。固まりはREVEAL_HOLDで隠す）。*/
@@ -126,7 +135,7 @@ namespace nsApp
 			ApplyProgressVisual(displayProgress_);
 			UpdateFadeCurtain();
 
-			nsSystem::nsLog::LoadingLog::Push("loading start");
+			nsSystem::nsLog::LoadingLog::Push(bReturnToTitle_ ? "loading return-to-title start" : "loading start");
 			return true;
 		}
 
@@ -141,17 +150,21 @@ namespace nsApp
 			elapsed_ += dt;
 
 			/* 黒待ちが終わったらフェードイン開始フラグを立てる。*/
-			if (!isRevealStarted_ && elapsed_ >= REVEAL_HOLD_SECONDS)
+			const float revealHold = bReturnToTitle_ ? RETURN_TO_TITLE_REVEAL_HOLD : REVEAL_HOLD_SECONDS;
+			if (!isRevealStarted_ && elapsed_ >= revealHold)
 				isRevealStarted_ = true;
 
 			/*
-			 * 画面が見えてから重い Main 構築を始める。
-			 * 黒待ち＋フェードインのあいだは loader.Update しない（Workerのファイル読みは継続可）。
+			 * 本編入りだけ、画面が見えてから重い Main 構築を始める。
+			 * タイトル戻りはローダーを触らない。
 			 */
-			const float revealElapsed = elapsed_ - REVEAL_HOLD_SECONDS;
-			const bool canBuildHeavy = isRevealStarted_ && revealElapsed >= FADE_IN_SECONDS;
-			if (canBuildHeavy)
-				nsSystem::nsLoading::InGameLoader::GetAsset().Update();
+			if (!bReturnToTitle_)
+			{
+				const float revealElapsed = elapsed_ - REVEAL_HOLD_SECONDS;
+				const bool canBuildHeavy = isRevealStarted_ && revealElapsed >= FADE_IN_SECONDS;
+				if (canBuildHeavy)
+					nsSystem::nsLoading::InGameLoader::GetAsset().Update();
+			}
 
 			/* 完了後の暗転中ならフェード経過時間を進める。*/
 			if (isFadingOut_)
@@ -295,7 +308,8 @@ namespace nsApp
 			 * 黒幕が開くまでは表示を0のままにする。
 			 * 開けてから実進捗へゆっくり寄せる（ジャンプを目立たなくする）。
 			 */
-			const float revealElapsed = elapsed_ - REVEAL_HOLD_SECONDS;
+			const float revealHold = bReturnToTitle_ ? RETURN_TO_TITLE_REVEAL_HOLD : REVEAL_HOLD_SECONDS;
+			const float revealElapsed = elapsed_ - revealHold;
 			const bool canShowProgress = isRevealStarted_ && revealElapsed >= 0.0f;
 			if (!canShowProgress)
 			{
@@ -304,8 +318,13 @@ namespace nsApp
 				return;
 			}
 
-			/* 実進捗に寄せる。暗転中は強制的に満タン表示。*/
-			const float target = isFadingOut_ ? 1.0f : nsSystem::nsLoading::InGameLoader::GetAsset().GetProgress();
+			/* 実進捗に寄せる。暗転中は強制的に満タン表示。タイトル戻りは見た目だけ進める。*/
+			float target = 1.0f;
+			if (!isFadingOut_ && !bReturnToTitle_)
+				target = nsSystem::nsLoading::InGameLoader::GetAsset().GetProgress();
+			else if (!isFadingOut_ && bReturnToTitle_)
+				target = Clamp01(elapsed_ * RETURN_TO_TITLE_PROGRESS_SPEED);
+
 			const float follow = Clamp01(PROGRESS_FOLLOW_SPEED * dt);
 			displayProgress_ += (target - displayProgress_) * follow;
 			ApplyProgressVisual(displayProgress_);
@@ -323,13 +342,14 @@ namespace nsApp
 		void LoadingScene::UpdateFadeCurtain()
 		{
 			/* 完了後は暗転へ向かう。開始時は黒待ちのあとで明ける。*/
+			const float revealHold = bReturnToTitle_ ? RETURN_TO_TITLE_REVEAL_HOLD : REVEAL_HOLD_SECONDS;
 			if (isFadingOut_)
 				fadeAlpha_ = Clamp01(fadeElapsed_ / FADE_OUT_SECONDS);
 			else if (!isRevealStarted_)
 				fadeAlpha_ = 1.0f;
 			else
 			{
-				const float revealElapsed = elapsed_ - REVEAL_HOLD_SECONDS;
+				const float revealElapsed = elapsed_ - revealHold;
 				fadeAlpha_ = 1.0f - Clamp01(revealElapsed / FADE_IN_SECONDS);
 			}
 
@@ -363,15 +383,38 @@ namespace nsApp
 
 		void LoadingScene::TryFinishLoading()
 		{
-			/* まだ表示時間が短い、または切替済みなら何もしない。*/
-			if (isFinished_ || elapsed_ < MIN_DISPLAY_SECONDS)
+			/* 切替済みなら何もしない。*/
+			if (isFinished_)
 				return;
 
-			/* 必須読み込み＋ Stage::Bind ＋ Player BindModels が終わるまで待つ。*/
-			if (!nsSystem::nsLoading::InGameLoader::GetAsset().IsEssetialDone())
-				return;
+			/* タイトル戻りは最短表示だけ見て終了へ進む。*/
+			if (bReturnToTitle_)
+			{
+				if (elapsed_ < RETURN_TO_TITLE_MIN_SECONDS || displayProgress_ < 0.98f)
+					return;
+			}
+			else
+			{
+				/* 本編入りは最短表示＋必須読み込み完了を待つ。*/
+				if (elapsed_ < MIN_DISPLAY_SECONDS)
+					return;
+				if (!nsSystem::nsLoading::InGameLoader::GetAsset().IsEssetialDone())
+					return;
+			}
 
-			/* 完了到達時にまず満タン表示にしてから、暗転フェードアウトを開始する。*/
+			/* 本編入りは満タン表示のまま即 InGame へ（完了暗転の黒を挟まない）。*/
+			if (!bReturnToTitle_)
+			{
+				displayProgress_ = 1.0f;
+				ApplyProgressVisual(1.0f);
+				isFinished_ = true;
+				/* Intro 中も UI を抑止するため、シネマティックは落とさない。*/
+				nsSystem::nsLog::LoadingLog::Push("loading end ...");
+				pGameFlow_->ChangeScene(EnSceneID::InGame);
+				return;
+			}
+
+			/* タイトル戻りは短く暗転してから切替。*/
 			if (!isFadingOut_)
 			{
 				isFadingOut_ = true;
@@ -380,12 +423,14 @@ namespace nsApp
 				return;
 			}
 
-			/* 暗転が完了したら、InGame へ切替。*/
+			/* タイトル戻りだけ短く暗転してから切替。*/
 			if (fadeElapsed_ >= FADE_OUT_SECONDS)
 			{
 				isFinished_ = true;
-				nsSystem::nsLog::LoadingLog::Push("loading end ...");
-				pGameFlow_->ChangeScene(EnSceneID::InGame);
+				nsSystem::SetCinematicActive(false);
+				nsSystem::nsLog::LoadingLog::Push("loading return-to-title end");
+				pGameFlow_->SetLoadingExit(EnLoadingExit::InGame);
+				pGameFlow_->ChangeScene(EnSceneID::Title);
 			}
 		}
 

@@ -8,6 +8,7 @@ namespace nsApp
 	namespace nsUI
 	{
 		class TitleStage;
+		class OptionUI;
 	}
 
 	namespace nsScene
@@ -16,10 +17,12 @@ namespace nsApp
 		 * @file   TitleMenuSceneBase.h
 		 * @brief  TitleScene と MenuScene の共通骨格（Template Method）。
 		 * @details 画面割れ演出・先行ロード・共通メニューコマンド・デバッグ遷移をここに集約する。
+		 *          オプションは Pause と同じくオーバーレイで開き、シーン切替しない（入力遅延を避ける）。
 		 *          派生は OnInitScene / OnPreMenuUpdate / OnCustomMenuCommand だけ差分を書く。
-		 *          MenuScene は廃止せず、Option 戻り用の受け口として残す。
+		 *          MenuScene は廃止せず、旧 OptionScene 戻りや単独入場の受け口として残す。
 		 * @author Yamaguchi Hayato
 		 * @date   2026/12/09: 新規作成日。
+		 * @date   2026/12/09: Option をオーバーレイ化。立ち絵は Option 中非表示。
 		 */
 		class TitleMenuSceneBase : public IScene
 		{
@@ -74,10 +77,27 @@ namespace nsApp
 			 */
 			void ApplyMenuCommand(nsUI::EnTitleCommand enCommand);
 
+			/**
+			 * @brief OptionUI を事前生成し、閉じた待機状態にする。
+			 */
+			void EnsureOptionOverlay();
+
+			/**
+			 * @brief OptionUI をオーバーレイで開く。既に開いていれば種まきだけやり直す。
+			 */
+			void OpenOption();
+
+			/**
+			 * @brief OptionUI が開いていればそちらを優先し、閉じていれば待機に戻してメニューへ戻す。
+			 * @return Option 操作中なら true。
+			 */
+			bool UpdateOption();
+
 
 		protected:
 			nsUI::TitleUI* pMenuUI_ = nullptr;			//! 所有するタイトル／メニュー UI。
 			nsUI::TitleStage* pTitleStage_ = nullptr;	//! 共有の立ち絵。デストラクタでは破棄しない。
+			nsUI::OptionUI* pOptionUI_ = nullptr;		//! オーバーレイ設定。開いていなければ nullptr。
 			nsUI::ScreenShatterUI screenShatter_;		//! START 後の画面割れ。
 			bool bWaitingShatter_ = false;				//! 画面割れ演出の完了待ち。
 		};

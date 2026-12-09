@@ -1197,9 +1197,9 @@ namespace nsApp
 			 * @param vMuzzlePos トレーサーの始点(画面上の銃口)。
 			 * @param vAimDir    照準の向き(ばらつかせる前)。
 			 */
-			inline void FireHitScan(nsWeapon::Weapon* pWeapon, const Vector3& vEyePos, const Vector3& vMuzzlePos, const Vector3& vAimDir)
+			inline void FireHitScan(nsWeapon::Weapon* pWeapon, const Vector3& vEyePos, const Vector3& vMuzzlePos, const Vector3& vAimDir, bool bDrawTracer = true)
 			{
-				systems_.GetCalc().FireHitScan(pWeapon, vEyePos, vMuzzlePos, vAimDir);
+				systems_.GetCalc().FireHitScan(pWeapon, vEyePos, vMuzzlePos, vAimDir, bDrawTracer);
 			}
 	
 			/**
@@ -1247,6 +1247,14 @@ namespace nsApp
 			inline void PlayAnimation(ANIM_LIST animState)
 			{
 				systems_.GetView().PlayAnimation(animState);
+			}
+
+			/**
+			 * @brief シーン退場用に一人称腕など描画エンジン登録を外す。
+			 */
+			inline void HideVisuals()
+			{
+				systems_.GetView().HideVisuals();
 			}
 	
 			/**

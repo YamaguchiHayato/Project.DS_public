@@ -17,14 +17,15 @@ namespace nsApp
 		/**
 		 * @file   OptionUI.h
 		 * @brief  設定画面の司令塔。入力を受け、部品に描画を任せる。
-		 * @details メニュー操作は InputMapper の UI Context を使う。
-		 *          Confirm / MenuCancel / Menu* / PrevTab / NextTab / ResetOption で
-		 *          キーボードとパッドを同じ経路で扱う。マウスは従来どおり g_mouse。
-		 *          開放直後や KeyConfig 閉鎖直後は、Pressed の誤エッジを consume* で1回捨てる。
+		 * @details 上下・決定・戻るは MenuRawInput::PollSimpleMenuEdges（Pause / Title と同じ経路）。
+		 *          左右・タブ・Reset は別 was でエッジ検出。マウスは従来どおり g_mouse。
+		 *          開放直後や KeyConfig 閉鎖直後は、Cancel の誤エッジを consumeMenuCancelOnce_ で1回捨てる。
 		 * @author Yamaguchi Hayato
 		 * @date   2026/11/04: 参考にしたゲームのレイアウトに沿ってタブと行に組み替えた。
 		 * @date   2026/11/25: キーボード生キー＋パッド入力へ整理。
 		 * @date   2026/11/26: パッド入力判定/関数を追加。
+		 * @date   2026/12/09: PollSimpleMenuEdges へ統一。FillRows を描画から外す。サブ UI 中も was 追従。
+		 * @date   2026/12/09: Title/Menu 用オーバーレイ Open/Close。開いている間は立ち絵を隠す。
 		 */
 		class OptionUI : public IGameObject
 		{
@@ -36,18 +37,18 @@ namespace nsApp
 
 		public:
 			/**
-			 * @brief 初回起動。キャンバス準備と、開放直後の誤エッジ抑止フラグを立てる。
+			 * @brief 初回起動。キャンバス準備。オーバーレイ待機なら入力は始めない。
 			 * @return 成功なら true。
 			 */
 			bool Start() override;
 
 			/**
-			 * @brief 1フレーム更新。KeyConfig 中は本体入力を止める。
+			 * @brief 1フレーム更新。閉じていれば何もしない。開いていれば立ち絵を隠し続ける。
 			 */
 			void Update() override;
 
 			/**
-			 * @brief 設定画面を描画する。KeyConfig 中は描かない。
+			 * @brief 設定画面を描画する。閉じている／KeyConfig 中は描かない。
 			 * @param rc 描画コンテキスト。
 			 */
 			void Render(RenderContext& rc) override;
@@ -62,6 +63,31 @@ namespace nsApp
 			{
 				return close_;
 			}
+
+			/**
+			 * @brief オーバーレイとして表示中か。
+			 * @return 開いていれば true。
+			 */
+			inline bool IsOpen() const
+			{
+				return bIsOpen_;
+			}
+
+			/**
+			 * @brief Title/Menu 用に、閉じた状態で事前生成する（Start 後に呼ぶ）。
+			 * @details NewGO 直後の Pause 経路では呼ばない（最初から開いたまま）。
+			 */
+			void PrepareAsOverlay();
+
+			/**
+			 * @brief オーバーレイを開く。was を種まきし、立ち絵を隠す。
+			 */
+			void OpenOverlay();
+
+			/**
+			 * @brief オーバーレイを閉じる（破棄はしない。再利用する）。
+			 */
+			void CloseOverlay();
 
 			/**
 			 * @brief システム系のSEを鳴らす。
@@ -110,9 +136,10 @@ namespace nsApp
 
 			/**
 			 * @brief キーボードとパッドで、戻る・タブ・行・値変更・決定を処理する。
-			 * @details 開放直後に押されている入力は Start で was* に種まきし、誤った「押した瞬間」を防ぐ。
+			 * @details 上下・決定・戻るは PollSimpleMenuEdges。開放直後の種まきは Start で行う。
+			 * @param bApplyActions false なら was 更新のみ（KeyConfig / PadConfig 中）。
 			 */
-			void UpdateMenuInput();
+			void UpdateMenuInput(bool bApplyActions = true);
 
 			/**
 			 * @brief マウスのホイール／クリックでタブ・行・値を操作する。
@@ -120,13 +147,7 @@ namespace nsApp
 			void UpdateMouse();
 
 			/**
-			 * @brief キーボードとパッドの入力を処理する。
-			 * @details 関数名は従来どおり。中でパッドも見る。
-			 */
-			void UpdateKeyboard();
-
-			/**
-		      * @brief コントローラー設定を開く。既に開いていれば何もしない。
+			 * @brief コントローラー設定を開く。既に開いていれば何もしない。
 			 */
 			void OpenPadConfig();
 
@@ -135,6 +156,16 @@ namespace nsApp
 			 * @return 操作中なら true（本体のメニュー入力は止める）。
 			 */
 			bool UpdatePadConfig();
+
+			/**
+			 * @brief 今押されているキー／パッドを was に写す（開放フレームの誤決定防止）。
+			 */
+			void SeedWasFromCurrent();
+
+			/**
+			 * @brief タイトル立ち絵を非表示にする。
+			 */
+			void HideTitleStage();
 
 
 		private:
@@ -151,6 +182,7 @@ namespace nsApp
 			int cursor_ = 0; //! 選んでいる行。
 			int top_ = 0; //! 一番上に見せている行。
 			bool close_ = false; //! 設定画面を閉じるか。
+			bool bIsOpen_ = true; //! 表示・入力するか。Title 事前生成時は PrepareAsOverlay で false。
 
 			/* --- キーボード前フレーム押下（エッジ検出用）--- */
 			bool wasEscape_ = false; //! ESC キー。戻る。
@@ -176,7 +208,8 @@ namespace nsApp
 
 			float holdStepTimer_ = 0.0f; //! 左右押しっぱなしのリピート用。
 			int holdStepDir_ = 0; //! 押し中の方向。-1 / 0 / +1。
-
+			float holdCursorTimer_ = 0.0f; //! 上下押しっぱなしのリピート用。
+			int holdCursorDir_ = 0; //! 上下押し中の方向。-1 / 0 / +1。
 
 			bool consumeMenuCancelOnce_ = false; //! キーコンフィグ画面とオプション画面を同時に動じないためのフラグ。
 		};

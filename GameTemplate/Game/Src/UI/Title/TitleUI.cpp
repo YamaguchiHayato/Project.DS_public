@@ -7,6 +7,7 @@
 #include "Src/Debug/MenuSmokeTest.h"
 #include "Src/UI/Title/TitleShared.h"
 #include "Src/UI/Title/TitleStage.h"
+#include "Src/UI/Option/OptionUI.h"
 
 
 namespace
@@ -267,12 +268,26 @@ namespace nsApp
 		}
 
 
-		void TitleUI::SetInputActive(bool bIsActive)
+		void TitleUI::SetInputActive(bool bIsActive, bool bResetGuard)
 		{
 			bIsInputActive_ = bIsActive;
 
 			/* 受け付けを再開した直後は、閉じるのに使ったキーで決定しないよう猶予を入れ直す。*/
-			fInputGuardTimer_ = 0.0f;
+			if (bResetGuard)
+				fInputGuardTimer_ = 0.0f;
+			else if (bIsActive)
+				fInputGuardTimer_ = fInputGuardTime_;
+		}
+
+
+		void TitleUI::ResumeAfterInGame()
+		{
+			/* 本編破棄後に即操作できるよう、猶予なしで PRESS ANY KEY へ戻す。*/
+			Activate();
+			ResetToPressAnyKey();
+			SetVisible(true);
+			SetInputActive(true, false);
+			bWasAnyKeyPress_ = IsAnyInputPressed();
 		}
 
 
@@ -408,10 +423,12 @@ namespace nsApp
 			/* メニューの文字とモデルが浮くよう、背景を少し暗くする。*/
 			stBackgroundSprite_.SetMulColor(vBackgroundMenuColor_);
 
-			/* コマンドと同じタイミングで立ち絵を出す。遅延 SetVisible だと入場直後だけモデルが消えて見える。*/
+			/* オプション表示中は立ち絵を出さない。それ以外はメニュー入場と同時に出す。*/
+			nsUI::OptionUI* pOption = FindGO<nsUI::OptionUI>(nsUI::nsTitleShared::GO_NAME_OPTION_UI);
+			const bool bOptionOpen = (pOption != nullptr && pOption->IsOpen());
 			nsUI::TitleStage* pStage = FindGO<nsUI::TitleStage>(nsUI::nsTitleShared::GO_NAME_TITLE_STAGE);
 			if (pStage != nullptr)
-				pStage->SetVisible(true);
+				pStage->SetVisible(!bOptionOpen);
 
 			/* PollSimple の was は入場前から毎フレーム追従済み。開きキーの食い込みは別 was で落ちる。*/
 			fInputGuardTimer_ = fInputGuardTime_;

@@ -75,8 +75,14 @@ namespace nsApp
 			/**
 			 * @brief 入力の受け付けを切り替える。設定画面を開いている間は止める。
 			 * @param bIsActive 受け付けるなら true。
+			 * @param bResetGuard true なら再開直後の入力猶予を入れ直す。InGame 戻りでは false。
 			 */
-			void SetInputActive(bool bIsActive);
+			void SetInputActive(bool bIsActive, bool bResetGuard = true);
+
+			/**
+			 * @brief InGame から戻った直後用。表示と入力を即有効にし、猶予はスキップする。
+			 */
+			void ResumeAfterInGame();
 
 			/**
 			 * @brief 表示するかどうかを切り替える。動画を流している間は隠す。

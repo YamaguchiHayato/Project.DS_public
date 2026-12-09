@@ -85,9 +85,14 @@ namespace nsApp
 
 			/**
 			 * @brief ヒットスキャン1発を処理する。
-			 * @details 移設元: Player::FireHitScan。
+			 * @details 移設元: Player::FireHitScan。散弾は見た目のトレーサーを先頭1本だけ出す。
+			 * @param pWeapon 撃った武器。
+			 * @param vEyePos レイ始点（目）。
+			 * @param vMuzzlePos 銃口（トレーサー始点）。
+			 * @param vAimDir 照準方向。
+			 * @param bDrawTracer true なら見た目のトレーサーを1本出す。
 			 */
-			void FireHitScan(nsWeapon::Weapon* pWeapon, const Vector3& vEyePos, const Vector3& vMuzzlePos, const Vector3& vAimDir);
+			void FireHitScan(nsWeapon::Weapon* pWeapon, const Vector3& vEyePos, const Vector3& vMuzzlePos, const Vector3& vAimDir, bool bDrawTracer = true);
 
 			/**
 			 * @brief 

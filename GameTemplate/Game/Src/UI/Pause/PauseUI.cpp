@@ -2,6 +2,7 @@
 #include "PauseUI.h"
 #include "Src/UI/Option/OptionStyle.h"
 #include "Src/UI/Option/OptionUI.h"
+#include "Src/UI/Title/TitleShared.h"
 #include "Src/System/GamePause.h"
 #include "Src/Input/MenuRawInput.h"
 #include "Src/Sound/SoundManager.h"
@@ -12,7 +13,7 @@ namespace
 	using namespace nsApp::nsUI::nsMenuRawInput;
 
 	/* --- 生成 --- */
-	constexpr int OPTION_GO_PRIORITY = 1; //! OptionUI の NewGO 優先度。
+	constexpr int OPTION_GO_PRIORITY = 1; //! OptionUI の優先度。PauseUI(0) より後に更新して同フレーム入力する。
 
 	/* --- カーソル --- */
 	constexpr int CURSOR_MIN_INDEX = 0; //! 先頭行。
@@ -84,7 +85,12 @@ namespace nsApp
 	{
 		PauseUI::~PauseUI()
 		{
-			pOptionUI_ = nullptr; //! 二重破棄の防止。
+			/* 事前生成した Option を片付ける。*/
+			if (pOptionUI_ != nullptr)
+			{
+				DeleteGO(pOptionUI_);
+				pOptionUI_ = nullptr;
+			}
 		}
 
 
@@ -93,6 +99,9 @@ namespace nsApp
 			/* 文字と枠の描画準備。入力の種まきは Update のポーズ突入時に行う。*/
 			canvas_.Start();
 			guideText_.SetTexts(GUIDE_TEXT_KB, GUIDE_TEXT_PAD);
+
+			/* Option を事前生成し、開くまで非表示にする（同フレーム入力のため）。*/
+			EnsureOptionOverlay();
 			return true;
 		}
 
@@ -152,7 +161,7 @@ namespace nsApp
 				return;
 
 			/* オプション中はポーズメニューを隠す（OptionUI 側が描く）。*/
-			if (pOptionUI_ != nullptr)
+			if (pOptionUI_ != nullptr && pOptionUI_->IsOpen())
 				return;
 
 			/* 描画直前にもカーソル位置を Clamp する。*/
@@ -231,28 +240,46 @@ namespace nsApp
 		}
 
 
+		void PauseUI::EnsureOptionOverlay()
+		{
+			/* 既存があればそれを閉じた状態で使う。*/
+			if (pOptionUI_ == nullptr)
+				pOptionUI_ = FindGO<OptionUI>(nsTitleShared::GO_NAME_OPTION_UI);
+
+			if (pOptionUI_ == nullptr)
+			{
+				pOptionUI_ = NewGO<OptionUI>(OPTION_GO_PRIORITY, nsTitleShared::GO_NAME_OPTION_UI);
+				pOptionUI_->PrepareAsOverlay();
+				return;
+			}
+
+			/* 既にあれば待機状態へ。*/
+			pOptionUI_->PrepareAsOverlay();
+		}
+
+
 		void PauseUI::OpenOption()
 		{
-			/* すでに開いているなら何もしない。*/
-			if (pOptionUI_ != nullptr)
+			/* 事前生成が無ければ用意する。*/
+			EnsureOptionOverlay();
+			if (pOptionUI_ == nullptr)
 				return;
 
-			/* オプション画面の生成する。*/
-			pOptionUI_ = NewGO<OptionUI>(OPTION_GO_PRIORITY, "option");
+			/* すでに Start 済みの OptionUI を同フレームで開く。*/
+			pOptionUI_->OpenOverlay();
 		}
 
 
 		bool PauseUI::UpdateOption()
 		{
-			/* OptionUI が無ければポーズメニューを進めてよい。*/
-			if (pOptionUI_ == nullptr)
+			/* 開いていなければポーズメニューを進めてよい。*/
+			if (pOptionUI_ == nullptr || !pOptionUI_->IsOpen())
 				return false;
 
-			/* 閉じたら破棄し、閉じに使った Cancel でポーズまで解除しない。*/
+			/* 閉じたら待機に戻し、閉じに使った Cancel でポーズまで解除しない。*/
 			if (pOptionUI_->IsClose())
 			{
-				DeleteGO(pOptionUI_);
-				pOptionUI_ = nullptr;
+				pOptionUI_->CloseOverlay();
 
 				/* Option 閉鎖フレームの MenuCancel を1回捨てる。*/
 				consumeMenuCancelOnce_ = true;

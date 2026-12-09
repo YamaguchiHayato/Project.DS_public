@@ -72,6 +72,11 @@ namespace nsApp
 			void PlayAnimation(ANIM_LIST animState);
 
 			/**
+			 * @brief シーン退場用に一人称腕・瘴気を描画エンジンから外す。
+			 */
+			void HideVisuals();
+
+			/**
 			 * @brief 体モデルを描画する（三人称のみ）。
 			 * @param rc レンダリングコンテキスト。
 			 */

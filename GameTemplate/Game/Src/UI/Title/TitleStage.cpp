@@ -2,6 +2,8 @@
 #include "TitleStage.h"
 #include "Src/Data/WeaponStatusTable.h"
 #include "Src/System/ModelBounds.h"
+#include "Src/UI/Title/TitleShared.h"
+#include "Src/UI/Option/OptionUI.h"
 #include <chrono>
 
 
@@ -385,6 +387,17 @@ namespace nsApp
 				bIsCameraApplied_ = true;
 			}
 
+			/* オプション表示中は希望があっても出さない（膜の裏に立ち絵が残るのを防ぐ）。*/
+			nsUI::OptionUI* pOption = FindGO<nsUI::OptionUI>(nsUI::nsTitleShared::GO_NAME_OPTION_UI);
+			const bool bOptionOpen = (pOption != nullptr && pOption->IsOpen());
+			if (bOptionOpen)
+			{
+				bRequestVisible_ = false;
+				bIsVisible_ = false;
+				RegisterModel(false);
+				return;
+			}
+
 			/* ロード完了後に出したい希望があれば、ここで可視にする。*/
 			if (bRequestVisible_ && !bIsVisible_)
 				bIsVisible_ = true;
@@ -701,6 +714,10 @@ namespace nsApp
 
 			if (!IsLoaded())
 				return;
+
+			/* InGame から戻ったあとでもタイトル用カメラへ載せ直す。*/
+			SetUpCamera();
+			bIsCameraApplied_ = true;
 
 			bIsVisible_ = true;
 			RegisterModel(true);

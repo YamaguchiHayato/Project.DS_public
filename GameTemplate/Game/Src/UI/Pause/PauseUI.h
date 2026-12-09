@@ -2,6 +2,7 @@
 
 #include "PauseEntry.h"
 #include "Src/UI/Option/OptionCanvas.h"
+#include "Src/UI/Option/OptionUI.h"
 #include "Src/Input/MenuRawInput.h"
 #include "Src/Input/InputGuideText.h"
 
@@ -13,8 +14,6 @@ namespace nsApp
 
 	namespace nsUI
 	{
-		class OptionUI;
-
 		/**
 		 * @file    PauseUI.h
 		 * @brief   ポーズメニュー。Option と同じ Canvas 枠で描く。
@@ -26,6 +25,7 @@ namespace nsApp
 		 * @date    2026/11/25: InputMapper(UI Context) 接続。
 		 * @date    2026/11/26: MenuRawInput へ共通化。
 		 * @date    2026/12/03: SEを再生するための関数を追加。
+		 * @date    2026/12/09: Option を事前生成し OpenOverlay で同フレーム表示。
 		 */
 		class PauseUI : public IGameObject
 		{
@@ -37,7 +37,7 @@ namespace nsApp
 
 		public:
 			/**
-			 * @brief 初回起動。キャンバスを用意する。
+			 * @brief 初回起動。キャンバスと Option オーバーレイを用意する。
 			 * @return 成功なら true。
 			 */
 			bool Start() override;
@@ -63,11 +63,11 @@ namespace nsApp
 
 			/**
 			 * @brief オプションが開いていて、Player 側のポーズ開閉を止めるべきとき true。
-			 * @return OptionUI 生存中なら true。
+			 * @return Option 表示中なら true。
 			 */
 			bool IsBlockingPauseToggle() const
 			{
-				return pOptionUI_ != nullptr;
+				return pOptionUI_ != nullptr && pOptionUI_->IsOpen();
 			}
 
 			/**
@@ -94,13 +94,18 @@ namespace nsApp
 			void DecideCurrent();
 
 			/**
-			 * @brief OptionUI が開いていればそちらを優先し、閉じていれば破棄する。
+			 * @brief OptionUI を事前生成し、閉じた待機状態にする。
+			 */
+			void EnsureOptionOverlay();
+
+			/**
+			 * @brief OptionUI が開いていればそちらを優先し、閉じていれば待機に戻す。
 			 * @return オプション操作中でポーズメニュー入力を止めるなら true。
 			 */
 			bool UpdateOption();
 
 			/**
-			 * @brief OptionUI を生成して開く。既に開いていれば何もしない。
+			 * @brief OptionUI をオーバーレイで開く。既に開いていれば種まきだけやり直す。
 			 */
 			void OpenOption();
 
@@ -108,7 +113,7 @@ namespace nsApp
 		private:
 			nsInput::InputGuideText guideText_;	//! 操作ガイド（キー/パッド切替）。
 			OptionCanvas canvas_; //! Option と同じ枠と文字。
-			OptionUI* pOptionUI_ = nullptr; //! 開いていなければ nullptr。
+			OptionUI* pOptionUI_ = nullptr; //! 事前生成。開閉は IsOpen。
 			EnPauseCommand pending_ = EnPauseCommand::None; //! シーンへ渡す行き先。
 			MenuEdge edges_; //! < KB＋パッドのエッジをまとめて取る。
 			int cursor_ = 0; //! 選んでいる行。
