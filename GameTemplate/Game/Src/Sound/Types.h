@@ -58,13 +58,15 @@ enum enSoundKind
 	enSoundKind_Reset,						//設定初期化
 	enSoundKind_Notify,						//付け替え成功など
 
-	enSoundKind_ValpurgisWhoosh, //! スライドの風切り音。
-	enSoundKind_ValpurgisHeartbeat, //! レリック付近と瘴気ダメージ中の心音。
-	enSoundKind_ValpurgisKill, //! ヴァルプルギスで敵を倒したときの衝撃音。
-	enSoundKind_ValpurgisAwakeningReady, //! 解放ゲージが満タンになったときの通知音。
-	enSoundKind_ValpurgisAwakeningStart, //! 解放した瞬間の発動音。
-	enSoundKind_ValpurgisFire, //! ヴァルプルギスの発砲音。
+	enSoundKind_ValpurgisWhoosh,			//! スライドの風切り音。
+	enSoundKind_ValpurgisHeartbeat,			//! レリック付近と瘴気ダメージ中の心音。
+	enSoundKind_ValpurgisKill,				 //! ヴァルプルギスで敵を倒したときの衝撃音。
+	enSoundKind_ValpurgisAwakeningReady,	//! 解放ゲージが満タンになったときの通知音。
+	enSoundKind_ValpurgisAwakeningStart,	//! 解放した瞬間の発動音。
+	enSoundKind_ValpurgisFire,				//! ヴァルプルギスの発砲音。
 
+	enSoundKind_Lunatic_Heartbeat,			//!< Lunatic 演出用の鼓動（ドクン）SE。
+	enSoundKind_Lunatic_Break,				//! < Lunatic 演出用の画面を引き裂くSE。
 	enSoundKind_SE_Max,
 
 	enSoundKind_BGM = enSoundKind_SE_Max,
@@ -128,7 +130,6 @@ static SoundInformation soundInformation[enSoundKind_SE_Max] =
 	SoundInformation("Assets/Sounds/Enemy/ZombieGroan.wav"),
 
 	//システム系
-		//システム系
 	SoundInformation("Assets/Sounds/System/close.wav"),		// BackMenu
 	SoundInformation("Assets/Sounds/System/BuyItem.wav"),	// BuyItem
 	SoundInformation("Assets/Sounds/System/enter.wav"),		// Decision
@@ -145,5 +146,7 @@ static SoundInformation soundInformation[enSoundKind_SE_Max] =
 	SoundInformation("Assets/Sounds/Valpurgis/AwakeningReady.wav"),
 	SoundInformation("Assets/Sounds/Valpurgis/AwakeningStart.wav"),
 	SoundInformation("Assets/Sounds/Valpurgis/Fire.wav"),
+	SoundInformation("Assets/Sounds/System/Heart.wav"),
+	SoundInformation("Assets/Sounds/System/Break.wav"),
 };
 
