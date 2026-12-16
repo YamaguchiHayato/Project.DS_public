@@ -8,9 +8,7 @@
 #include "Src/Scene/WinningLiveScene.h"
 #include "Src/Scene/Menu/MenuScene.h"
 #include "Src/Scene/Menu/OptionScene.h"
-#include "Src/Scene/Debug/DebugEnemyScene.h"
-#include "Src/Scene/Debug/DebugSelectScene.h"
-#include "Src/Scene/Debug/DebugShootingRangeScene.h"
+#include "Src/Scene/DifficultySelectScene.h"
 #include "Src/Scene/BootLogoScene.h"
 #include "Src/Scene/ShaderPreloadScene.h"
 #include "Src/Debug/MenuSmokeTest.h"
@@ -68,6 +66,9 @@ namespace nsApp
 			/* メニュー（Option 戻りなど）。MenuScene を維持する。*/
 			RegisterScene<MenuScene>(EnSceneID::Menu, EnDebugSceneID::None, "menuScene");
 
+			/* 難易度選択。*/
+			RegisterScene<DifficultySelectScene>(EnSceneID::Difficulty, EnDebugSceneID::None, "difficultySelectScene");
+
 			/* ローディング。*/
 			RegisterScene<LoadingScene>(EnSceneID::Loading, EnDebugSceneID::None, "loadingScene");
 
@@ -82,15 +83,6 @@ namespace nsApp
 
 			/* ウイニングライブ。*/
 			RegisterScene<WinningLiveScene>(EnSceneID::WinningLive, EnDebugSceneID::None, "winningLiveScene");
-
-			/* Debug 選択。*/
-			RegisterScene<DebugSelectScene>(EnSceneID::Debug, EnDebugSceneID::None, "debugSelectScene");
-
-			/* Debug 敵単体。*/
-			RegisterScene<DebugEnemyScene>(EnSceneID::Debug, EnDebugSceneID::EnemySolo, "debugEnemyScene");
-
-			/* Debug 射撃場。*/
-			RegisterScene<DebugShootingRangeScene>(EnSceneID::Debug, EnDebugSceneID::ShootingRange, "debugShootingRangeScene");
 		}
 
 

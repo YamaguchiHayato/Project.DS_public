@@ -237,6 +237,14 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Src\UI\Difficulty\Lunatic\LunaticEffectSprite.cpp" />
+    <ClCompile Include="Src\UI\Difficulty\Lunatic\LunaticConfirmEffect.cpp" />
+    <ClCompile Include="Src\Debug\TitleSmokeTestRunner.cpp" />
+    <ClCompile Include="Src\UI\Difficulty\ChamberAnimator.cpp" />
+    <ClCompile Include="Src\UI\Difficulty\DifficultyVisualBank.cpp" />
+    <ClCompile Include="Src\UI\Difficulty\DifficultySelectUI.cpp" />
+    <ClCompile Include="Src\Scene\DifficultySelectScene.cpp" />
+    <ClCompile Include="Src\Data\Status\DifficultySetting.cpp" />
     <ClCompile Include="Src\UI\Title\ScreenShatterUI.cpp" />
     <ClCompile Include="Src\Scene\ShaderPreloadScene.cpp" />
     <ClCompile Include="Src\UI\Logo\ShaderPreloadUI.cpp" />
@@ -389,7 +397,6 @@
     </ClCompile>
     <ClCompile Include="system\system.cpp" />
     <ClCompile Include="Src\Scene\TitleScene.cpp" />
-    <ClCompile Include="Src\Debug\TitleSmokeTestRunner.cpp" />
     <ClCompile Include="Src\UI\Title\TitleUI.cpp" />
     <ClCompile Include="Src\UI\Title\TitleStage.cpp" />
     <ClCompile Include="Src\UI\Result\ResultBoard.cpp" />
@@ -401,6 +408,15 @@
     <ClCompile Include="Tracer.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Src\UI\Difficulty\Lunatic\LunaticEffectSprite.h" />
+    <ClInclude Include="Src\UI\Difficulty\Lunatic\LunaticConfirmEffect.h" />
+    <ClInclude Include="Src\Debug\MenuSmokeTest.h" />
+    <ClInclude Include="Src\Debug\TitleSmokeTestRunner.h" />
+    <ClInclude Include="Src\UI\Difficulty\ChamberAnimator.h" />
+    <ClInclude Include="Src\UI\Difficulty\DifficultyVisualBank.h" />
+    <ClInclude Include="Src\UI\Difficulty\DifficultySelectUI.h" />
+    <ClInclude Include="Src\Scene\DifficultySelectScene.h" />
+    <ClInclude Include="Src\Data\Status\DifficultySetting.h" />
     <ClInclude Include="Src\UI\Title\ScreenShatterUI.h" />
     <ClInclude Include="Src\Scene\ShaderPreloadScene.h" />
     <ClInclude Include="Src\UI\Logo\ShaderPreloadUI.h" />
@@ -579,7 +595,6 @@
     <ClInclude Include="Src\UI\Title\TitleUI.h" />
     <ClInclude Include="Src\UI\Title\TitleStage.h" />
     <ClInclude Include="Src\UI\Title\TitleShared.h" />
-    <ClInclude Include="Src\Debug\TitleSmokeTestRunner.h" />
     <ClInclude Include="Src\UI\Result\ResultBoard.h" />
     <ClInclude Include="Src\UI\Result\ResultCommandBar.h" />
     <ClInclude Include="Src\Scene\WinningLiveScene.h" />

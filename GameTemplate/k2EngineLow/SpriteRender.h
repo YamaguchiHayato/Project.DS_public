@@ -3,6 +3,7 @@
 
 /// <summary>
 /// スプライトクラス。
+/// 12/13: m_spriteをprotectedに変更して、継承先で利用できるようにした。
 /// </summary>
 namespace nsK2EngineLow {
 	class SpriteRender:public IRender
@@ -123,6 +124,20 @@ namespace nsK2EngineLow {
 			return m_isActive;
 		}
 
+		int GetTextureWidth() const
+		{
+			return m_sprite.GetTextureWidth(0);
+		}
+
+		int GetTextureHeight() const
+		{
+			return m_sprite.GetTextureHeight(0);
+		}
+
+
+	protected:
+		Sprite m_sprite; //スプライトクラスの参照
+
 
 	private:
 		void OnRender2D(RenderContext& rc) override
@@ -130,7 +145,6 @@ namespace nsK2EngineLow {
 			m_sprite.Draw(rc);
 		}
 		bool			m_isActive = true;
-		Sprite			m_sprite;								//スプライトクラスの参照
 		Vector3			m_position=Vector3::Zero;				//座標
 		Quaternion		m_rotation = Quaternion::Identity;		//向き
 		Vector3			m_scale = Vector3::One;					//大きさ

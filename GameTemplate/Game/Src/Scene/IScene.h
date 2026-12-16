@@ -11,6 +11,7 @@ namespace nsApp
 		/**
 		 * @enum EnSceneID
 		 * @brief シーンの識別子。
+		 * @date 難易度選択(Difficulty)の列挙を追加。
 		 */
 		enum class EnSceneID : uint8_t
 		{
@@ -18,10 +19,11 @@ namespace nsApp
 			Logo,			//! ロゴ。
 			Title,			//! タイトル。
 			Menu,			//! メニュー。
+			Difficulty,		//! 難易度選択。
 			Option,			//! オプション。
 			Loading,		//! ローディング（予約）。
 			InGame,			//! 本編。
-			Debug,			//! デバッグ親。
+			Debug,			//! デバッグ。
 			Result,			//! リザルト。
 			WinningLive,	//! ウイニングライブ(クリア後にリザルトから進む)。
 			None,			//! 切替なし。
