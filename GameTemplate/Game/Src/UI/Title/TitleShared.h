@@ -21,9 +21,10 @@ namespace nsApp
 			/* ゲームオブジェクト優先度                                                   */
 			/*--------------------------------------------------------------------------*/
 			constexpr int GO_PRIORITY_TITLE_UI = 0;		//! タイトル／メニュー UI の優先度。
-			constexpr int GO_PRIORITY_OPTION_UI = 0;		//! オプション UI の優先度。
+			constexpr int GO_PRIORITY_OPTION_UI = 0;	//! オプション UI の優先度。
 			constexpr int GO_PRIORITY_VIDEO_SCREEN = 0;	//! デモ動画画面の優先度。
 			constexpr int GO_PRIORITY_TITLE_STAGE = 1;	//! 立ち絵（TitleStage）の優先度。UI より後に更新する。
+			constexpr int GO_PRIORITY_DIFFICULTY_UI = 0;//! 難易度選択 UI の優先度。
 
 			/*--------------------------------------------------------------------------*/
 			/* ゲームオブジェクト名                                                       */
@@ -33,6 +34,7 @@ namespace nsApp
 			constexpr const char* GO_NAME_OPTION_UI = "option";			//! オプション UI の名前。
 			constexpr const char* GO_NAME_VIDEO_SCREEN = "videoScreen";	//! デモ動画の名前。
 			constexpr const char* GO_NAME_TITLE_STAGE = "titleStage";	//! 立ち絵ステージの名前。
+			constexpr const char* GO_NAME_DIFFICULTY_UI = "difficulty";	//! 難易度選択 UI の名前。
 
 			/*--------------------------------------------------------------------------*/
 			/* 外部リンク・START 演出                                                      */

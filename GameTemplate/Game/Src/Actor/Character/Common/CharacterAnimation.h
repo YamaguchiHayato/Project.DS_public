@@ -130,5 +130,7 @@ namespace nsApp
 		std::string sBasicAnimationFilePath_; //! 初期化時に CharacterAnimBank からセットする animData フォルダ。
 		int iCurrentIndex_ = 0; //! 現在のアニメーションの再生数を管理。
 		int iAnimationNum_ = 0;	//! 読み込んだアニメーションの数を管理する変数。
+		static constexpr int BACK_FLAME_COUNT = 2;	//!< シリンダー奥で揺らぐ炎の枚数。
+		static constexpr int RISE_SOUL_COUNT = 2;	//!< 途切れず立ち上る白い魂の枚数。
 	};
 }

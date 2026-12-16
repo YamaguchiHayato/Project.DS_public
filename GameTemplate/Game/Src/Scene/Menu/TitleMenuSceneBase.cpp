@@ -66,11 +66,19 @@ namespace nsApp
 				screenShatter_.Update(g_gameTime->GetFrameDeltaTime());
 				if (screenShatter_.IsFinished())
 				{
+				
 					bWaitingShatter_ = false;
 					if (pGameFlow_ != nullptr)
 					{
-						pGameFlow_->SetLoadingExit(EnLoadingExit::InGame);
-						pGameFlow_->ChangeScene(EnSceneID::Loading);
+						/* スモークテスト時は難易度選択を飛ばして本編へ進む。*/
+						if (nsDebug::IsInGameSmokeTest())
+						{
+							pGameFlow_->SetLoadingExit(EnLoadingExit::InGame);
+							pGameFlow_->ChangeScene(EnSceneID::Loading);
+						}
+						/* 画面割れの暗転後に難易度選択へ進む。*/
+						else
+							pGameFlow_->ChangeScene(EnSceneID::Difficulty);
 					}
 				}
 				return;
@@ -106,13 +114,6 @@ namespace nsApp
 			/* メニュー UI の行き先を実行する。入力そのものは TitleUI::Update が行う。*/
 			if (pMenuUI_ != nullptr)
 				ApplyMenuCommand(pMenuUI_->PopDecidedCommand());
-
-			/* デバッグ画面への近道。メニューには出していないので、キーだけで入れる。*/
-			if (nsData::InputObserver::Get().IsTrigger(nsData::EnAction::OpenDebug))
-			{
-				if (pGameFlow_ != nullptr)
-					pGameFlow_->ChangeScene(EnSceneID::Debug);
-			}
 		}
 
 

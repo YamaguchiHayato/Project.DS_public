@@ -88,6 +88,12 @@ namespace nsApp
 			inline void SetPosition(const Vector3& position) { transform_.localPosition_ = position; }
 			/** 回転を更新 */
 			inline void SetRotation(const Quaternion& rot) { transform_.localRotation_ = rot; }
+			/** 画像の切り抜き範囲（UV）を設定する。*/
+			inline void SetSourceRect(float x, float y, float w, float h) { image_.SetSourceRect(x, y, w, h);}
+			/** 画像の切り抜き範囲（UV）を取得する。*/
+			float GetTextureWidth() const { return static_cast<float>(image_.GetTextureWidth()); }
+			/** 画像の切り抜き範囲（UV）を取得する。*/
+			float GetTextureHeight() const{ return static_cast<float>(image_.GetTextureHeight()); }
 		};
 
 
